@@ -20,17 +20,23 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
 	void OnPhaseChanged();
 	void SetPauseMenu(bool bOpen);
 	bool IsPauseMenuOpen() const { return bPauseMenu; }
 	void QuitGame();
+	/** Whether hints should show controller buttons. Follows whatever was touched last. */
+	bool IsUsingPad() const { return bUsingPad; }
+	void SetUsingPad(bool bPad);
 	void ApplySettings();
 	TSharedPtr<SScrapRoot> GetInterface() const { return Root; }
 
 private:
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
+	void OnLookStick(const FInputActionValue& Value);
+	void OnToggleAutoFire();
 	void OnFire(const FInputActionValue& Value);
 	void OnJumpPressed();
 	void OnToggleView();
@@ -44,5 +50,6 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> Actions;
 	TSharedPtr<SScrapRoot> Root;
 	bool bPauseMenu = false;
+	bool bUsingPad = false;
 	int32 LastViewHeight = 0;
 };

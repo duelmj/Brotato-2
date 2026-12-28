@@ -122,31 +122,35 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), Fill > 0.5f ? ScrapStyle::Teal : Fill > 0.3f ? ScrapStyle::Orange : ScrapStyle::Red);
 	++P.Layer;
 	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Run.HP), FMath::RoundToInt(Run.GetMaxHP())), FVector2D(206, 40), 17, ScrapStyle::Cream, 0.5f);
-	P.Text(FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 86), 24, ScrapStyle::Gold);
+	P.Text(Game->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 86), 24, ScrapStyle::Gold);
 
 	// Round and timer, top centre.
 	const bool bBoss = Game->IsBossRound();
-	const bool bHurry = !bBoss && Phase == EScrapPhase::Combat && Game->GetTimeLeft() <= 5.f;
+	const bool bHurry = Phase == EScrapPhase::Combat && Game->GetTimeLeft() <= 5.f;
 	P.Text(FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
-	if (!bBoss) P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
-	P.Text(Player->IsFirstPerson() ? TEXT("V  top-down      Hold left mouse  fire      Space  jump      Esc  pause") : TEXT("V  first person      WASD  move      Space  jump      Guns fire on their own      Esc  pause"),
+	P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
+	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire;
+	const FString Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      %s  %s      %s  jump      %s  pause"), bPad ? TEXT("X") : TEXT("Shift"), bAuto ? TEXT("ON") : TEXT("OFF"),
+		bAuto ? TEXT("") : bPad ? TEXT(", hold RT to fire") : TEXT(", hold left mouse to fire"),
+		bPad ? TEXT("Y") : TEXT("V"), Player->IsFirstPerson() ? TEXT("top-down") : TEXT("first person"), bPad ? TEXT("A") : TEXT("Space"), bPad ? TEXT("Menu") : TEXT("Esc"));
+	P.Text(Hints,
 		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
 
 	if (Phase == EScrapPhase::RoundClear) P.Text(TEXT("ROUND CLEARED"), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Gold, 0.5f);
 	else if (bBoss && Game->GetPhaseTime() < 3.5f)
 	{
 		P.Text(TEXT("THE COMPACTOR"), FVector2D(Mid.X, Size.Y * 0.28f), 62, ScrapStyle::Orange, 0.5f);
-		P.Text(TEXT("Jump over its shockwaves with Space"), FVector2D(Mid.X, Size.Y * 0.28f + 92), 22, ScrapStyle::Cream, 0.5f, false);
+		P.Text(FString::Printf(TEXT("Destroy it, or survive until the clock runs out. Jump over its shockwaves with %s."), bPad ? TEXT("A") : TEXT("Space")), FVector2D(Mid.X, Size.Y * 0.28f + 92), 22, ScrapStyle::Cream, 0.5f, false);
 	}
 	else if (Game->GetPhaseTime() < 1.4f) P.Text(FString::Printf(TEXT("ROUND %d"), Game->GetRound()), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Cream, 0.5f);
 
 	if (const FScrapEnemy* Boss = Swarm.FindBoss())
 	{
 		const float Width = 760.f, Left = Mid.X - Width * 0.5f, Part = FMath::Clamp(Boss->HP / Boss->MaxHP, 0.f, 1.f);
-		P.Box(FVector2D(Left - 5, 62), FVector2D(Width + 10, 34), ScrapStyle::Panel);
-		P.Box(FVector2D(Left, 67), FVector2D(Width * Part, 24), Part < 0.5f ? ScrapStyle::Red : ScrapStyle::Orange);
-		P.Box(FVector2D(Mid.X - 1, 67), FVector2D(2, 24), ScrapStyle::Cream);
-		P.Text(FString::Printf(TEXT("%s   %d"), *B.Enemies[Boss->Type].DisplayName, FMath::CeilToInt(Boss->HP)), FVector2D(Mid.X, 100), 16, ScrapStyle::Cream, 0.5f);
+		P.Box(FVector2D(Left - 5, 122), FVector2D(Width + 10, 34), ScrapStyle::Panel);
+		P.Box(FVector2D(Left, 127), FVector2D(Width * Part, 24), Part < 0.5f ? ScrapStyle::Red : ScrapStyle::Orange);
+		P.Box(FVector2D(Mid.X - 1, 127), FVector2D(2, 24), ScrapStyle::Cream);
+		P.Text(FString::Printf(TEXT("%s   %d"), *B.Enemies[Boss->Type].DisplayName, FMath::CeilToInt(Boss->HP)), FVector2D(Mid.X, 160), 16, ScrapStyle::Cream, 0.5f);
 	}
 
 	// Direction of the last hit.

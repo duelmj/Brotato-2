@@ -84,6 +84,10 @@ private:
 	float StepTime = 0.f;
 	int32 PauseStep = 0;
 	int32 LookStep = 0;
+	int32 PadStep = 0;
+	FVector PadFrom = FVector::ZeroVector;
+	int32 CheatBolts = 0;
+	bool bSurvive = false; // unarmed, to test outlasting the boss
 	int32 Failures = 0;
 	int32 MovedInRound = 0;
 	int32 MoveCheckedRound = 0;

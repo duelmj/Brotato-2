@@ -24,6 +24,8 @@ public:
 	bool IsFirstPerson() const { return bFirstPerson; }
 	void Move(const FVector2D& Axis);
 	void Look(const FVector2D& Delta);
+	/** Right stick, from -1 to 1 on each axis. */
+	void LookStick(const FVector2D& Stick);
 	void SetFireHeld(bool bHeld) { bFireHeld = bHeld; }
 	/** Back to the middle of the arena with guns ready. */
 	void ResetForRound();
@@ -47,9 +49,11 @@ public:
 
 private:
 	void TickWeapons(float Dt);
+	void Turn(float Yaw, float Pitch);
 	FTransform WeaponTransform(int32 Index, bool bFirstPersonPose) const;
 	AScrapGameMode* GetGame() const;
 
+	bool bOnTarget = false; // something is under the crosshair
 	bool bFirstPerson = false;
 	bool bFireHeld = false;
 	float ViewBlend = 0.f; // 0 = top-down, 1 = first person

@@ -23,6 +23,7 @@ UScrapSave& UScrapSave::Get()
 			Save = NewObject<UScrapSave>();
 			Save->ResetSettings();
 		}
+		if (Save->Version < 1) { Save->Version = 1; Save->bStartFirstPerson = true; }
 		Save->AddToRoot();
 		Loaded = Save;
 	}
@@ -38,7 +39,9 @@ void UScrapSave::ResetSettings()
 	bFullscreen = true;
 	bInvertY = false;
 	bDamageNumbers = true;
-	bStartFirstPerson = false;
+	bStartFirstPerson = true;
+	bAutoFire = true;
+	StickSpeed = 1.f;
 	bCameraShake = true;
 	EffectsVolume = 0.8f;
 	MusicVolume = 0.6f;

@@ -8,7 +8,7 @@ class AScrapGameMode;
 class SBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -29,6 +29,11 @@ public:
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual void Tick(const FGeometry& Geometry, const double Time, const float Dt) override;
+	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
+	/** The button a controller would press. */
+	const FString& GetSelected() const { return Selected; }
 
 private:
 	AScrapGameMode* GetGame() const;
@@ -37,6 +42,7 @@ private:
 	TSharedRef<SWidget> BuildSettings();
 	TSharedRef<SWidget> BuildHowToPlay();
 	TSharedRef<SWidget> BuildPause();
+	TSharedRef<SWidget> BuildCheats();
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);
 	TSharedRef<SWidget> BuildStats(bool bTwoColumns) const;
@@ -50,6 +56,14 @@ private:
 	void Reroll();
 	void CombineFirst();
 	void PickCharacter(int32 Offset);
+	/** True when the key was a controller button and has been dealt with. */
+	bool OnPadKey(const FKey& Key, bool bRepeat);
+	void MoveSelection(const FVector2D& Way);
+	void PressSelected();
+	FString DefaultButton() const;
+	bool CentreOf(const FString& Name, FVector2D& Out) const;
+	/** Keyboard name, or the controller button when one is in use. */
+	FString Hint(const TCHAR* Keyboard, const TCHAR* Pad) const;
 
 	TWeakObjectPtr<AScrapController> Controller;
 	TSharedPtr<SBox> Screen;
@@ -57,4 +71,11 @@ private:
 	FName Picked;
 	FString Notice;
 	mutable TMap<FString, TWeakPtr<SWidget>> Buttons;
+	mutable TMap<FString, TFunction<void()>> Presses;
+	TMap<FString, TWeakPtr<SWidget>> Fields; // boxes to type in, which a controller skips
+	FString Selected;
+	FVector2D LastCentre = FVector2D::ZeroVector;
+	float MouseTravel = 0.f; // since a controller button was last pressed
+	int32 LastScreen = -1;
+	double OpenedAt = 0.0;
 };

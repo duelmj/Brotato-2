@@ -24,7 +24,11 @@ public:
 	UPROPERTY() bool bFullscreen = true;
 	UPROPERTY() bool bInvertY = false;
 	UPROPERTY() bool bDamageNumbers = true;
-	UPROPERTY() bool bStartFirstPerson = false;
+	/** Saves from before version 1 started runs from above. */
+	UPROPERTY() int32 Version = 0;
+	UPROPERTY() bool bStartFirstPerson = true;
+	UPROPERTY() bool bAutoFire = true;
+	UPROPERTY() float StickSpeed = 1.f;
 	UPROPERTY() bool bCameraShake = true;
 	UPROPERTY() float EffectsVolume = 0.8f;
 	UPROPERTY() float MusicVolume = 0.6f;

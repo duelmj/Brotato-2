@@ -32,12 +32,24 @@ public:
 	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0);
 	void OnBossKilled();
 
+	// Cheats stay on until switched off or the game closes. A run that used one sets no records.
+	void SetFreeMoney(bool bOn);
+	void SetNoDamage(bool bOn);
+	/** Raises or lowers one stat for the rest of the run. */
+	void NudgeStat(EScrapStat Stat, int32 Steps);
+	void SetStat(EScrapStat Stat, float Value);
+	void UndoStatCheats();
+	bool HasFreeMoney() const { return bFreeMoney; }
+	bool HasNoDamage() const { return bNoDamage; }
+
 	EScrapPhase GetPhase() const { return Phase; }
 	int32 GetRound() const { return Round; } // 1-based
 	int32 GetRoundCount() const;
-	/** Seconds left, or seconds fought in a boss round. */
+	/** Seconds left in the round. */
 	float GetTimeLeft() const { return TimeLeft; }
 	bool IsBossRound() const;
+	/** A boss round is also won by outlasting the clock. */
+	bool WasBossKilled() const { return bBossKilled; }
 	bool IsNewBest() const { return bNewBest; }
 	int32 GetSalvagePaid() const { return SalvagePaid; }
 	float GetPhaseTime() const { return PhaseTime; }
@@ -54,6 +66,7 @@ private:
 	void SpawnElite();
 	void SpawnBoss();
 	void EndRound();
+	bool Record(bool bWon);
 	FVector PickSpawnPoint(float MinDistance) const;
 	AScrapPlayer* GetScrapPlayer() const;
 
@@ -68,7 +81,13 @@ private:
 	int32 ElitesLeft = 0;
 	int32 SalvagePaid = 0;
 	bool bBossSent = false;
+	bool bBossKilled = false;
 	bool bNewBest = false;
+	bool bFreeMoney = false;
+	bool bNoDamage = false;
+	bool bCheated = false;
+	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
+	int32 HonestBolts = 0; // given back when free money is switched off
 	int32 LastTick = 0;
 	float HeartIn = 0.f;
 };

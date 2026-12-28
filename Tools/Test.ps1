@@ -2,12 +2,14 @@
 #   tour  real graphics: clicks through every menu, then visits rounds 1, 5, 9, 13, 17 and 20 and takes screenshots
 #   play  a normal run from round 1, no graphics
 #   lose  stands still, no graphics
+#   boss  goes into round 20 unarmed and outlasts the clock
 #   logic checks the shop, health, tier and character rules
 . "$PSScriptRoot\Run.ps1"
 $runs = [ordered]@{
 	tour  = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
 	play  = "$headless -ScrapBot"
 	lose  = "$headless -ScrapBot -ScrapBotDie"
+	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
 	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
 }
 # The tour checks that settings start from their normal values.

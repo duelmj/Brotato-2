@@ -72,6 +72,10 @@ void AScrapGameMode::StartRun(FName Character)
 	Run->StartRun(static_cast<int32>(FDateTime::UtcNow().GetTicks() & 0x7fffffff), Character);
 	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
 	bNewBest = false;
+	bCheated = bFreeMoney || bNoDamage;
+	HonestBolts = Run->Bolts;
+	StatCheats.Reset();
+	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFirstPerson(Save.bStartFirstPerson);
 	StartRound(1);
 }
 
@@ -89,6 +93,53 @@ void AScrapGameMode::StartRunAt(int32 FirstRound, FName Character)
 	StartRound(FirstRound);
 }
 
+void AScrapGameMode::SetFreeMoney(bool bOn)
+{
+	if (bFreeMoney == bOn) return;
+	bFreeMoney = bOn;
+	bCheated |= bOn;
+	if (bOn) HonestBolts = Run->Bolts;
+	Run->Bolts = bOn ? 999999 : HonestBolts;
+}
+
+void AScrapGameMode::SetNoDamage(bool bOn)
+{
+	bNoDamage = bOn;
+	bCheated |= bOn;
+	if (bOn) Run->HP = Run->GetMaxHP();
+}
+
+void AScrapGameMode::NudgeStat(EScrapStat Stat, int32 Steps)
+{
+	const bool bPercent = UScrapRun::StatName(Stat).StartsWith(TEXT("%"));
+	const float Step = bPercent ? 10.f : Stat == EScrapStat::MaxHP ? 5.f : 1.f;
+	SetStat(Stat, Run->GetStat(Stat) + Steps * Step);
+}
+
+void AScrapGameMode::SetStat(EScrapStat Stat, float Value)
+{
+	const bool bPercent = UScrapRun::StatName(Stat).StartsWith(TEXT("%"));
+	const float Low = bPercent ? -90.f : Stat == EScrapStat::MaxHP ? 1.f : 0.f;
+	const float Now = Run->GetStat(Stat);
+	// Items may already have pushed a stat past the limits, so never snap it back.
+	const float Change = FMath::Clamp(Value, FMath::Min(Low, Now), FMath::Max(9999.f, Now)) - Now;
+	if (Change == 0.f) return;
+	bCheated = true;
+	StatCheats.FindOrAdd(Stat) += Change;
+	Run->AddStat(Stat, Change);
+}
+
+void AScrapGameMode::UndoStatCheats()
+{
+	for (const TPair<EScrapStat, float>& C : StatCheats) Run->AddStat(C.Key, -C.Value);
+	StatCheats.Reset();
+}
+
+bool AScrapGameMode::Record(bool bWon)
+{
+	return !bCheated && UScrapSave::Get().RecordRun(Run->CharacterId, Round, bWon);
+}
+
 bool AScrapGameMode::IsBossRound() const
 {
 	const TArray<FScrapRoundDef>& Rounds = UScrapBalance::Get().Rounds;
@@ -100,10 +151,10 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	if (NewRound < 1 || NewRound > GetRoundCount()) return;
 	Round = NewRound;
 	const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
-	TimeLeft = IsBossRound() ? 0.f : R.Duration;
+	TimeLeft = R.Duration;
 	SpawnTimer = IsBossRound() ? 6.f : 0.4f;
 	ElitesLeft = R.Elites;
-	bBossSent = false;
+	bBossSent = bBossKilled = false;
 	SalvagePaid = 0;
 	LastTick = 0;
 	Swarm->Clear();
@@ -129,7 +180,7 @@ void AScrapGameMode::GoToMainMenu()
 void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 AttackerUid)
 {
 	AScrapPlayer* P = GetScrapPlayer();
-	if (Phase != EScrapPhase::Combat || !P) return;
+	if (Phase != EScrapPhase::Combat || !P || bNoDamage) return;
 	float Taken = 0.f;
 	const FVector Body = P->GetActorLocation();
 	const FVector Above = Body + FVector(0, 0, 110);
@@ -164,7 +215,7 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 		Swarm->Shockwave(Body, 380.f, FLinearColor(1.f, 0.35f, 0.05f));
 		AScrapAudio::Play(this, "BigExplode", nullptr, 0.7f);
 		Swarm->Burst(Body, FLinearColor(1.f, 0.35f, 0.05f), 16, 520.f, 3.f);
-		bNewBest = UScrapSave::Get().RecordRun(Run->CharacterId, Round, false);
+		bNewBest = Record(false);
 		SetPhase(EScrapPhase::GameOver);
 	}
 }
@@ -224,11 +275,14 @@ void AScrapGameMode::SpawnBoss()
 
 void AScrapGameMode::OnBossKilled()
 {
-	if (Phase == EScrapPhase::Combat && IsBossRound()) EndRound();
+	if (Phase != EScrapPhase::Combat || !IsBossRound()) return;
+	bBossKilled = true;
+	EndRound();
 }
 
 void AScrapGameMode::EndRound()
 {
+	Phase = EScrapPhase::RoundClear; // so clearing the arena cannot count as killing the boss
 	Swarm->DestroyAllEnemies();
 	Swarm->SetVacuum(true);
 	SetPhase(EScrapPhase::RoundClear);
@@ -238,6 +292,8 @@ void AScrapGameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	PhaseTime += Dt;
+	if (bFreeMoney) Run->Bolts = 999999;
+	if (bNoDamage) Run->HP = Run->GetMaxHP();
 	if (Phase == EScrapPhase::Combat)
 	{
 		const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
@@ -254,12 +310,7 @@ void AScrapGameMode::Tick(float Dt)
 			SpawnTimer += R.SpawnInterval;
 			SpawnGroup();
 		}
-		if (IsBossRound())
-		{
-			TimeLeft += Dt;
-			if (!bBossSent && PhaseTime > 1.5f) { bBossSent = true; SpawnBoss(); }
-			return;
-		}
+		if (IsBossRound() && !bBossSent && PhaseTime > 1.5f) { bBossSent = true; SpawnBoss(); }
 		// Elites are spread through the middle of the round.
 		if (ElitesLeft > 0 && PhaseTime > R.Duration * 0.7f * (R.Elites - ElitesLeft + 1) / (R.Elites + 1))
 		{
@@ -283,7 +334,7 @@ void AScrapGameMode::Tick(float Dt)
 		Run->EarnBolts(Swarm->TakeLeftoverBolts());
 		if (Round >= GetRoundCount())
 		{
-			bNewBest = UScrapSave::Get().RecordRun(Run->CharacterId, Round, true);
+			bNewBest = Record(true);
 			SetPhase(EScrapPhase::Victory);
 		}
 		else

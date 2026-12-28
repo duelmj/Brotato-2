@@ -5,6 +5,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "ScrapAudio.h"
 #include "ScrapBalance.h"
+#include "ScrapController.h"
 #include "ScrapGameMode.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
@@ -76,11 +77,23 @@ void AScrapPlayer::Move(const FVector2D& Axis)
 void AScrapPlayer::Look(const FVector2D& Delta)
 {
 	if (!bFirstPerson || !Controller) return;
-	const UScrapSave& Save = UScrapSave::Get();
-	const float Scale = 2.5f * Save.MouseSensitivity;
+	const float Scale = 2.5f * UScrapSave::Get().MouseSensitivity;
+	Turn(Delta.X * Scale, Delta.Y * Scale);
+}
+
+void AScrapPlayer::LookStick(const FVector2D& Stick)
+{
+	if (!bFirstPerson || !Controller) return;
+	// Squared, so small pushes aim finely, and slower over a target so it is easier to stay on.
+	const float Scale = 235.f * UScrapSave::Get().StickSpeed * Stick.Size() * (bOnTarget ? 0.55f : 1.f) * GetWorld()->GetDeltaSeconds();
+	Turn(Stick.X * Scale, Stick.Y * Scale * 0.7f);
+}
+
+void AScrapPlayer::Turn(float Yaw, float Pitch)
+{
 	FRotator R = Controller->GetControlRotation();
-	R.Yaw += Delta.X * Scale;
-	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Delta.Y * Scale * (Save.bInvertY ? -1.f : 1.f)), -85.f, 85.f);
+	R.Yaw += Yaw;
+	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Pitch * (UScrapSave::Get().bInvertY ? -1.f : 1.f)), -85.f, 85.f);
 	Controller->SetControlRotation(R);
 }
 
@@ -90,7 +103,12 @@ void AScrapPlayer::NotifyHitLanded(bool bKill)
 	if (bKill) KillMarker = 1.f;
 }
 
-void AScrapPlayer::AddShake(float Amount) { Shake = FMath::Min(1.3f, FMath::Max(Shake, Amount)); }
+void AScrapPlayer::AddShake(float Amount)
+{
+	Shake = FMath::Min(1.3f, FMath::Max(Shake, Amount));
+	AScrapController* PC = Cast<AScrapController>(Controller);
+	if (PC && PC->IsUsingPad() && Amount > 0.25f && UScrapSave::Get().bCameraShake) PC->PlayDynamicForceFeedback(FMath::Min(1.f, Amount), 0.18f, true, true, true, true);
+}
 
 void AScrapPlayer::OnJumped_Implementation()
 {
@@ -141,7 +159,8 @@ void AScrapPlayer::Tick(float Dt)
 	GetCharacterMovement()->MaxWalkSpeed = Game->GetRun()->GetMoveSpeed();
 	GetCharacterMovement()->JumpZVelocity = UScrapBalance::Get().JumpSpeed;
 
-	if (bFirstPerson) BodyYaw = GetControlRotation().Yaw;
+	if (bMenu) {} // the menu poses the robot
+	else if (bFirstPerson) BodyYaw = GetControlRotation().Yaw;
 	else if (Vel.SizeSquared() > 900.f) BodyYaw = FMath::FixedTurn(BodyYaw, Vel.Rotation().Yaw, 720.f * Dt);
 
 	TickWeapons(Dt);
@@ -184,12 +203,25 @@ void AScrapPlayer::TickWeapons(float Dt)
 
 	const FVector Eye = GetEyeLocation();
 	const FVector ViewDir = GetControlRotation().Vector();
+	const bool bAuto = UScrapSave::Get().bAutoFire;
 	FVector AimPoint = FVector::ZeroVector;
+	float NearestAhead = MAX_flt;
+	bOnTarget = false;
+	if (bFirstPerson && bAuto)
+	{
+		// Auto-fire waits for something ahead, instead of shooting at an empty yard.
+		for (const FScrapEnemy& E : Swarm->GetEnemies())
+		{
+			const FVector To = Swarm->EnemyCenter(E) - Eye;
+			if ((To.GetSafeNormal() | ViewDir) > 0.7f) NearestAhead = FMath::Min(NearestAhead, To.Size() - Swarm->RadiusOf(E));
+		}
+	}
 	if (bFirstPerson)
 	{
 		// Guns converge on whatever is under the crosshair.
 		bool bHit = false;
 		float Dist = Swarm->RayToEnemy(Eye, ViewDir, 6000.f, bHit);
+		bOnTarget = bHit;
 		if (!bHit && ViewDir.Z < -0.02f) Dist = FMath::Min(Dist, Eye.Z / -ViewDir.Z);
 		AimPoint = Eye + ViewDir * FMath::Max(Dist, 180.f);
 	}
@@ -205,7 +237,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 		float RangeScale = 1.f;
 		if (bFirstPerson)
 		{
-			if (!bFireHeld) continue;
+			if (!bFireHeld && NearestAhead > W->Range * Run->GetRangeMultiplier() * B.FirstPersonRangeMultiplier) continue;
 			Muzzle = WeaponTransform(i, true).TransformPosition(FVector(38, 0, 0));
 			Dir = (AimPoint - Muzzle).GetSafeNormal();
 			RangeScale = B.FirstPersonRangeMultiplier;
@@ -222,6 +254,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 			Dir = (Aim - From).GetSafeNormal();
 			GunAims[i] = Dir.Rotation();
 			Muzzle = From + Dir * 38.f;
+			if (!bAuto && !bFireHeld) continue;
 		}
 		if (Cooldowns[i] > 0.f) continue;
 		Cooldowns[i] = W->Cooldown * Run->GetCooldownMultiplier() * FMath::FRandRange(0.95f, 1.05f);

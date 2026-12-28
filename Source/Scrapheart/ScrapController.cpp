@@ -37,6 +37,8 @@ void AScrapController::SetupInputComponent()
 	};
 	UInputAction* MoveAction = NewAction(TEXT("Move"), EInputActionValueType::Axis2D);
 	UInputAction* LookAction = NewAction(TEXT("Look"), EInputActionValueType::Axis2D);
+	UInputAction* StickAction = NewAction(TEXT("LookStick"), EInputActionValueType::Axis2D);
+	UInputAction* AutoAction = NewAction(TEXT("ToggleAutoFire"), EInputActionValueType::Boolean);
 	UInputAction* FireAction = NewAction(TEXT("Fire"), EInputActionValueType::Boolean);
 	UInputAction* JumpAction = NewAction(TEXT("Jump"), EInputActionValueType::Boolean);
 	UInputAction* ViewAction = NewAction(TEXT("ToggleView"), EInputActionValueType::Boolean);
@@ -62,10 +64,24 @@ void AScrapController::SetupInputComponent()
 	Mapping->MapKey(ViewAction, EKeys::V);
 	Mapping->MapKey(PauseAction, EKeys::Escape);
 	Mapping->MapKey(PauseAction, EKeys::P);
+	Mapping->MapKey(AutoAction, EKeys::LeftShift);
+	Mapping->MapKey(AutoAction, EKeys::RightShift);
+
+	// Xbox controller.
+	Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
+	Mapping->MapKey(StickAction, EKeys::Gamepad_Right2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
+	Mapping->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
+	Mapping->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
+	Mapping->MapKey(JumpAction, EKeys::Gamepad_LeftShoulder);
+	Mapping->MapKey(ViewAction, EKeys::Gamepad_FaceButton_Top);
+	Mapping->MapKey(AutoAction, EKeys::Gamepad_FaceButton_Left);
+	Mapping->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
 
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(InputComponent);
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AScrapController::OnMove);
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AScrapController::OnLook);
+	Input->BindAction(StickAction, ETriggerEvent::Triggered, this, &AScrapController::OnLookStick);
+	Input->BindAction(AutoAction, ETriggerEvent::Started, this, &AScrapController::OnToggleAutoFire);
 	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AScrapController::OnFire);
 	Input->BindAction(FireAction, ETriggerEvent::Completed, this, &AScrapController::OnFire);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AScrapController::OnJumpPressed);
@@ -140,6 +156,31 @@ bool AScrapController::CanAct() const
 
 void AScrapController::OnMove(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Move(Value.Get<FVector2D>()); }
 void AScrapController::OnLook(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Look(Value.Get<FVector2D>()); }
+void AScrapController::OnLookStick(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->LookStick(Value.Get<FVector2D>()); }
+
+void AScrapController::OnToggleAutoFire()
+{
+	if (!CanAct()) return;
+	UScrapSave& Save = UScrapSave::Get();
+	Save.bAutoFire = !Save.bAutoFire;
+	Save.Store();
+	AScrapAudio::Play(this, "Lock", nullptr, 1.f, Save.bAutoFire ? 1.2f : 0.8f);
+}
+
+bool AScrapController::InputKey(const FInputKeyEventArgs& Params)
+{
+	// A resting stick still sends tiny movements.
+	if (!Params.Key.IsAnalog() || FMath::Abs(Params.AmountDepressed) > 0.35f) SetUsingPad(Params.Key.IsGamepadKey());
+	return Super::InputKey(Params);
+}
+
+void AScrapController::SetUsingPad(bool bPad)
+{
+	if (bUsingPad == bPad) return;
+	bUsingPad = bPad;
+	if (Root && !CanAct()) Root->Rebuild(); // button hints change
+}
+
 void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanAct() && Value.Get<bool>()); }
 void AScrapController::OnJumpPressed() { if (CanAct()) GetScrapPlayer()->Jump(); }
 void AScrapController::OnToggleView() { if (CanAct()) { GetScrapPlayer()->ToggleView(); AScrapAudio::Play(this, "Dodge", nullptr, 0.5f, 0.8f); } }

@@ -2,7 +2,7 @@
 
 One small robot. One very large junkyard.
 
-Scrapheart is an arena survival roguelite made in Unreal Engine 5.9. Fight through 20 timed rounds of rusted machines, spend the bolts they drop in the shop, and take down The Compactor in round 20. Inspired by the gameplay loop of Brotato, with its own characters, items, art and sound. It is a fan-made project and is not connected to Brotato or its makers.
+Scrapheart is an arena survival roguelite made in Unreal Engine 5.9. Fight through 20 timed rounds of rusted machines, spend the bolts they drop in the shop, and destroy or outlast The Compactor in round 20. Inspired by the gameplay loop of Brotato, with its own characters, items, art and sound. It is a fan-made project and is not connected to Brotato or its makers.
 
 - Switch between first person and top-down at any time
 - 8 robots, 10 weapons with 4 tiers each, 29 items and 12 upgrades
@@ -10,13 +10,19 @@ Scrapheart is an arena survival roguelite made in Unreal Engine 5.9. Fight throu
 
 ## Controls
 
-| Key | Action |
-|---|---|
-| WASD | Move |
-| V | Switch between first person and top-down |
-| Mouse, hold left click | Aim and fire in first person (guns fire themselves in top-down) |
-| Space | Jump |
-| Esc | Pause |
+| Keyboard and mouse | Xbox controller | Action |
+|---|---|---|
+| WASD | Left stick | Move |
+| Mouse | Right stick | Aim in first person (guns aim themselves in top-down) |
+| Shift | X | Turn auto-fire on or off |
+| Hold left click | Hold RT | Fire when auto-fire is off |
+| V | Y | Switch between first person and top-down |
+| Space | A or LB | Jump |
+| Esc | Menu | Pause |
+
+In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. In the shop, X rerolls, Y combines and Menu starts the next round.
+
+The pause menu has a Cheats page with unlimited money, unlimited health and a value for every stat. Runs that use a cheat do not count towards your best rounds or wins.
 
 ## Building it yourself
 

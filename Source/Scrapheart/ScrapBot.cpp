@@ -41,6 +41,7 @@ void AScrapBot::BeginPlay()
 	const TCHAR* Cmd = FCommandLine::Get();
 	bTour = FParse::Param(Cmd, TEXT("ScrapBotTour"));
 	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
+	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
 	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
 	FParse::Value(Cmd, TEXT("ScrapBotRound="), FirstRound);
 	FParse::Value(Cmd, TEXT("ScrapBotRuns="), RunsLeft);
@@ -196,7 +197,8 @@ void AScrapBot::Tick(float Dt)
 			MostEnemies = Frames = 0;
 			FrameSum = WorstFrame = GameSum = RenderSum = GpuSum = 0.0;
 			ViewTimer = 0.f;
-			if (bTour) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
+			if (bSurvive) Run->Weapons.Reset();
+			if (bTour || bSurvive) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
 		}
 	}
 	PhaseTime += Dt;
@@ -225,7 +227,7 @@ void AScrapBot::Tick(float Dt)
 				++Frames; FrameSum += Frame; WorstFrame = FMath::Max(WorstFrame, Frame); }
 			DamageTaken += FMath::Max(0.f, LastHP - Run->HP);
 			LowestHP = FMath::Min(LowestHP, Run->HP / Run->GetMaxHP());
-			if (bTour && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
+			if ((bTour || bSurvive) && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
 			LastHP = Run->HP;
 			MostEnemies = FMath::Max(MostEnemies, Game->GetSwarm()->GetEnemies().Num());
 		}
@@ -243,6 +245,12 @@ void AScrapBot::Tick(float Dt)
 		if (!bTour && !bDie)
 		{
 			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0);
+			if (bSurvive)
+			{
+				Check(Phase == EScrapPhase::Victory && !Game->WasBossKilled(), TEXT("outlasting the boss clock wins"));
+				Finish(TEXT("SURVIVED"));
+				return;
+			}
 			if (--RunsLeft > 0)
 			{
 				const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
@@ -328,10 +336,28 @@ void AScrapBot::TickMenus()
 	}
 	case 10: Check(Click(TEXT("Reset to normal")) && Save.bDamageNumbers && Save.MusicVolume == 0.6f && Save.RenderHeight == UScrapBalance::Get().TargetRenderHeight, TEXT("settings reset")); break;
 	case 11: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes")); break;
-	case 12: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
-	case 13: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
-	case 14: Shot(TEXT("04_characters")); break;
+	// The same menus with a controller.
+	case 12: Tap(EKeys::Gamepad_DPad_Down); break; // the first push only shows the selection
+	case 13:
+		Check(PC->IsUsingPad() && UI->GetSelected() == TEXT("Play"), TEXT("a controller starts on Play"));
+		Tap(EKeys::Gamepad_DPad_Down);
+		Check(UI->GetSelected() == TEXT("How to play"), TEXT("the d-pad moves down"));
+		break;
+	case 14: Shot(TEXT("06_controller_menu")); break;
 	case 15:
+		Tap(EKeys::Gamepad_FaceButton_Bottom);
+		Check(UI->GetPage() == EScrapPage::HowToPlay, TEXT("A presses the button"));
+		break;
+	case 16: Shot(TEXT("07_controller_howto")); break;
+	case 17:
+		Tap(EKeys::Gamepad_FaceButton_Right);
+		Check(UI->GetPage() == EScrapPage::None, TEXT("B goes back"));
+		break;
+	case 18: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
+	case 19: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
+	case 20: Shot(TEXT("04_characters")); break;
+	case 21:
+		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
 		break;
@@ -374,7 +400,23 @@ void AScrapBot::TickTourShop()
 		break;
 	}
 	case 7: Shot(TEXT("shop01_bought")); break;
-	case 8: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
+	case 8: Tap(EKeys::Gamepad_DPad_Right); break;
+	case 9:
+	{
+		const FString Before = PC->GetInterface()->GetSelected();
+		Tap(EKeys::Gamepad_DPad_Right);
+		Check(!Before.IsEmpty() && PC->GetInterface()->GetSelected() != Before, TEXT("the d-pad moves through the shop"));
+		Shot(TEXT("shop01_controller"));
+		break;
+	}
+	case 10:
+	{
+		const int32 Cost = Run->GetRerollCost(), Had = Run->Bolts;
+		Tap(EKeys::Gamepad_FaceButton_Left);
+		Check(Run->Bolts == Had - Cost, TEXT("X rerolls"));
+		break;
+	}
+	case 11: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
 	// fall through
 	default:
 	{
@@ -460,6 +502,39 @@ bool AScrapBot::PlayPauseMenu()
 	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
 	case 40: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
 	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
+	case 60: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::Cheats, TEXT("Cheats opens from the pause menu")); break;
+	case 62: if (bTour) { CheatBolts = Run->Bolts; Check(Click(TEXT("Unlimited money")) && Run->Bolts > 100000, TEXT("unlimited money fills your pocket")); } break;
+	case 64:
+		if (!bTour) break;
+		Check(Click(TEXT("Unlimited health")) && Game->HasNoDamage(), TEXT("unlimited health turns on"));
+		Game->HitPlayer(99999.f, FVector::ZeroVector);
+		Check(Game->GetPhase() == EScrapPhase::Combat && Run->HP == Run->GetMaxHP(), TEXT("a huge hit does nothing"));
+		break;
+	case 66: Shot(TEXT("08_cheats")); break;
+	case 68:
+		if (!bTour) break;
+		Click(TEXT("Unlimited health"));
+		Check(!Game->HasNoDamage(), TEXT("unlimited health turns off"));
+		break;
+	case 70: if (bTour) Check(Click(TEXT("Unlimited money")) && Run->Bolts == CheatBolts, TEXT("your own bolts come back")); break;
+	case 71:
+	{
+		if (!bTour) break;
+		const float Before = Run->GetStat(EScrapStat::Damage);
+		Check(Click(UScrapRun::StatName(EScrapStat::Damage) + TEXT(" +")) && Run->GetStat(EScrapStat::Damage) == Before + 10.f, TEXT("a stat can be raised"));
+		Game->UndoStatCheats();
+		Check(Run->GetStat(EScrapStat::Damage) == Before, TEXT("stat changes can be undone"));
+		break;
+	}
+	case 72: if (bTour) Check(Click(UScrapRun::StatName(EScrapStat::Armor) + TEXT(" value")), TEXT("a stat box can be clicked")); break;
+	case 73:
+		if (!bTour) break;
+		for (const TCHAR C : FString(TEXT("77"))) FSlateApplication::Get().ProcessKeyCharEvent(FCharacterEvent(C, FModifierKeysState(), 0, false));
+		Tap(EKeys::Enter);
+		Check(Run->GetStat(EScrapStat::Armor) == 77.f, FString::Printf(TEXT("a stat can be typed in (armor is %.0f)"), Run->GetStat(EScrapStat::Armor)));
+		Game->UndoStatCheats();
+		break;
+	case 74: if (bTour) Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Cheats closes")); break;
 	case 75: if (!bTour) Tap(EKeys::Escape); else Check(Click(TEXT("Resume")), TEXT("Resume can be clicked")); break;
 	case 95: Check(!PC->IsPauseMenuOpen() && !PC->IsPaused(), TEXT("the game resumes")); break;
 	default: break;
@@ -551,6 +626,31 @@ void AScrapBot::Play(float Dt)
 		return;
 	}
 
+	// The same with a controller, and the auto-fire switch.
+	if (bFirst && LookStep >= 6 && PadStep < 12 && ViewTimer > 1.f)
+	{
+		auto Stick = [this](const FKey& Axis, float Amount) { PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64())); };
+		const bool bAuto = UScrapSave::Get().bAutoFire;
+		switch (PadStep++)
+		{
+		case 0: ReleaseAll(); LookYaw = PC->GetControlRotation().Yaw; PadFrom = Me; // fall through
+		case 1: case 2: case 3: case 4: case 5: Stick(EKeys::Gamepad_RightX, 1.f); Stick(EKeys::Gamepad_LeftY, 1.f); break;
+		case 6: Stick(EKeys::Gamepad_RightX, 0.f); Stick(EKeys::Gamepad_LeftY, 0.f); break;
+		case 7:
+			Check(PC->IsUsingPad(), TEXT("the controller is noticed"));
+			// Slow frames can turn it past half way round, or stop it again before this.
+			Check(FMath::Abs(FRotator::NormalizeAxis(PC->GetControlRotation().Yaw - LookYaw)) > 3.f, TEXT("the right stick turns the view"));
+			Check(FVector::Dist2D(Me, PadFrom) > 20.f, TEXT("the left stick moves"));
+			Check(bAuto, TEXT("auto-fire starts on"));
+			Tap(EKeys::Gamepad_FaceButton_Left);
+			break;
+		case 9: Check(!bAuto, TEXT("X turns auto-fire off")); Tap(EKeys::LeftShift); break;
+		case 11: Check(bAuto && !PC->IsUsingPad(), TEXT("Shift turns auto-fire back on")); break;
+		default: break;
+		}
+		return;
+	}
+
 	// Held keys must really move the robot, in every round.
 	if (Player->GetVelocity().Size2D() > 200.f) MovedInRound = Game->GetRound();
 	if (PhaseTime > 9.f && MoveCheckedRound != Game->GetRound())
@@ -574,7 +674,7 @@ void AScrapBot::Play(float Dt)
 		const FRotator Aim = (Swarm->EnemyCenter(*Target) - Player->GetEyeLocation()).Rotation();
 		PC->SetControlRotation(FMath::RInterpConstantTo(PC->GetControlRotation(), Aim, Dt, 260.f));
 	}
-	Hold(EKeys::LeftMouseButton, bFirst && Target != nullptr);
+	Hold(EKeys::LeftMouseButton, bFirst && Target && !UScrapSave::Get().bAutoFire);
 
 	// People do not change course thirty times a second.
 	if ((ReactIn -= Dt) <= 0.f) { ReactIn = 0.22f; Chosen = ChooseDirection(); }
