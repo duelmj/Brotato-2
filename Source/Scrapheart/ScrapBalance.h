@@ -15,7 +15,10 @@ public:
 
 	const FScrapWeaponDef* FindWeapon(FName Id) const;
 	const FScrapItemDef* FindItem(FName Id) const;
+	const FScrapCharacterDef* FindCharacter(FName Id) const;
 	int32 FindEnemyIndex(FName Id) const;
+	/** Reads a per-tier list, repeating the last value if it is short. */
+	static float ForTier(const TArray<float>& Values, int32 Tier);
 
 	/** Problems that would break a run; empty when the data is sound. */
 	TArray<FString> Validate() const;
@@ -27,8 +30,6 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Player") float InvulnerableSeconds = 0.45f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float ArmorHalfPoint = 15.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 60.f;
-	UPROPERTY(config, EditAnywhere, Category = "Player") int32 StartingBolts = 0;
-	UPROPERTY(config, EditAnywhere, Category = "Player") FName StartingWeapon;
 	UPROPERTY(config, EditAnywhere, Category = "Player") int32 MaxWeapons = 6;
 
 	UPROPERTY(config, EditAnywhere, Category = "View") float ArenaHalfSize = 2200.f;
@@ -46,13 +47,30 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float WeaponSellFraction = 0.4f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopWeaponChance = 0.25f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopUpgradeChance = 0.35f;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<FScrapTierChance> TierChances;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierDamage;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierPrice;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> UpgradeTierScale;
 
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnWarningSeconds = 0.9f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnMinPlayerDistance = 650.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyAttackCooldown = 0.8f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteHPMultiplier = 9.f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteDamageMultiplier = 1.4f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteScale = 1.7f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") int32 EliteBolts = 14;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BossEnrageSeconds = 110.f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float RepairKitChance = 0.02f;
+	/** Compounding growth per round, on top of each enemy's own per-round numbers. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyHPGrowth = 0.f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyDamageGrowth = 0.f;
+	/** Later crowds are bigger, so each enemy pays out less often. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceLostPerRound = 0.f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceMin = 1.f;
 
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapWeaponDef> Weapons;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapItemDef> Items;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapCharacterDef> Characters;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapEnemyDef> Enemies;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapRoundDef> Rounds;
 };

@@ -18,6 +18,7 @@ public:
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 
 	void ToggleView();
+	void SetFirstPerson(bool bOn);
 	bool IsFirstPerson() const { return bFirstPerson; }
 	void Move(const FVector2D& Axis);
 	void Look(const FVector2D& Delta);

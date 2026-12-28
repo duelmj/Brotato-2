@@ -19,10 +19,13 @@ namespace ScrapStyle
 	inline const FLinearColor Red(0.85f, 0.03f, 0.02f, 1.f);
 	inline const FLinearColor Green(0.25f, 0.75f, 0.2f, 1.f);
 
+	/** Tier 1 to 4: grey, blue, purple, red-gold. */
+	FLinearColor Tier(int32 Tier);
 	FSlateFontInfo Font(int32 Size, bool bBold = true);
 	const FSlateBrush* White();
 	const FSlateBrush* PanelBrush();
-	const FSlateBrush* CardBrush(int32 Kind); // EScrapOfferKind
+	/** A dark card with an outline in the given tier colour. */
+	const FSlateBrush* CardBrush(int32 Tier, bool bHighlight = false);
 	const FSlateBrush* RadarDisc();
 	const FButtonStyle* Button(bool bPrimary);
 }

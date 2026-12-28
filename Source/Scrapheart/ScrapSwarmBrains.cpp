@@ -1,0 +1,356 @@
+#include "ScrapBalance.h"
+#include "ScrapGameMode.h"
+#include "ScrapPlayer.h"
+#include "ScrapRun.h"
+#include "ScrapSwarm.h"
+
+void AScrapSwarm::AddHostileShot(const FVector& Pos, const FVector& Vel, float Damage, float Radius)
+{
+	if (HostileShots.Num() >= 220) return;
+	FScrapHostileShot S;
+	S.Pos = Pos;
+	S.Vel = Vel;
+	S.Damage = Damage;
+	S.Radius = Radius;
+	HostileShots.Add(S);
+}
+
+void AScrapSwarm::ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread)
+{
+	const FVector From = EnemyCenter(E) + FRotator(0, E.Yaw, 0).Vector() * RadiusOf(E);
+	const FVector Dir = FMath::VRandCone((Player->GetActorLocation() + FVector(0, 0, 10) - From).GetSafeNormal(), FMath::DegreesToRadians(Spread));
+	AddHostileShot(From, Dir * Speed, E.Damage, 18.f * E.Scale);
+}
+
+void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom)
+{
+	if (Blasts.Num() >= 90) return;
+	FScrapBlast B;
+	B.Pos = FVector(Pos.X, Pos.Y, bHostile ? 0.0 : Pos.Z);
+	B.Radius = Radius;
+	B.Damage = Damage;
+	B.Delay = Delay;
+	B.bHostile = bHostile;
+	if (LobbedFrom) { B.bLobbed = true; B.From = *LobbedFrom; }
+	Blasts.Add(B);
+}
+
+void AScrapSwarm::AddRing(const FVector& Pos, float Damage, float Speed)
+{
+	FScrapRing R;
+	R.Pos = FVector(Pos.X, Pos.Y, 0);
+	R.Damage = Damage;
+	R.Speed = Speed;
+	Rings.Add(R);
+}
+
+void AScrapSwarm::TickEnemies(float Dt)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	const FVector PlayerPos = Player->GetActorLocation();
+	const float Feet = PlayerPos.Z - Player->GetHalfHeight();
+	const float Head = PlayerPos.Z + Player->GetHalfHeight();
+
+	for (FScrapEnemy& E : Enemies)
+	{
+		const FScrapEnemyDef& D = DefOf(E);
+		E.Age += Dt;
+		E.StateTime += Dt;
+		E.Timer -= Dt;
+		E.AttackCooldown -= Dt;
+		E.Flash = FMath::Max(0.f, E.Flash - Dt * 7.f);
+		E.HealFlash = FMath::Max(0.f, E.HealFlash - Dt * 2.f);
+		E.Lunge = FMath::Max(0.f, E.Lunge - Dt * 4.f);
+
+		Think(E, D, Dt);
+		E.Knock *= FMath::Exp(-7.f * Dt);
+		E.Pos += (E.Vel + E.Knock) * FVector(1, 1, 0) * Dt;
+		if (D.Hover > 0.f) E.Pos.Z = D.Hover * FMath::Min(1.f, E.Age * 2.f) + FMath::Sin(E.Age * 3.f + E.Uid) * 14.f;
+
+		const float Dist = FVector::Dist2D(E.Pos, PlayerPos);
+		if (!E.bSpent && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && Feet < E.Pos.Z + HeightOf(E) && Head > E.Pos.Z && E.AttackCooldown <= 0.f)
+		{
+			E.AttackCooldown = B.EnemyAttackCooldown;
+			E.Lunge = 1.f;
+			Game->HitPlayer(E.Damage, E.Pos, E.Uid);
+			if (Game->GetPhase() != EScrapPhase::Combat) return;
+		}
+	}
+
+	// Keep the crowd from merging into one blob.
+	for (int32 i = 0; i < Enemies.Num(); ++i)
+	{
+		for (int32 j = i + 1; j < Enemies.Num(); ++j)
+		{
+			FScrapEnemy& A = Enemies[i];
+			FScrapEnemy& C = Enemies[j];
+			const float Min = RadiusOf(A) + RadiusOf(C);
+			FVector Gap = A.Pos - C.Pos;
+			if (FMath::Abs(Gap.Z) > 90.f) continue; // flyers pass overhead
+			Gap.Z = 0.f;
+			const float Sq = Gap.SizeSquared();
+			if (Sq >= Min * Min) continue;
+			const float Len = FMath::Sqrt(Sq);
+			const FVector Dir = Len > 0.1f ? Gap / Len : FVector(FMath::Cos(float(i)), FMath::Sin(float(i)), 0);
+			const FVector Push = Dir * (Min - Len) * FMath::Min(0.5f, 8.f * Dt);
+			// The boss does not budge.
+			if (DefOf(A).Brain != EScrapBrain::Boss) A.Pos += Push;
+			if (DefOf(C).Brain != EScrapBrain::Boss) C.Pos -= Push;
+		}
+	}
+	for (FScrapEnemy& E : Enemies)
+	{
+		const float Limit = B.ArenaHalfSize - RadiusOf(E) * 0.8f;
+		E.Pos.X = FMath::Clamp(E.Pos.X, -Limit, Limit);
+		E.Pos.Y = FMath::Clamp(E.Pos.Y, -Limit, Limit);
+	}
+
+	// Things that can remove enemies happen last.
+	for (int32 i = Enemies.Num() - 1; i >= 0; --i) if (Enemies[i].bSpent) KillEnemy(i, false);
+	const TArray<TPair<uint32, float>> Pricks = MoveTemp(Thorns);
+	Thorns.Reset();
+	for (const TPair<uint32, float>& T : Pricks)
+	{
+		const int32 Index = FindByUid(T.Key);
+		if (Index != INDEX_NONE) HurtEnemy(Index, T.Value, false, (Enemies[Index].Pos - PlayerPos).GetSafeNormal2D() * 500.f, FLinearColor(0.8f, 0.8f, 0.8f));
+		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+	for (int32 i = Enemies.Num() - 1; i >= 0 && Enemies.IsValidIndex(i); --i)
+	{
+		FScrapEnemy& E = Enemies[i];
+		if (E.BurnTime <= 0.f) continue;
+		E.BurnTime -= Dt;
+		E.BurnTick += Dt;
+		if (E.BurnTick < 0.3f) continue;
+		const float Damage = E.BurnPerSecond * E.BurnTick;
+		E.BurnTick = 0.f;
+		if (E.BurnTime <= 0.f) E.BurnPerSecond = 0.f;
+		Burst(EnemyCenter(E), FLinearColor(1.f, 0.35f, 0.04f), 1, 160.f, 3.f);
+		HurtEnemy(i, Damage, false, FVector::ZeroVector, FLinearColor(1.f, 0.35f, 0.04f), true);
+		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+}
+
+void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
+{
+	const FVector To = (Player->GetActorLocation() - E.Pos) * FVector(1, 1, 0);
+	const float Dist = To.Size();
+	const FVector Dir = Dist > 1.f ? To / Dist : FVector::ForwardVector;
+	const FVector Side(-Dir.Y, Dir.X, 0);
+	const float Hand = E.Uid % 2 ? 1.f : -1.f; // half circle one way, half the other
+	const float Reach = RadiusOf(E) + Player->GetRadius();
+	const FVector Chase = Dist > Reach * 0.9f ? Dir * E.Speed : FVector::ZeroVector;
+
+	/** Hold a distance: close in when far, back off when near, circle in between. */
+	auto KeepAway = [&](float Range)
+	{
+		if (Dist > Range) return Dir * E.Speed;
+		if (Dist < Range * 0.6f) return Dir * -E.Speed * 0.8f;
+		return Side * Hand * E.Speed * 0.5f;
+	};
+	/** Runs the wind-up. True on the moment of attack. */
+	auto Windup = [&](float Seconds)
+	{
+		E.Charge = FMath::Clamp(1.f - E.Timer / Seconds, 0.f, 1.f);
+		if (E.Timer > 0.f) return false;
+		E.Timer = D.AttackInterval * FMath::FRandRange(0.9f, 1.15f);
+		E.Charge = 0.f;
+		return true;
+	};
+	E.Yaw = FMath::FixedTurn(E.Yaw, Dir.Rotation().Yaw, 540.f * Dt);
+
+	switch (D.Brain)
+	{
+	case EScrapBrain::Chase:
+		E.Vel = Chase;
+		break;
+
+	case EScrapBrain::Shooter:
+		E.Vel = KeepAway(D.PreferredRange) * (E.Charge > 0.f ? 0.25f : 1.f);
+		if (Dist > D.PreferredRange * 1.5f) E.Timer = FMath::Max(E.Timer, 0.6f);
+		if (Windup(0.55f))
+		{
+			E.Lunge = 1.f;
+			for (int32 i = 0; i < (E.bElite ? 5 : 1); ++i) ShootAtPlayer(E, D.ShotSpeed, E.bElite ? 14.f : 2.f);
+		}
+		break;
+
+	case EScrapBrain::Flyer:
+		E.Vel = KeepAway(D.PreferredRange) + Side * FMath::Sin(E.Age * 2.2f + E.Uid) * E.Speed * 0.7f;
+		if (Dist > D.PreferredRange * 2.f) E.Timer = FMath::Max(E.Timer, 0.6f);
+		if (Windup(0.45f)) for (int32 i = 0; i < (E.bElite ? 4 : 1); ++i) ShootAtPlayer(E, D.ShotSpeed, E.bElite ? 12.f : 3.f);
+		break;
+
+	case EScrapBrain::Charger:
+		if (E.State == 0) // hunt
+		{
+			E.Vel = Chase;
+			E.Charge = 0.f;
+			if (Dist < D.PreferredRange && E.Timer <= 0.f) { E.State = 1; E.StateTime = 0.f; }
+		}
+		else if (E.State == 1) // rev up, pointing where it will go
+		{
+			E.Vel = FVector::ZeroVector;
+			E.Charge = FMath::Min(1.f, E.StateTime / 0.6f);
+			E.Aim = Dir;
+			if (E.StateTime > 0.6f) { E.State = 2; E.StateTime = 0.f; }
+		}
+		else if (E.State == 2) // go
+		{
+			E.Yaw = E.Aim.Rotation().Yaw;
+			E.Vel = E.Aim * E.Speed * 4.2f;
+			E.Lunge = 0.6f;
+			if (E.StateTime > 0.75f) { E.State = 3; E.StateTime = 0.f; }
+		}
+		else // catch its breath
+		{
+			E.Vel = FVector::ZeroVector;
+			E.Charge = 0.f;
+			if (E.StateTime > 0.7f) { E.State = 0; E.Timer = D.AttackInterval; }
+		}
+		break;
+
+	case EScrapBrain::Bomber:
+		if (E.State == 0)
+		{
+			E.Vel = Chase;
+			if (Dist < D.PreferredRange * E.Scale) { E.State = 1; E.StateTime = 0.f; }
+		}
+		else
+		{
+			E.Vel = FVector::ZeroVector;
+			E.Charge = FMath::Min(1.f, E.StateTime / D.AttackInterval);
+			if (E.StateTime >= D.AttackInterval)
+			{
+				AddBlast(E.Pos, D.BlastRadius * E.Scale, E.Damage, 0.f, true);
+				E.bSpent = true;
+			}
+		}
+		break;
+
+	case EScrapBrain::Healer:
+		E.Vel = KeepAway(D.PreferredRange);
+		if (Windup(0.6f))
+		{
+			for (FScrapEnemy& Friend : Enemies)
+			{
+				if (Friend.Uid == E.Uid || DefOf(Friend).Brain == EScrapBrain::Boss || FVector::Dist2D(Friend.Pos, E.Pos) > 600.f * E.Scale) continue;
+				Friend.HP = FMath::Min(Friend.MaxHP, Friend.HP + Friend.MaxHP * (Friend.bElite ? 0.05f : 0.25f));
+				Friend.HealFlash = 1.f;
+			}
+			E.HealFlash = 1.f;
+		}
+		break;
+
+	case EScrapBrain::Lobber:
+		E.Vel = KeepAway(D.PreferredRange) * (E.Charge > 0.f ? 0.f : 1.f);
+		if (Dist > D.PreferredRange * 1.4f) E.Timer = FMath::Max(E.Timer, 0.8f);
+		if (Windup(0.7f))
+		{
+			E.Lunge = 1.f;
+			const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
+			const FVector Lead = Player->GetVelocity() * FVector(1, 1, 0) * 0.6f;
+			for (int32 i = 0; i < (E.bElite ? 4 : 1); ++i)
+			{
+				const FVector Off = i == 0 ? FVector::ZeroVector : FRotator(0, 120.f * i, 0).Vector() * 330.f;
+				AddBlast(Player->GetActorLocation() + Lead + Off, D.BlastRadius, E.Damage, 1.25f, true, &From);
+			}
+		}
+		break;
+
+	case EScrapBrain::Boss:
+		ThinkBoss(E, D, Dt, Dir, Dist);
+		break;
+	}
+}
+
+/**
+ * The Compactor walks, then picks the next attack from a fixed order, so players can learn it.
+ * Below half health every attack gains something extra. After a while it simply speeds up.
+ */
+void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist)
+{
+	enum { Walk, Slam, Rev, Charge, Volley, Rain, Summon };
+	static const int32 Order[] = { Slam, Volley, Rev, Rain, Slam, Summon };
+
+	const bool bAngry = E.HP < E.MaxHP * 0.5f;
+	const bool bEnraged = E.Age > UScrapBalance::Get().BossEnrageSeconds;
+	const float Haste = bEnraged ? 1.7f : bAngry ? 1.25f : 1.f;
+	E.StateTime += Dt * (Haste - 1.f);
+	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; };
+	const float Limit = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E);
+
+	E.Vel = FVector::ZeroVector;
+	switch (E.State)
+	{
+	case Walk:
+		if (Dist > RadiusOf(E)) E.Vel = Dir * E.Speed * Haste;
+		if (E.StateTime > (E.Pattern == 0 ? 3.f : 2.f)) Go(Order[E.Pattern++ % UE_ARRAY_COUNT(Order)]);
+		break;
+
+	case Slam: // shockwaves to jump over
+		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
+		if (E.StateTime < 0.9f) break;
+		AddRing(E.Pos, E.Damage * 0.8f, 780.f);
+		Burst(E.Pos + FVector(0, 0, 20), FLinearColor(0.4f, 0.35f, 0.3f), 20, 700.f);
+		E.Lunge = 1.f;
+		if (++E.Count >= (bAngry ? 3 : 1)) Go(Walk);
+		else E.StateTime = 0.1f;
+		break;
+
+	case Rev:
+		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
+		E.Aim = Dir;
+		if (E.StateTime > 0.9f) { Go(Charge); E.Aim = Dir; }
+		break;
+
+	case Charge:
+		E.Yaw = E.Aim.Rotation().Yaw;
+		E.Vel = E.Aim * 1500.f;
+		if (E.StateTime > 1.1f || FMath::Max(FMath::Abs(E.Pos.X), FMath::Abs(E.Pos.Y)) > Limit)
+		{
+			if (bAngry) AddRing(E.Pos, E.Damage * 0.8f, 780.f);
+			Go(Walk);
+		}
+		break;
+
+	case Volley: // rings of slow shots with gaps to slip through
+		E.Charge = 0.6f;
+		if (E.StateTime < 0.5f) break;
+		for (int32 i = 0; i < 14; ++i)
+		{
+			const FVector Out = FRotator(0, 360.f * (i + E.Count * 0.5f) / 14, 0).Vector();
+			AddHostileShot(E.Pos + Out * RadiusOf(E) + FVector(0, 0, 85), Out * D.ShotSpeed, E.Damage * 0.6f, 24.f);
+		}
+		E.StateTime = 0.05f;
+		if (++E.Count >= (bAngry ? 6 : 4)) Go(Walk);
+		break;
+
+	case Rain:
+		E.Charge = 0.8f;
+		if (E.StateTime < 0.16f) break;
+		{
+			const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
+			const FVector Off = FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * (E.Count % 3 == 0 ? 0.f : FMath::FRandRange(180.f, 620.f));
+			AddBlast(Player->GetActorLocation() + Off, D.BlastRadius, E.Damage * 0.8f, 1.3f, true, &From);
+		}
+		E.StateTime = 0.f;
+		if (++E.Count >= (bAngry ? 16 : 10)) Go(Walk);
+		break;
+
+	case Summon:
+		E.Charge = FMath::Min(1.f, E.StateTime / 0.7f);
+		if (E.StateTime < 0.7f) break;
+		{
+			const UScrapBalance& B = UScrapBalance::Get();
+			const int32 Small = B.FindEnemyIndex("Skitter"), Big = B.FindEnemyIndex("Rammer");
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const int32 Type = bAngry && i % 3 == 0 ? Big : Small;
+				if (Type != INDEX_NONE) SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, 60.f * i, 0).Vector() * (RadiusOf(E) + 90.f));
+			}
+		}
+		Go(Walk);
+		break;
+	}
+}

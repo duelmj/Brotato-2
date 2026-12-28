@@ -1,23 +1,38 @@
 #include "ScrapRun.h"
 #include "ScrapBalance.h"
 
-void UScrapRun::StartRun(int32 Seed)
+namespace { constexpr int32 MaxLeechPerSecond = 4; }
+
+void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	Rng.Initialize(Seed);
+	CharacterId = B.FindCharacter(InCharacterId) || B.Characters.IsEmpty() ? InCharacterId : B.Characters[0].Id;
+	const FScrapCharacterDef& C = GetCharacter();
+
 	for (float& S : Stats) S = 0.f;
 	Stats[static_cast<int32>(EScrapStat::MaxHP)] = B.BaseMaxHP;
+	for (const FScrapStatMod& M : C.Mods) Stats[static_cast<int32>(M.Stat)] += M.Amount;
 	HP = GetMaxHP();
-	Bolts = B.StartingBolts;
+	Bolts = C.StartingBolts;
 	Kills = 0;
 	BoltsEarned = 0;
 	DamageDealt = 0.f;
-	Weapons = { B.StartingWeapon };
+	Weapons = { { C.StartingWeapon, 1 } };
 	Items.Reset();
 	Offers.Reset();
 	InvulnerableUntil = -1.f;
+	LeechWindow = -1.f;
+	LeechCount = 0;
 	ShopRound = 1;
 	RerollsThisShop = 0;
+}
+
+const FScrapCharacterDef& UScrapRun::GetCharacter() const
+{
+	static const FScrapCharacterDef Nobody;
+	const FScrapCharacterDef* C = UScrapBalance::Get().FindCharacter(CharacterId);
+	return C ? *C : Nobody;
 }
 
 void UScrapRun::AddStat(EScrapStat Stat, float Amount)
@@ -32,7 +47,7 @@ void UScrapRun::AddStat(EScrapStat Stat, float Amount)
 }
 
 float UScrapRun::GetMaxHP() const { return FMath::Max(1.f, GetStat(EScrapStat::MaxHP)); }
-float UScrapRun::GetMoveSpeed() const { return UScrapBalance::Get().BaseMoveSpeed * FMath::Clamp(1.f + GetStat(EScrapStat::Speed) / 100.f, 0.4f, 2.5f); }
+float UScrapRun::GetMoveSpeed() const { return UScrapBalance::Get().BaseMoveSpeed * FMath::Clamp(1.f + GetStat(EScrapStat::Speed) / 100.f, 0.4f, 1.9f); }
 float UScrapRun::GetPickupRadius() const { return UScrapBalance::Get().PickupRadius * FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Magnet) / 100.f); }
 float UScrapRun::GetDamageMultiplier() const { return FMath::Max(0.1f, 1.f + GetStat(EScrapStat::Damage) / 100.f); }
 float UScrapRun::GetRangeMultiplier() const { return FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Range) / 100.f); }
@@ -50,6 +65,15 @@ float UScrapRun::GetDamageTakenMultiplier() const
 	return Armor >= 0.f ? Half / (Half + Armor) : 2.f - Half / (Half - Armor);
 }
 
+int32 UScrapRun::GetMaxWeapons() const
+{
+	const int32 Own = GetCharacter().MaxWeapons;
+	return Own > 0 ? Own : UScrapBalance::Get().MaxWeapons;
+}
+
+float UScrapRun::WeaponDamage(const FScrapWeaponDef& W, int32 Tier) { return W.Damage * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierDamage, Tier); }
+float UScrapRun::UpgradeScale(const FScrapItemDef& Item, int32 Tier) { return Item.bUpgrade ? UScrapBalance::ForTier(UScrapBalance::Get().UpgradeTierScale, Tier) : 1.f; }
+
 EScrapHitResult UScrapRun::TakeHit(float RawDamage, float Now, float* OutDamage)
 {
 	if (HP <= 0.f || Now < InvulnerableUntil) return EScrapHitResult::Ignored;
@@ -61,7 +85,15 @@ EScrapHitResult UScrapRun::TakeHit(float RawDamage, float Now, float* OutDamage)
 	const float Damage = FMath::Max(1.f, FMath::RoundToFloat(RawDamage * GetDamageTakenMultiplier()));
 	if (OutDamage) *OutDamage = Damage;
 	HP = FMath::Max(0.f, HP - Damage);
-	return HP <= 0.f ? EScrapHitResult::Killed : EScrapHitResult::Hurt;
+	if (HP > 0.f) return EScrapHitResult::Hurt;
+	if (GetStat(EScrapStat::ExtraLives) >= 1.f)
+	{
+		AddStat(EScrapStat::ExtraLives, -1.f);
+		HP = FMath::CeilToFloat(GetMaxHP() * 0.5f);
+		InvulnerableUntil = Now + 2.f;
+		return EScrapHitResult::Revived;
+	}
+	return EScrapHitResult::Killed;
 }
 
 void UScrapRun::Heal(float Amount)
@@ -74,12 +106,27 @@ void UScrapRun::TickRegen(float DeltaSeconds)
 	Heal(FMath::Max(0.f, GetStat(EScrapStat::Regen)) * DeltaSeconds / 10.f);
 }
 
-void UScrapRun::OnHitLanded()
+void UScrapRun::OnHitLanded(float Now)
 {
-	if (Rng.FRand() * 100.f < GetStat(EScrapStat::LifeSteal)) Heal(1.f);
+	if (Rng.FRand() * 100.f >= GetStat(EScrapStat::LifeSteal)) return;
+	if (Now > LeechWindow + 1.f || Now < LeechWindow) { LeechWindow = Now; LeechCount = 0; }
+	if (LeechCount++ < MaxLeechPerSecond) Heal(1.f);
 }
 
-int32 UScrapRun::ScalePrice(int32 Base) const
+void UScrapRun::EarnBolts(int32 Amount)
+{
+	Bolts += Amount;
+	BoltsEarned += Amount;
+}
+
+int32 UScrapRun::EndRound()
+{
+	const int32 Paid = FMath::Max(0, FMath::RoundToInt(GetStat(EScrapStat::Salvage)));
+	EarnBolts(Paid);
+	return Paid;
+}
+
+int32 UScrapRun::ScalePrice(float Base) const
 {
 	return FMath::Max(1, FMath::RoundToInt(Base * (1.f + UScrapBalance::Get().PriceGrowthPerRound * (ShopRound - 1))));
 }
@@ -107,37 +154,86 @@ bool UScrapRun::TryReroll()
 	return true;
 }
 
+float UScrapRun::GetTierChance(int32 Tier) const
+{
+	const TArray<FScrapTierChance>& Chances = UScrapBalance::Get().TierChances;
+	if (Tier <= 1) return 1.f;
+	if (!Chances.IsValidIndex(Tier - 2)) return 0.f;
+	const FScrapTierChance& C = Chances[Tier - 2];
+	if (ShopRound < C.StartRound) return 0.f;
+	const float Luck = FMath::Max(0.f, 1.f + GetStat(EScrapStat::Luck) / 100.f);
+	return FMath::Min(C.Max, C.PerRound * (ShopRound - C.StartRound + 1) * Luck);
+}
+
+int32 UScrapRun::RollTier()
+{
+	const float Roll = Rng.FRand();
+	for (int32 Tier = MaxTier; Tier > 1; --Tier)
+		if (Roll < GetTierChance(Tier)) return Tier;
+	return 1;
+}
+
 void UScrapRun::RollOffers()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	Offers.Reset();
-	TArray<FName> Used;
-	for (int32 Slot = 0; Slot < B.ShopSlots; ++Slot)
+	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([](const FScrapOffer& O) { return O.bLocked && !O.bSold; });
+	Offers = MoveTemp(Kept);
+
+	auto IsOffered = [this](FName Id) { return Offers.ContainsByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }); };
+	for (int32 Guard = 0; Offers.Num() < B.ShopSlots && Guard < 100; ++Guard)
 	{
 		FScrapOffer Offer;
+		Offer.Tier = RollTier();
 		const float Roll = Rng.FRand();
-		if (Roll < B.ShopWeaponChance && !B.Weapons.IsEmpty())
+		if (Roll < B.ShopWeaponChance)
 		{
-			const FScrapWeaponDef& W = B.Weapons[Rng.RandHelper(B.Weapons.Num())];
+			// Lean towards weapons already owned, so sets can be combined.
+			FName Id;
+			if (Rng.FRand() < 0.35f && !Weapons.IsEmpty()) Id = Weapons[Rng.RandHelper(Weapons.Num())].Id;
+			else
+			{
+				TArray<FName> Pool;
+				for (const FScrapWeaponDef& W : B.Weapons) if (W.MinRound <= ShopRound) Pool.Add(W.Id);
+				if (Pool.IsEmpty()) continue;
+				Id = Pool[Rng.RandHelper(Pool.Num())];
+			}
+			const FScrapWeaponDef* W = B.FindWeapon(Id);
+			if (!W) continue;
 			Offer.Kind = EScrapOfferKind::Weapon;
-			Offer.Id = W.Id;
-			Offer.Price = ScalePrice(W.Price);
+			Offer.Id = Id;
+			Offer.Price = ScalePrice(W->Price * UScrapBalance::ForTier(B.WeaponTierPrice, Offer.Tier));
 		}
 		else
 		{
 			const bool bUpgrade = Roll < B.ShopWeaponChance + B.ShopUpgradeChance;
 			TArray<const FScrapItemDef*> Pool;
 			for (const FScrapItemDef& I : B.Items)
-				if (I.bUpgrade == bUpgrade && !Used.Contains(I.Id)) Pool.Add(&I);
+			{
+				if (I.bUpgrade != bUpgrade || IsOffered(I.Id)) continue;
+				if (!bUpgrade && I.Tier != Offer.Tier) continue;
+				if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
+				Pool.Add(&I);
+			}
 			if (Pool.IsEmpty()) continue;
 			const FScrapItemDef& I = *Pool[Rng.RandHelper(Pool.Num())];
-			Used.Add(I.Id);
 			Offer.Kind = bUpgrade ? EScrapOfferKind::Upgrade : EScrapOfferKind::Item;
 			Offer.Id = I.Id;
-			Offer.Price = ScalePrice(I.Price);
+			Offer.Price = ScalePrice(I.Price * UpgradeScale(I, Offer.Tier));
 		}
 		Offers.Add(Offer);
 	}
+}
+
+void UScrapRun::ToggleLock(int32 Index)
+{
+	if (Offers.IsValidIndex(Index) && !Offers[Index].bSold) Offers[Index].bLocked = !Offers[Index].bLocked;
+}
+
+int32 UScrapRun::FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) const
+{
+	for (int32 i = 0; i < Weapons.Num(); ++i)
+		if (i != Ignore && Weapons[i] == Weapon) return i;
+	return INDEX_NONE;
 }
 
 EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
@@ -147,28 +243,53 @@ EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 	FScrapOffer& Offer = Offers[OfferIndex];
 	if (Bolts < Offer.Price) return EScrapBuyResult::NotEnoughBolts;
 
+	EScrapBuyResult Result = EScrapBuyResult::Bought;
 	if (Offer.Kind == EScrapOfferKind::Weapon)
 	{
-		if (Weapons.Num() >= B.MaxWeapons) return EScrapBuyResult::WeaponsFull;
-		Weapons.Add(Offer.Id);
+		const FScrapOwnedWeapon New{ Offer.Id, Offer.Tier };
+		if (Weapons.Num() < GetMaxWeapons()) Weapons.Add(New);
+		else
+		{
+			// No free slot, but a matching weapon can absorb it.
+			const int32 Partner = New.Tier < MaxTier ? FindPartner(New, INDEX_NONE) : INDEX_NONE;
+			if (Partner == INDEX_NONE) return EScrapBuyResult::WeaponsFull;
+			++Weapons[Partner].Tier;
+			Result = EScrapBuyResult::Combined;
+		}
 	}
 	else
 	{
 		const FScrapItemDef* Item = B.FindItem(Offer.Id);
 		if (!Item) return EScrapBuyResult::Unavailable;
-		for (const FScrapStatMod& M : Item->Mods) AddStat(M.Stat, M.Amount);
+		const float Scale = UpgradeScale(*Item, Offer.Tier);
+		for (const FScrapStatMod& M : Item->Mods) AddStat(M.Stat, FMath::RoundToFloat(M.Amount * Scale));
 		Items.FindOrAdd(Offer.Id)++;
 	}
 	Bolts -= Offer.Price;
 	Offer.bSold = true;
-	return EScrapBuyResult::Bought;
+	Offer.bLocked = false;
+	return Result;
+}
+
+bool UScrapRun::CanCombine(int32 Index) const
+{
+	return Weapons.IsValidIndex(Index) && Weapons[Index].Tier < MaxTier && FindPartner(Weapons[Index], Index) != INDEX_NONE;
+}
+
+bool UScrapRun::TryCombine(int32 Index)
+{
+	if (!CanCombine(Index)) return false;
+	const int32 Partner = FindPartner(Weapons[Index], Index);
+	++Weapons[Index].Tier;
+	Weapons.RemoveAt(Partner);
+	return true;
 }
 
 int32 UScrapRun::GetSellValue(int32 WeaponIndex) const
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	const FScrapWeaponDef* W = Weapons.IsValidIndex(WeaponIndex) ? B.FindWeapon(Weapons[WeaponIndex]) : nullptr;
-	return W ? FMath::Max(1, FMath::FloorToInt(W->Price * B.WeaponSellFraction)) : 0;
+	const FScrapWeaponDef* W = Weapons.IsValidIndex(WeaponIndex) ? B.FindWeapon(Weapons[WeaponIndex].Id) : nullptr;
+	return W ? FMath::Max(1, FMath::FloorToInt(W->Price * UScrapBalance::ForTier(B.WeaponTierPrice, Weapons[WeaponIndex].Tier) * B.WeaponSellFraction)) : 0;
 }
 
 bool UScrapRun::SellWeapon(int32 WeaponIndex)
@@ -195,17 +316,23 @@ FString UScrapRun::StatName(EScrapStat Stat)
 	case EScrapStat::Dodge: return TEXT("% Dodge");
 	case EScrapStat::Speed: return TEXT("% Speed");
 	case EScrapStat::Magnet: return TEXT("% Pickup Range");
+	case EScrapStat::Luck: return TEXT("% Luck");
+	case EScrapStat::Salvage: return TEXT("Bolts per round");
+	case EScrapStat::Thorns: return TEXT("Thorns damage");
+	case EScrapStat::Volatile: return TEXT("% Enemies explode");
+	case EScrapStat::Pierce: return TEXT("Piercing");
+	case EScrapStat::ExtraLives: return TEXT("Extra life");
 	default: return TEXT("?");
 	}
 }
 
-FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods)
+FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale)
 {
 	FString Out;
 	for (const FScrapStatMod& M : Mods)
 	{
 		const FString Name = StatName(M.Stat);
-		Out += FString::Printf(TEXT("%s%+d%s%s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), FMath::RoundToInt(M.Amount),
+		Out += FString::Printf(TEXT("%s%+d%s%s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), FMath::RoundToInt(M.Amount * Scale),
 			Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name);
 	}
 	return Out;

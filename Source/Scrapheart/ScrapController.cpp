@@ -17,6 +17,7 @@
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
+#include "ScrapSave.h"
 #include "UI/SScrapRoot.h"
 
 AScrapPlayer* AScrapController::GetScrapPlayer() const { return Cast<AScrapPlayer>(GetPawn()); }
@@ -79,15 +80,8 @@ void AScrapController::SetupInputComponent()
 void AScrapController::BeginPlay()
 {
 	Super::BeginPlay();
-	// Always fill the screen at its own resolution, unless a size was asked for (as tests do).
-	int32 AskedWidth = 0;
-	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
-	if (Settings && !GIsEditor && !FParse::Value(FCommandLine::Get(), TEXT("ResX="), AskedWidth))
-	{
-		Settings->SetFullscreenMode(EWindowMode::WindowedFullscreen);
-		Settings->SetScreenResolution(Settings->GetDesktopResolution());
-		Settings->ApplyResolutionSettings(false);
-	}
+	ApplySettings();
+	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFirstPerson(UScrapSave::Get().bStartFirstPerson);
 	if (GetWorld()->GetGameViewport())
 	{
 		SAssignNew(Root, SScrapRoot).Controller(this);
@@ -109,6 +103,20 @@ void AScrapController::PlayerTick(float DeltaTime)
 	UpdateRenderScale();
 }
 
+void AScrapController::ApplySettings()
+{
+	LastViewHeight = 0; // forces the render scale to be worked out again
+	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+	int32 AskedWidth = 0;
+	// Tests ask for a size on the command line; leave that alone.
+	if (!Settings || GIsEditor || FParse::Value(FCommandLine::Get(), TEXT("ResX="), AskedWidth)) return;
+	const FIntPoint Desktop = Settings->GetDesktopResolution();
+	const bool bFull = UScrapSave::Get().bFullscreen;
+	Settings->SetFullscreenMode(bFull ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
+	Settings->SetScreenResolution(bFull ? Desktop : FIntPoint(Desktop.X * 3 / 4, Desktop.Y * 3 / 4));
+	Settings->ApplyResolutionSettings(false);
+}
+
 /** Draw at a fixed height and scale up, so a large screen does not swamp a small graphics chip. */
 void AScrapController::UpdateRenderScale()
 {
@@ -118,7 +126,7 @@ void AScrapController::UpdateRenderScale()
 	LastViewHeight = Y;
 	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
 	{
-		Var->Set(FMath::Clamp(100.f * UScrapBalance::Get().TargetRenderHeight / Y, 25.f, 100.f), ECVF_SetByGameOverride);
+		Var->Set(FMath::Clamp(100.f * UScrapSave::Get().RenderHeight / Y, 25.f, 100.f), ECVF_SetByGameOverride);
 	}
 }
 

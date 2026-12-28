@@ -17,6 +17,12 @@ enum class EScrapStat : uint8
 	Dodge,       // %
 	Speed,       // %
 	Magnet,      // % pickup radius
+	Luck,        // % better shop tiers
+	Salvage,     // bolts at the end of each round
+	Thorns,      // damage to whatever hits you
+	Volatile,    // % chance a scrapped enemy explodes
+	Pierce,      // extra enemies each shot passes through
+	ExtraLives,
 	Count UMETA(Hidden)
 };
 
@@ -27,10 +33,19 @@ UENUM()
 enum class EScrapOfferKind : uint8 { Weapon, Item, Upgrade };
 
 UENUM()
-enum class EScrapBuyResult : uint8 { Bought, NotEnoughBolts, WeaponsFull, Unavailable };
+enum class EScrapBuyResult : uint8 { Bought, Combined, NotEnoughBolts, WeaponsFull, Unavailable };
 
 UENUM()
-enum class EScrapHitResult : uint8 { Ignored, Dodged, Hurt, Killed };
+enum class EScrapHitResult : uint8 { Ignored, Dodged, Hurt, Revived, Killed };
+
+UENUM()
+enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welder, Saw, Flame, Fist, Needle };
+
+UENUM()
+enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss };
+
+UENUM()
+enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss };
 
 USTRUCT()
 struct FScrapStatMod
@@ -58,6 +73,15 @@ struct FScrapWeaponDef
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 Pierce = 0;
 	UPROPERTY(EditAnywhere, Category = "Weapon") float Knockback = 200.f;
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 Price = 10;
+	UPROPERTY(EditAnywhere, Category = "Weapon") EScrapGunShape Shape = EScrapGunShape::Rifle;
+	UPROPERTY(EditAnywhere, Category = "Weapon") float ShotRadius = 10.f;
+	UPROPERTY(EditAnywhere, Category = "Weapon") float ExplosionRadius = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Weapon") int32 Chains = 0;
+	UPROPERTY(EditAnywhere, Category = "Weapon") float BurnPerSecond = 0.f;
+	/** Degrees a second a shot may turn towards a target. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float Homing = 0.f;
+	/** First shop that may sell it. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MinRound = 1;
 	UPROPERTY(EditAnywhere, Category = "Weapon") FLinearColor Color = FLinearColor::White;
 };
 
@@ -70,7 +94,34 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") FString Description;
 	UPROPERTY(EditAnywhere, Category = "Item") bool bUpgrade = false;
 	UPROPERTY(EditAnywhere, Category = "Item") int32 Price = 10;
+	UPROPERTY(EditAnywhere, Category = "Item") int32 Tier = 1;
+	UPROPERTY(EditAnywhere, Category = "Item") int32 MaxOwned = 0;
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> Mods;
+};
+
+USTRUCT()
+struct FScrapCharacterDef
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Character") FName Id;
+	UPROPERTY(EditAnywhere, Category = "Character") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Character") FString Description;
+	UPROPERTY(EditAnywhere, Category = "Character") FName StartingWeapon;
+	/** 0 uses the normal limit. */
+	UPROPERTY(EditAnywhere, Category = "Character") int32 MaxWeapons = 0;
+	UPROPERTY(EditAnywhere, Category = "Character") int32 StartingBolts = 0;
+	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;
+	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Shell = FLinearColor::White;
+	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Trim = FLinearColor::White;
+};
+
+USTRUCT()
+struct FScrapTierChance
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Shop") int32 StartRound = 1;
+	UPROPERTY(EditAnywhere, Category = "Shop") float PerRound = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Shop") float Max = 0.f;
 };
 
 USTRUCT()
@@ -88,6 +139,16 @@ struct FScrapEnemyDef
 	UPROPERTY(EditAnywhere, Category = "Enemy") float Height = 90.f;
 	UPROPERTY(EditAnywhere, Category = "Enemy") int32 Bolts = 1;
 	UPROPERTY(EditAnywhere, Category = "Enemy") float KnockbackTaken = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") EScrapBrain Brain = EScrapBrain::Chase;
+	UPROPERTY(EditAnywhere, Category = "Enemy") EScrapLook Look = EScrapLook::Crab;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float GroupScale = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float AttackInterval = 2.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float PreferredRange = 700.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float ShotSpeed = 700.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float BlastRadius = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float Hover = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") FName SpawnOnDeath;
+	UPROPERTY(EditAnywhere, Category = "Enemy") int32 SpawnOnDeathCount = 0;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FLinearColor Color = FLinearColor::Red;
 };
 
@@ -101,6 +162,8 @@ struct FScrapRoundDef
 	UPROPERTY(EditAnywhere, Category = "Round") int32 GroupMax = 3;
 	UPROPERTY(EditAnywhere, Category = "Round") int32 MaxAlive = 40;
 	UPROPERTY(EditAnywhere, Category = "Round") TArray<FName> Enemies;
+	UPROPERTY(EditAnywhere, Category = "Round") int32 Elites = 0;
+	UPROPERTY(EditAnywhere, Category = "Round") FName Boss;
 };
 
 struct FScrapOffer
@@ -108,5 +171,14 @@ struct FScrapOffer
 	EScrapOfferKind Kind = EScrapOfferKind::Item;
 	FName Id;
 	int32 Price = 0;
+	int32 Tier = 1;
 	bool bSold = false;
+	bool bLocked = false;
+};
+
+struct FScrapOwnedWeapon
+{
+	FName Id;
+	int32 Tier = 1;
+	bool operator==(const FScrapOwnedWeapon& Other) const { return Id == Other.Id && Tier == Other.Tier; }
 };

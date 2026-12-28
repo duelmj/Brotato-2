@@ -8,6 +8,7 @@
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
+#include "ScrapSave.h"
 #include "ScrapSwarm.h"
 #include "UI/ScrapStyle.h"
 
@@ -96,15 +97,16 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	for (const FScrapEnemy& E : Swarm.GetEnemies())
 	{
 		FVector2D At;
-		if (E.HP >= E.MaxHP || !ToScreen(E.Pos + FVector(0, 0, B.Enemies[E.Type].Height + 25.f), At)) continue;
-		P.Box(At - FVector2D(23, 3), FVector2D(46, 7), FLinearColor(0, 0, 0, 0.7f));
-		P.Box(At - FVector2D(22, 2), FVector2D(44 * FMath::Clamp(E.HP / E.MaxHP, 0.f, 1.f), 5), ScrapStyle::Orange);
+		if (E.HP >= E.MaxHP || B.Enemies[E.Type].Brain == EScrapBrain::Boss || !ToScreen(E.Pos + FVector(0, 0, Swarm.HeightOf(E) + 25.f), At)) continue;
+		const float Half = E.bElite ? 42.f : 22.f;
+		P.Box(At - FVector2D(Half + 1, 3), FVector2D(Half * 2 + 2, 7), FLinearColor(0, 0, 0, 0.7f));
+		P.Box(At - FVector2D(Half, 2), FVector2D(Half * 2 * FMath::Clamp(E.HP / E.MaxHP, 0.f, 1.f), 5), E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Orange);
 	}
 	++P.Layer;
 	for (const FScrapPop& Pop : Swarm.GetPops())
 	{
 		FVector2D At;
-		if (!ToScreen(Pop.Pos, At)) continue;
+		if (!UScrapSave::Get().bDamageNumbers || !ToScreen(Pop.Pos, At)) continue;
 		FLinearColor C = Pop.Color;
 		C.A = FMath::Clamp(2.4f - Pop.Age * 3.4f, 0.f, 1.f);
 		P.Text(Pop.Text, At, FMath::RoundToInt(17 * Pop.Scale), C, 0.5f);
@@ -123,14 +125,29 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	P.Text(FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 86), 24, ScrapStyle::Gold);
 
 	// Round and timer, top centre.
-	const bool bHurry = Phase == EScrapPhase::Combat && Game->GetTimeLeft() <= 5.f;
+	const bool bBoss = Game->IsBossRound();
+	const bool bHurry = !bBoss && Phase == EScrapPhase::Combat && Game->GetTimeLeft() <= 5.f;
 	P.Text(FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
-	P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
-	P.Text(Player->IsFirstPerson() ? TEXT("V  top-down      Hold left mouse  fire      Space  jump      Esc  pause") : TEXT("V  first person      WASD  move      Guns fire on their own      Esc  pause"),
+	if (!bBoss) P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
+	P.Text(Player->IsFirstPerson() ? TEXT("V  top-down      Hold left mouse  fire      Space  jump      Esc  pause") : TEXT("V  first person      WASD  move      Space  jump      Guns fire on their own      Esc  pause"),
 		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
 
 	if (Phase == EScrapPhase::RoundClear) P.Text(TEXT("ROUND CLEARED"), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Gold, 0.5f);
+	else if (bBoss && Game->GetPhaseTime() < 3.5f)
+	{
+		P.Text(TEXT("THE COMPACTOR"), FVector2D(Mid.X, Size.Y * 0.28f), 62, ScrapStyle::Orange, 0.5f);
+		P.Text(TEXT("Jump over its shockwaves with Space"), FVector2D(Mid.X, Size.Y * 0.28f + 92), 22, ScrapStyle::Cream, 0.5f, false);
+	}
 	else if (Game->GetPhaseTime() < 1.4f) P.Text(FString::Printf(TEXT("ROUND %d"), Game->GetRound()), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Cream, 0.5f);
+
+	if (const FScrapEnemy* Boss = Swarm.FindBoss())
+	{
+		const float Width = 760.f, Left = Mid.X - Width * 0.5f, Part = FMath::Clamp(Boss->HP / Boss->MaxHP, 0.f, 1.f);
+		P.Box(FVector2D(Left - 5, 62), FVector2D(Width + 10, 34), ScrapStyle::Panel);
+		P.Box(FVector2D(Left, 67), FVector2D(Width * Part, 24), Part < 0.5f ? ScrapStyle::Red : ScrapStyle::Orange);
+		P.Box(FVector2D(Mid.X - 1, 67), FVector2D(2, 24), ScrapStyle::Cream);
+		P.Text(FString::Printf(TEXT("%s   %d"), *B.Enemies[Boss->Type].DisplayName, FMath::CeilToInt(Boss->HP)), FVector2D(Mid.X, 100), 16, ScrapStyle::Cream, 0.5f);
+	}
 
 	// Direction of the last hit.
 	if (Player->HurtFlash > 0.05f)
@@ -173,8 +190,8 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 			if (V.Size() > R - 7) V = V.GetSafeNormal() * (R - 7);
 			P.Box(Center + V - FVector2D(S, S) * 0.5f, FVector2D(S, S), Color);
 		};
-		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, ScrapStyle::Gold, 4);
-		for (const FScrapEnemy& E : Swarm.GetEnemies()) Dot(E.Pos, ScrapStyle::Red, 7);
+		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, D.bRepair ? ScrapStyle::Green : ScrapStyle::Gold, D.bRepair ? 8 : 4);
+		for (const FScrapEnemy& E : Swarm.GetEnemies()) Dot(E.Pos, E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Red, FMath::Clamp(Swarm.RadiusOf(E) * 0.14f, 5.f, 18.f));
 		P.Box(Center - FVector2D(4, 4), FVector2D(8, 8), ScrapStyle::Teal, 45.f);
 	}
 	return P.Layer;

@@ -10,10 +10,17 @@
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
+#include "ScrapSave.h"
 #include "ScrapSwarm.h"
 #include "Scrapheart.h"
 #include "UI/SScrapRoot.h"
 #include "UnrealClient.h"
+
+namespace
+{
+	/** Rounds the tour visits. */
+	const int32 TourStops[] = { 1, 5, 9, 13, 17, 20 };
+}
 
 AScrapBot::AScrapBot()
 {
@@ -25,13 +32,18 @@ AScrapBot::AScrapBot()
 void AScrapBot::BeginPlay()
 {
 	Super::BeginPlay();
-	bDie = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotDie"));
-	bRich = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotRich"));
-	bNoShots = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotNoShots"));
+	const TCHAR* Cmd = FCommandLine::Get();
+	bTour = FParse::Param(Cmd, TEXT("ScrapBotTour"));
+	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
+	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
+	FParse::Value(Cmd, TEXT("ScrapBotRound="), FirstRound);
+	FParse::Value(Cmd, TEXT("ScrapBotRuns="), RunsLeft);
+	FString Name;
+	if (FParse::Value(Cmd, TEXT("ScrapBotCharacter="), Name)) Character = FName(*Name);
 	float Speed = 1.f;
-	FParse::Value(FCommandLine::Get(), TEXT("ScrapBotSpeed="), Speed);
+	FParse::Value(Cmd, TEXT("ScrapBotSpeed="), Speed);
 	UGameplayStatics::SetGlobalTimeDilation(this, FMath::Clamp(Speed, 0.1f, 10.f));
-	UE_LOG(LogScrap, Display, TEXT("BOT start (%s, speed %.1f)"), bDie ? TEXT("lose") : TEXT("win"), Speed);
+	UE_LOG(LogScrap, Display, TEXT("BOT start (%s, speed %.1f)"), bTour ? TEXT("tour") : bDie ? TEXT("lose") : TEXT("play"), Speed);
 }
 
 void AScrapBot::Hold(const FKey& Key, bool bDown)
@@ -40,7 +52,6 @@ void AScrapBot::Hold(const FKey& Key, bool bDown)
 	if (bDown) Held.Add(Key); else Held.Remove(Key);
 
 	// Without graphics the viewport has no size and the engine drops its keys, so play keys go straight to the player.
-	AScrapController* PC = CastChecked<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
 	const EScrapPhase Phase = GetWorld()->GetAuthGameMode<AScrapGameMode>()->GetPhase();
 	int32 ViewX = 0, ViewY = 0;
 	PC->GetViewportSize(ViewX, ViewY);
@@ -60,10 +71,9 @@ void AScrapBot::Hold(const FKey& Key, bool bDown)
 
 void AScrapBot::Tap(const FKey& Key) { Hold(Key, true); Hold(Key, false); }
 
-bool AScrapBot::ClickPrimaryButton()
+bool AScrapBot::Click(const FString& Label)
 {
-	const AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
-	const TSharedPtr<SWidget> Button = PC && PC->GetInterface() ? PC->GetInterface()->GetPrimaryButton() : nullptr;
+	const TSharedPtr<SWidget> Button = PC->GetInterface() ? PC->GetInterface()->FindButton(Label) : nullptr;
 	if (!Button) return false;
 	const FGeometry& Geo = Button->GetCachedGeometry();
 	if (Geo.GetLocalSize().IsNearlyZero()) return false; // never drawn, as when running without graphics
@@ -79,7 +89,6 @@ bool AScrapBot::ClickPrimaryButton()
 
 void AScrapBot::MoveMouse(float X)
 {
-	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), EKeys::MouseX, IE_Axis, X, false, FPlatformTime::Cycles64()));
 }
 
@@ -90,10 +99,10 @@ void AScrapBot::ReleaseAll()
 
 void AScrapBot::Shot(const FString& Name)
 {
-	if (bNoShots || Shots.Contains(Name)) return;
+	if (!bTour || Shots.Contains(Name)) return;
 	LastShot = FPlatformTime::Seconds();
 	Shots.Add(Name);
-	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / (bDie ? TEXT("lose_") : bRich ? TEXT("rich_") : TEXT("win_")) + Name + TEXT(".png"), true, false);
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / Name + TEXT(".png"), true, false);
 }
 
 void AScrapBot::Check(bool bOk, const FString& What)
@@ -107,10 +116,17 @@ void AScrapBot::Finish(const FString& Why)
 	if (bDone) return;
 	bDone = true;
 	ReleaseAll();
-	const double Average = Frames > 0 ? FrameSum / Frames : 0.0;
-	UE_LOG(LogScrap, Display, TEXT("BOT RESULT: %s, %d failed checks, average frame %.1f ms, worst %.1f ms over %d combat frames"),
-		*Why, Failures, Average * 1000.0, WorstFrame * 1000.0, Frames);
-	CastChecked<AScrapController>(UGameplayStatics::GetPlayerController(this, 0))->QuitGame();
+	UE_LOG(LogScrap, Display, TEXT("BOT RESULT: %s, %s, round %d, %d failed checks, %.0f s real time"), *Why, *Run->CharacterId.ToString(), Game->GetRound(), Failures, RealTime);
+	PC->QuitGame();
+}
+
+void AScrapBot::ReportRound()
+{
+	FString Guns;
+	for (const FScrapOwnedWeapon& W : Run->Weapons) Guns += FString::Printf(TEXT(" %s%d"), *W.Id.ToString(), W.Tier);
+	UE_LOG(LogScrap, Display, TEXT("BOT ROUND %d: %.0f s, lowest HP %.0f%%, took %.0f of %.0f, killed %d, earned %d, dealt %.0f, peak %d enemies, frame %.1f ms avg %.0f worst |%s"),
+		Game->GetRound(), PhaseTime, LowestHP * 100.f, DamageTaken, Run->GetMaxHP(), Run->Kills - KillsBefore, Run->BoltsEarned - EarnedBefore, Run->DamageDealt - DealtBefore,
+		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0, *Guns);
 }
 
 void AScrapBot::Tick(float Dt)
@@ -121,112 +137,95 @@ void AScrapBot::Tick(float Dt)
 	const double Frame = LastStamp > 0.0 ? Now - LastStamp : 0.0;
 	LastStamp = Now;
 	RealTime += Frame;
-	if (RealTime > 240.f) { Check(false, TEXT("finished in time")); Finish(TEXT("TIMEOUT")); return; }
 
-	AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
-	AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
-	AScrapPlayer* Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
+	Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
+	PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
+	Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
 	if (!Game || !Player) return;
-	UScrapRun* Run = Game->GetRun();
+	Run = Game->GetRun();
+	if (RealTime > 420.f) { Check(false, TEXT("finished in time")); Finish(TEXT("TIMEOUT")); return; }
 
 	const EScrapPhase Phase = Game->GetPhase();
-	if (Phase != LastPhase) { LastPhase = Phase; PhaseTime = 0.f; ShopStep = 0; ReleaseAll(); }
-	PhaseTime += Frame * GetWorld()->GetWorldSettings()->TimeDilation;
+	if (Phase != LastPhase)
+	{
+		if (LastPhase == EScrapPhase::Combat) ReportRound();
+		LastPhase = Phase;
+		PhaseTime = StepTime = 0.f;
+		Step = 0;
+		ReleaseAll();
+		if (Phase == EScrapPhase::Combat)
+		{
+			LowestHP = 1.f; LastHP = Run->HP; DamageTaken = 0.f;
+			KillsBefore = Run->Kills; EarnedBefore = Run->BoltsEarned; DealtBefore = Run->DamageDealt;
+			MostEnemies = Frames = 0;
+			FrameSum = WorstFrame = 0.0;
+			ViewTimer = 0.f;
+			if (bTour) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
+		}
+	}
+	PhaseTime += Dt;
+	StepTime += Dt;
 
 	switch (Phase)
 	{
 	case EScrapPhase::MainMenu:
-		if (PhaseTime > 6.f) Shot(TEXT("01_menu"));
-		if (PhaseTime > 9.f)
-		{
-			if (!FParse::Param(FCommandLine::Get(), TEXT("ScrapBotEnter")) && ClickPrimaryButton())
-			{
-				Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("clicking Play starts a run"));
-			}
-			else
-			{
-				UE_LOG(LogScrap, Display, TEXT("BOT note: starting with Enter"));
-				Tap(EKeys::Enter);
-				Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
-			}
-			if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
-		}
+		TickMenus();
 		break;
 
 	case EScrapPhase::Combat:
 		if (!PC->IsPauseMenuOpen())
 		{
-			++Frames;
-			FrameSum += Frame;
-			WorstFrame = FMath::Max(WorstFrame, Frame);
-			if (Frame > 0.08) UE_LOG(LogScrap, Display, TEXT("BOT slow frame: %.0f ms, %.1f s into round %d, %.2f s after a screenshot"), Frame * 1000.0, PhaseTime, Game->GetRound(), Now - LastShot);
+			// Screenshots stall the game, so those frames are left out.
+			if (Now - LastShot > 1.0) { ++Frames; FrameSum += Frame; WorstFrame = FMath::Max(WorstFrame, Frame); }
+			DamageTaken += FMath::Max(0.f, LastHP - Run->HP);
+			LowestHP = FMath::Min(LowestHP, Run->HP / Run->GetMaxHP());
+			if (bTour && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
+			LastHP = Run->HP;
+			MostEnemies = FMath::Max(MostEnemies, Game->GetSwarm()->GetEnemies().Num());
 		}
 		Play(Dt);
 		break;
 
 	case EScrapPhase::Shop:
-	{
-		const FString Tag = FString::Printf(TEXT("shop%d"), Game->GetRound());
-		if (ShopStep == 0 && PhaseTime > 1.f)
-		{
-			Check(Run->Bolts > 0, FString::Printf(TEXT("earned bolts by shop %d (%d)"), Game->GetRound(), Run->Bolts));
-			Shot(Tag + TEXT("_a"));
-			ShopStep = 1;
-		}
-		else if (ShopStep == 1 && PhaseTime > 3.f)
-		{
-			if (bRich)
-			{
-				// Buy guns through the real shop until every slot is taken.
-				for (int32 Try = 0; Try < 200 && Run->Weapons.Num() < UScrapBalance::Get().MaxWeapons; ++Try)
-				{
-					Run->Bolts = 5000;
-					for (int32 i = 0; i < Run->Offers.Num(); ++i)
-						if (Run->Offers[i].Kind == EScrapOfferKind::Weapon) Run->TryBuy(i);
-					Run->TryReroll();
-				}
-				Run->Bolts = 60;
-				Check(Run->Weapons.Num() == UScrapBalance::Get().MaxWeapons, TEXT("every weapon slot can be filled"));
-			}
-			const int32 Before = Run->Bolts, Cost = Run->GetRerollCost();
-			if (Before >= Cost + 8)
-			{
-				Tap(EKeys::R);
-				Check(Run->Bolts == Before - Cost, TEXT("R rerolls and charges"));
-			}
-			static const FKey Keys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
-			for (int32 i = 0; i < Run->Offers.Num() && i < 5; ++i)
-			{
-				const FScrapOffer Offer = Run->Offers[i];
-				const int32 Bolts = Run->Bolts;
-				if (Offer.Price > Bolts || (Offer.Kind == EScrapOfferKind::Weapon && Run->Weapons.Num() >= UScrapBalance::Get().MaxWeapons)) continue;
-				Tap(Keys[i]);
-				Check(Run->Offers[i].bSold && Run->Bolts == Bolts - Offer.Price, FString::Printf(TEXT("bought %s for %d"), *Offer.Id.ToString(), Offer.Price));
-			}
-			ShopStep = 2;
-		}
-		else if (ShopStep == 2 && PhaseTime > 5.f) { Shot(Tag + TEXT("_b")); ShopStep = 3; }
-		else if (ShopStep == 3 && PhaseTime > 7.f)
-		{
-			const int32 Round = Game->GetRound();
-			Tap(EKeys::Enter);
-			Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("Enter starts the next round"));
-			Check(Run->HP == Run->GetMaxHP(), TEXT("health refills each round"));
-			ShopStep = 4;
-		}
+		if (bTour) TickTourShop(); else TickPlainShop();
 		break;
-	}
 
 	case EScrapPhase::GameOver:
 	case EScrapPhase::Victory:
-		if (PhaseTime > 3.f) Shot(Phase == EScrapPhase::Victory ? TEXT("90_victory") : TEXT("90_gameover"));
-		if (PhaseTime > 6.f)
+		if (PhaseTime > 2.5f) Shot(Phase == EScrapPhase::Victory ? TEXT("90_victory") : TEXT("91_gameover"));
+		if (PhaseTime < 4.f) break;
+		if (!bTour && !bDie)
 		{
-			if (bDie) Check(Phase == EScrapPhase::GameOver && Run->HP <= 0.f, TEXT("standing still loses the run"));
-			else UE_LOG(LogScrap, Display, TEXT("BOT ended on round %d with %d kills"), Game->GetRound(), Run->Kills);
-			const FString Why = Phase == EScrapPhase::Victory ? TEXT("VICTORY") : TEXT("DEFEAT");
-			Tap(EKeys::Enter);
-			Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("a new run starts clean"));
+			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0);
+			if (--RunsLeft > 0)
+			{
+				const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
+				const int32 Who = All.IndexOfByPredicate([this](const FScrapCharacterDef& C) { return C.Id == Run->CharacterId; });
+				Game->StartRunAt(FirstRound, All[(Who + 1) % All.Num()].Id);
+				break;
+			}
+		}
+		if (bDie) Check(Phase == EScrapPhase::GameOver && Run->HP <= 0.f, TEXT("standing still loses the run"));
+		if (bTour && Phase == EScrapPhase::Victory)
+		{
+			bTourWon = true;
+			Check(UScrapSave::Get().Wins.FindRef(Run->CharacterId) > 0, TEXT("the win is recorded"));
+			// Now lose on purpose, to see that screen too.
+			bTour = false;
+			Check(Click(TEXT("New run")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("clicking New run starts clean"));
+			bTour = true;
+			Run->TakeHit(0.f, GetWorld()->GetTimeSeconds() - 100.f);
+			Game->HitPlayer(99999.f, FVector::ZeroVector);
+			if (Game->GetPhase() == EScrapPhase::Combat) Game->HitPlayer(99999.f, FVector::ZeroVector);
+			break;
+		}
+		{
+			const FString Why = Phase == EScrapPhase::Victory ? TEXT("VICTORY") : bTour ? TEXT("TOUR DONE") : TEXT("DEFEAT");
+			const int32 Round = Game->GetRound();
+			UE_LOG(LogScrap, Display, TEXT("BOT ended on round %d of %d with %d kills"), Round, Game->GetRoundCount(), Run->Kills);
+			if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
+			if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
+			else { Tap(EKeys::Enter); Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("a new run starts clean")); }
 			Finish(Why);
 		}
 		break;
@@ -236,47 +235,254 @@ void AScrapBot::Tick(float Dt)
 	}
 }
 
+/** Clicks through every menu on the tour. Other bots just press Enter twice. */
+void AScrapBot::TickMenus()
+{
+	if (PhaseTime < 6.f || StepTime < 1.5f) return;
+	StepTime = 0.f;
+	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
+	UScrapSave& Save = UScrapSave::Get();
+	if (!bTour)
+	{
+		if (!Character.IsNone() || FirstRound > 1) { Game->StartRunAt(FirstRound, Character); return; }
+		Tap(EKeys::Enter);
+		Check(UI->GetPage() == EScrapPage::Characters, TEXT("Enter opens character select"));
+		Tap(EKeys::Enter);
+		Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
+		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
+		return;
+	}
+	switch (Step++)
+	{
+	case 0: Shot(TEXT("01_menu")); break;
+	case 1: Check(Click(TEXT("How to play")) && UI->GetPage() == EScrapPage::HowToPlay, TEXT("How to play opens")); break;
+	case 2: Shot(TEXT("02_howto")); break;
+	case 3: Check(Click(TEXT("Got it")) && UI->GetPage() == EScrapPage::None, TEXT("How to play closes")); break;
+	case 4: Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens")); break;
+	case 5:
+	{
+		const float Before = Save.MouseSensitivity;
+		Check(Click(TEXT("Mouse sensitivity +")) && Save.MouseSensitivity > Before, TEXT("sensitivity goes up"));
+		break;
+	}
+	case 6: Check(Click(TEXT("Damage numbers")) && !Save.bDamageNumbers, TEXT("damage numbers turn off")); break;
+	case 7: Check(Click(TEXT("Picture detail -")) && Save.RenderHeight == 900, TEXT("picture detail goes down")); break;
+	case 8:
+	{
+		const UScrapSave* OnDisk = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(UScrapSave::SlotName(), 0));
+		Check(OnDisk && !OnDisk->bDamageNumbers && OnDisk->MouseSensitivity == Save.MouseSensitivity, TEXT("settings are saved to disk"));
+		Shot(TEXT("03_settings"));
+		break;
+	}
+	case 9: Check(Click(TEXT("Reset to normal")) && Save.bDamageNumbers && Save.RenderHeight == UScrapBalance::Get().TargetRenderHeight, TEXT("settings reset")); break;
+	case 10: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes")); break;
+	case 11: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
+	case 12: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
+	case 13: Shot(TEXT("04_characters")); break;
+	case 14:
+		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
+		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
+		break;
+	default: break;
+	}
+}
+
+/** Uses every shop button once, then jumps to the next stop. */
+void AScrapBot::TickTourShop()
+{
+	if (StepTime < 1.2f) return;
+	StepTime = 0.f;
+	const int32 Round = Game->GetRound();
+	if (Round > 1 && Step > 0 && Step < 20) Step = 20;
+	switch (Step++)
+	{
+	case 0:
+		Check(Run->Bolts > 0, FString::Printf(TEXT("earned bolts by shop %d (%d)"), Round, Run->Bolts));
+		Shot(FString::Printf(TEXT("shop%02d"), Round));
+		break;
+	case 1:
+		Run->Bolts = 5000;
+		Run->Weapons = { { "RivetGun", 1 }, { "RivetGun", 1 }, { "SawSlinger", 2 } };
+		Check(Click(TEXT("Lock 1")) && Run->Offers[0].bLocked, TEXT("a card can be locked"));
+		break;
+	case 2:
+	{
+		const FName Kept = Run->Offers[0].Id;
+		const int32 Before = Run->Bolts, Cost = Run->GetRerollCost();
+		Check(Click(TEXT("Reroll")) && Run->Bolts == Before - Cost && Run->Offers[0].Id == Kept, TEXT("Reroll charges and keeps the locked card"));
+		break;
+	}
+	case 3: Shot(TEXT("shop01_locked")); break;
+	case 4: Check(Click(TEXT("Combine 1")) && Run->Weapons.Num() == 2 && Run->Weapons[0].Tier == 2, TEXT("two weapons combine")); break;
+	case 5: Check(Click(TEXT("Sell 2")) && Run->Weapons.Num() == 1, TEXT("a weapon can be sold")); break;
+	case 6:
+	{
+		const int32 Before = Run->Bolts, Price = Run->Offers[0].Price;
+		Check(Click(TEXT("Buy 1")) && Run->Offers[0].bSold && Run->Bolts == Before - Price, TEXT("a card can be bought"));
+		break;
+	}
+	case 7: Shot(TEXT("shop01_bought")); break;
+	case 8: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
+	// fall through
+	default:
+	{
+		int32 Next = 20;
+		for (const int32 Stop : TourStops) if (Stop > Round) { Next = Stop; break; }
+		const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
+		Game->StartRunAt(Next, All[Next % All.Num()].Id);
+		break;
+	}
+	}
+}
+
+void AScrapBot::TickPlainShop()
+{
+	if (StepTime < 0.3f) return;
+	StepTime = 0.f;
+	if (Step++ == 0)
+	{
+		SpendWisely(*Run);
+		return;
+	}
+	const int32 Round = Game->GetRound();
+	Tap(EKeys::Enter);
+	if (Game->GetPhase() != EScrapPhase::Combat || Game->GetRound() != Round + 1) Check(false, TEXT("Enter starts the next round"));
+}
+
+void AScrapBot::SpendWisely(UScrapRun& Run)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	static const float Worth[] = { 0.9f, 1.f, 1.6f, 1.f, 1.f, 0.8f, 0.3f, 2.4f, 1.1f, 0.6f, 0.03f, 0.12f, 0.6f, 0.25f, 0.6f, 9.f, 25.f };
+	static_assert(UE_ARRAY_COUNT(Worth) == static_cast<int32>(EScrapStat::Count));
+
+	for (int32 Turn = 0; Turn < 40; ++Turn)
+	{
+		for (int32 i = 0; i < Run.Weapons.Num(); ++i) if (Run.TryCombine(i)) i = -1;
+
+		const bool bFull = Run.Weapons.Num() >= Run.GetMaxWeapons();
+		int32 Weakest = 0;
+		for (int32 i = 1; i < Run.Weapons.Num(); ++i) if (Run.Weapons[i].Tier < Run.Weapons[Weakest].Tier) Weakest = i;
+
+		int32 Best = INDEX_NONE;
+		float BestScore = 0.f;
+		bool bSwap = false;
+		for (int32 i = 0; i < Run.Offers.Num(); ++i)
+		{
+			const FScrapOffer& O = Run.Offers[i];
+			if (O.bSold || O.Price > Run.Bolts) continue;
+			float Score = 0.f;
+			bool bNeedsRoom = false;
+			if (O.Kind == EScrapOfferKind::Weapon)
+			{
+				const float Power = UScrapBalance::ForTier(B.WeaponTierDamage, O.Tier);
+				const bool bPair = O.Tier < UScrapRun::MaxTier && Run.Weapons.Contains(FScrapOwnedWeapon{ O.Id, O.Tier });
+				if (bPair) Score = 24.f * Power;
+				else if (!bFull) Score = 26.f * Power;
+				else if (O.Tier > Run.Weapons[Weakest].Tier) { Score = 12.f * Power; bNeedsRoom = true; }
+			}
+			else if (const FScrapItemDef* I = B.FindItem(O.Id))
+			{
+				for (const FScrapStatMod& M : I->Mods) Score += M.Amount * UScrapRun::UpgradeScale(*I, O.Tier) * Worth[static_cast<int32>(M.Stat)];
+			}
+			Score /= O.Price;
+			if (Score > BestScore) { BestScore = Score; Best = i; bSwap = bNeedsRoom; }
+		}
+		if (Best != INDEX_NONE && BestScore > 0.25f)
+		{
+			if (bSwap) Run.SellWeapon(Weakest);
+			if (Run.TryBuy(Best) == EScrapBuyResult::WeaponsFull) break;
+			continue;
+		}
+		if (Run.Bolts < Run.GetRerollCost() + 18 || !Run.TryReroll()) break;
+	}
+}
+
+/** Opens and uses the pause menu once. True while it is busy doing so. */
+bool AScrapBot::PlayPauseMenu()
+{
+	if (PauseStep >= 100 || bDie || (PauseStep == 0 && PhaseTime < 4.f)) return false;
+	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
+	switch (PauseStep++)
+	{
+	case 0: ReleaseAll(); Tap(EKeys::Escape); break;
+	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
+	case 40: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
+	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
+	case 75: if (!bTour) Tap(EKeys::Escape); else Check(Click(TEXT("Resume")), TEXT("Resume can be clicked")); break;
+	case 95: Check(!PC->IsPauseMenuOpen() && !PC->IsPaused(), TEXT("the game resumes")); break;
+	default: break;
+	}
+	return true;
+}
+
+/** Looks a moment ahead in every direction and picks the safest one, with a taste for bolts. */
+FVector AScrapBot::ChooseDirection() const
+{
+	const AScrapSwarm& Swarm = *Game->GetSwarm();
+	const FVector Me = Player->GetActorLocation() * FVector(1, 1, 0);
+	const float Speed = Run->GetMoveSpeed(), Body = Player->GetRadius();
+	const float Wall = UScrapBalance::Get().ArenaHalfSize;
+
+	FVector Bolt = FVector::ZeroVector;
+	float Closest = 1400.f;
+	for (const FScrapDrop& D : Swarm.GetDrops())
+	{
+		const FVector To = (D.Pos - Me) * FVector(1, 1, 0);
+		const float Dist = To.Size() * (D.bRepair && Run->HP < Run->GetMaxHP() * 0.6f ? 0.3f : 1.f);
+		if (Dist < Closest) { Closest = Dist; Bolt = To.GetSafeNormal(); }
+	}
+
+	FVector Best = FVector::ZeroVector;
+	float BestCost = MAX_flt;
+	for (int32 i = 0; i <= 16; ++i)
+	{
+		const FVector Dir = i == 16 ? FVector::ZeroVector : FRotator(0, 22.5f * i, 0).Vector();
+		float Cost = i == 16 ? 0.3f : 0.f;
+		Cost -= FVector::DotProduct(Dir, Bolt) * 1.2f;
+		for (const float T : { 0.15f, 0.4f, 0.8f })
+		{
+			const FVector At = Me + Dir * Speed * T;
+			const float Weight = 1.2f - T;
+			for (const FScrapEnemy& E : Swarm.GetEnemies())
+			{
+				const float Gap = FVector::Dist2D(At, E.Pos + E.Vel * T) - Swarm.RadiusOf(E) - Body;
+				if (Gap < 420.f) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));
+			}
+			for (const FScrapHostileShot& S : Swarm.GetHostileShots())
+				if (FVector::Dist2D(At, S.Pos + S.Vel * T) < S.Radius + Body + 45.f) Cost += 14.f * Weight;
+			for (const FScrapBlast& S : Swarm.GetBlasts())
+				if (S.bHostile && FVector::Dist2D(At, S.Pos) < S.Radius + Body + 20.f) Cost += 12.f * (S.Delay - S.Age < 0.9f ? 1.f : 0.4f);
+			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
+			if (Edge < 420.f) Cost += (420.f - Edge) / 420.f * 5.f * Weight;
+		}
+		if (Cost < BestCost) { BestCost = Cost; Best = Dir; }
+	}
+	return Best;
+}
+
 void AScrapBot::Play(float Dt)
 {
-	AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
-	AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
-	AScrapPlayer* Player = Cast<AScrapPlayer>(PC->GetPawn());
 	const AScrapSwarm* Swarm = Game->GetSwarm();
 	const FVector Me = Player->GetActorLocation();
+	if (PlayPauseMenu()) return;
 
-	// Test the pause menu once, early in the first round.
-	if (PauseStep == 0 && !bDie && PhaseTime > 4.f)
-	{
-		ReleaseAll();
-		Tap(EKeys::Escape);
-		PauseStep = 1;
-		return;
-	}
-	if (PauseStep >= 1 && PauseStep < 60)
-	{
-		if (PauseStep == 20 && !PC->IsPauseMenuOpen())
-		{
-			const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetKeyboardFocusedWidget();
-			UE_LOG(LogScrap, Display, TEXT("BOT note: Escape was lost. Focus is on %s, phase time %.2f"), Focus ? *Focus->GetTypeAsString() : TEXT("nothing"), PhaseTime);
-		}
-		if (PauseStep == 20) { Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("02_pause")); }
-		if (PauseStep == 50) Tap(EKeys::Escape);
-		if (PauseStep == 59) Check(!PC->IsPauseMenuOpen() && !PC->IsPaused(), TEXT("Escape resumes"));
-		++PauseStep;
-		return;
-	}
-
-	const FString Tag = FString::Printf(TEXT("round%d_"), Game->GetRound());
 	const bool bFirst = Player->IsFirstPerson();
 	ViewTimer += Dt;
-	if (ViewTimer > (bDie ? 5.f : 7.f))
+	const bool bWrongView = !View.IsEmpty() && bFirst != (View == TEXT("first"));
+	if (ViewCheckIn > 0 && --ViewCheckIn == 0) Check(bFirst == bWantFirst, bFirst ? TEXT("V switches to first person") : TEXT("V switches to top-down"));
+	if ((bWrongView && ViewTimer > 0.3f) || (View.IsEmpty() && ViewTimer > 8.f))
 	{
 		ViewTimer = 0.f;
 		Hold(EKeys::LeftMouseButton, false);
 		Tap(EKeys::V);
+		bWantFirst = !bFirst;
+		ViewCheckIn = 4; // the key is handled later this frame
 		return;
 	}
-	if (ViewTimer > 4.f && PhaseTime > 6.f && Swarm->GetEnemies().Num() >= 3) Shot(Tag + (bFirst ? TEXT("first") : TEXT("top")));
+	const FScrapEnemy* Boss = Swarm->FindBoss();
+	const FString Tag = FString::Printf(TEXT("round%02d_%s"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
+	if (Boss) { if (ViewTimer > 1.5f && Boss->Age > 3.f && Boss->StateTime > 0.3f) Shot(FString::Printf(TEXT("%s_boss%d"), *Tag, Boss->State)); }
+	else if (ViewTimer > 4.f && PhaseTime > 12.f && Swarm->GetEnemies().Num() >= 6) Shot(Tag);
 	if (bDie) return;
 
 	// Move the mouse once in first person and see that the view turns, at a sane speed.
@@ -298,25 +504,17 @@ void AScrapBot::Play(float Dt)
 	if (PhaseTime > 9.f && MoveCheckedRound != Game->GetRound())
 	{
 		MoveCheckedRound = Game->GetRound();
-		Check(MovedInRound == MoveCheckedRound, FString::Printf(TEXT("keys move the robot in round %d"), MoveCheckedRound));
+		if (MovedInRound != MoveCheckedRound) Check(false, FString::Printf(TEXT("keys move the robot in round %d"), MoveCheckedRound));
 	}
 
-	// Steer away from nearby machines and the walls, towards loose bolts.
-	FVector Want = -Me * FVector(1, 1, 0) / 2600.f;
-	for (const FScrapEnemy& E : Swarm->GetEnemies())
+	// Jump just before a shockwave arrives.
+	bool bJump = false;
+	for (const FScrapRing& R : Swarm->GetRings())
 	{
-		const FVector Away = (Me - E.Pos) * FVector(1, 1, 0);
-		const float Dist = FMath::Max(1.f, Away.Size());
-		if (Dist < 620.f) Want += Away / Dist * FMath::Square(320.f / Dist);
+		const float Eta = (FVector::Dist2D(R.Pos, Me) - R.Radius) / R.Speed;
+		bJump |= !R.bHit && Eta > 0.f && Eta < 0.22f;
 	}
-	float Closest = 1100.f;
-	FVector ToBolt = FVector::ZeroVector;
-	for (const FScrapDrop& D : Swarm->GetDrops())
-	{
-		const FVector To = (D.Pos - Me) * FVector(1, 1, 0);
-		if (To.Size() < Closest) { Closest = To.Size(); ToBolt = To.GetSafeNormal(); }
-	}
-	Want += ToBolt * 0.6f;
+	Hold(EKeys::SpaceBar, bJump);
 
 	const FScrapEnemy* Target = Swarm->FindNearest(Me, 2600.f);
 	if (bFirst && Target)
@@ -326,8 +524,11 @@ void AScrapBot::Play(float Dt)
 	}
 	Hold(EKeys::LeftMouseButton, bFirst && Target != nullptr);
 
+	// People do not change course thirty times a second.
+	if ((ReactIn -= Dt) <= 0.f) { ReactIn = 0.22f; Chosen = ChooseDirection(); }
+	FVector Want = Chosen;
 	if (bFirst) Want = FRotator(0, -PC->GetControlRotation().Yaw, 0).RotateVector(Want);
-	const float Dead = 0.12f;
+	const float Dead = 0.38f;
 	Hold(EKeys::W, Want.X > Dead);
 	Hold(EKeys::S, Want.X < -Dead);
 	Hold(EKeys::D, Want.Y > Dead);

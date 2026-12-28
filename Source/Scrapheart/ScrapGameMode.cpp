@@ -9,6 +9,7 @@
 #include "ScrapController.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
+#include "ScrapSave.h"
 #include "ScrapSwarm.h"
 #include "Scrapheart.h"
 
@@ -24,7 +25,7 @@ void AScrapGameMode::InitGame(const FString& MapName, const FString& Options, FS
 	Super::InitGame(MapName, Options, ErrorMessage);
 	for (const FString& Problem : UScrapBalance::Get().Validate()) UE_LOG(LogScrap, Error, TEXT("Balance: %s"), *Problem);
 	Run = NewObject<UScrapRun>(this);
-	Run->StartRun(FMath::Rand());
+	Run->StartRun(FMath::Rand(), UScrapSave::Get().LastCharacter);
 	GetWorld()->SpawnActor<AScrapArena>();
 	Swarm = GetWorld()->SpawnActor<AScrapSwarm>();
 }
@@ -56,18 +57,46 @@ void AScrapGameMode::SetPhase(EScrapPhase NewPhase)
 	if (AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0))) PC->OnPhaseChanged();
 }
 
-void AScrapGameMode::StartRun()
+void AScrapGameMode::StartRun(FName Character)
 {
-	Run->StartRun(static_cast<int32>(FDateTime::UtcNow().GetTicks() & 0x7fffffff));
+	UScrapSave& Save = UScrapSave::Get();
+	if (Character.IsNone()) Character = Save.LastCharacter;
+	Run->StartRun(static_cast<int32>(FDateTime::UtcNow().GetTicks() & 0x7fffffff), Character);
+	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
+	bNewBest = false;
 	StartRound(1);
+}
+
+void AScrapGameMode::StartRunAt(int32 FirstRound, FName Character)
+{
+	StartRun(Character);
+	FirstRound = FMath::Clamp(FirstRound, 1, GetRoundCount());
+	for (int32 R = 1; R < FirstRound; ++R)
+	{
+		Run->EarnBolts(28 + R * 13);
+		Run->EndRound();
+		Run->OpenShop(R);
+		AScrapBot::SpendWisely(*Run);
+	}
+	StartRound(FirstRound);
+}
+
+bool AScrapGameMode::IsBossRound() const
+{
+	const TArray<FScrapRoundDef>& Rounds = UScrapBalance::Get().Rounds;
+	return Rounds.IsValidIndex(Round - 1) && !Rounds[Round - 1].Boss.IsNone();
 }
 
 void AScrapGameMode::StartRound(int32 NewRound)
 {
 	if (NewRound < 1 || NewRound > GetRoundCount()) return;
 	Round = NewRound;
-	TimeLeft = UScrapBalance::Get().Rounds[Round - 1].Duration;
-	SpawnTimer = 0.4f;
+	const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
+	TimeLeft = IsBossRound() ? 0.f : R.Duration;
+	SpawnTimer = IsBossRound() ? 6.f : 0.4f;
+	ElitesLeft = R.Elites;
+	bBossSent = false;
+	SalvagePaid = 0;
 	Swarm->Clear();
 	Run->HP = Run->GetMaxHP();
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
@@ -83,60 +112,109 @@ void AScrapGameMode::GoToMainMenu()
 {
 	Swarm->Clear();
 	Round = 1;
-	Run->StartRun(FMath::Rand());
+	Run->StartRun(FMath::Rand(), UScrapSave::Get().LastCharacter);
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
 	SetPhase(EScrapPhase::MainMenu);
 }
 
-void AScrapGameMode::HitPlayer(float Damage, const FVector& From)
+void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 AttackerUid)
 {
 	AScrapPlayer* P = GetScrapPlayer();
 	if (Phase != EScrapPhase::Combat || !P) return;
 	float Taken = 0.f;
-	const FVector Above = P->GetActorLocation() + FVector(0, 0, 110);
-	switch (Run->TakeHit(Damage, GetWorld()->GetTimeSeconds(), &Taken))
+	const FVector Body = P->GetActorLocation();
+	const FVector Above = Body + FVector(0, 0, 110);
+	const EScrapHitResult Result = Run->TakeHit(Damage, GetWorld()->GetTimeSeconds(), &Taken);
+	if (Result == EScrapHitResult::Ignored) return;
+	if (Result == EScrapHitResult::Dodged)
 	{
-	case EScrapHitResult::Ignored:
-		break;
-	case EScrapHitResult::Dodged:
 		Swarm->Pop(Above, TEXT("DODGE"), FLinearColor(0.4f, 0.9f, 1.f), 1.2f);
-		break;
-	case EScrapHitResult::Hurt:
-		P->NotifyHurt(From);
-		Swarm->Pop(Above, FString::Printf(TEXT("-%d"), FMath::RoundToInt(Taken)), FLinearColor(1.f, 0.15f, 0.1f), 1.4f);
-		Swarm->Burst(P->GetActorLocation(), FLinearColor(1.f, 0.5f, 0.1f), 5, 300.f, 5.f);
-		break;
-	case EScrapHitResult::Killed:
-		P->NotifyHurt(From);
-		Swarm->Burst(P->GetActorLocation(), FLinearColor(0.12f, 0.42f, 0.45f), 26, 650.f);
-		Swarm->Burst(P->GetActorLocation(), FLinearColor(1.f, 0.35f, 0.05f), 16, 520.f, 8.f);
-		SetPhase(EScrapPhase::GameOver);
-		break;
+		return;
 	}
+
+	P->NotifyHurt(From);
+	Swarm->Pop(Above, FString::Printf(TEXT("-%d"), FMath::RoundToInt(Taken)), FLinearColor(1.f, 0.15f, 0.1f), 1.4f);
+	Swarm->Burst(Body, FLinearColor(1.f, 0.4f, 0.05f), 5, 300.f, 2.5f);
+	const float Thorns = Run->GetStat(EScrapStat::Thorns);
+	if (AttackerUid && Thorns > 0.f) Swarm->QueueThorns(AttackerUid, Thorns * Run->GetDamageMultiplier());
+
+	if (Result == EScrapHitResult::Revived)
+	{
+		Swarm->Pop(Above + FVector(0, 0, 40), TEXT("BACKUP BATTERY!"), FLinearColor(0.3f, 1.f, 0.4f), 1.8f);
+		Swarm->Burst(Body, FLinearColor(0.3f, 1.f, 0.4f), 24, 600.f, 3.f);
+	}
+	else if (Result == EScrapHitResult::Killed)
+	{
+		Swarm->Burst(Body, Run->GetCharacter().Shell, 26, 650.f);
+		Swarm->Burst(Body, FLinearColor(1.f, 0.35f, 0.05f), 16, 520.f, 3.f);
+		bNewBest = UScrapSave::Get().RecordRun(Run->CharacterId, Round, false);
+		SetPhase(EScrapPhase::GameOver);
+	}
+}
+
+FVector AScrapGameMode::PickSpawnPoint(float MinDistance) const
+{
+	const float Limit = UScrapBalance::Get().ArenaHalfSize - 150.f;
+	const AScrapPlayer* P = GetScrapPlayer();
+	const FVector PlayerPos = P ? P->GetActorLocation() * FVector(1, 1, 0) : FVector::ZeroVector;
+	FVector Best = FVector::ZeroVector;
+	float BestDist = -1.f;
+	for (int32 Try = 0; Try < 30; ++Try)
+	{
+		const FVector At(FMath::FRandRange(-Limit, Limit), FMath::FRandRange(-Limit, Limit), 0);
+		const float Dist = FVector::Dist(At, PlayerPos);
+		if (Dist > MinDistance && Dist < 1900.f) return At;
+		if (Dist > BestDist) { BestDist = Dist; Best = At; }
+	}
+	return Best;
 }
 
 void AScrapGameMode::SpawnGroup()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FScrapRoundDef& R = B.Rounds[Round - 1];
-	const AScrapPlayer* P = GetScrapPlayer();
-	const FVector PlayerPos = P ? P->GetActorLocation() * FVector(1, 1, 0) : FVector::ZeroVector;
-	const float Limit = B.ArenaHalfSize - 150.f;
-
-	FVector Center = FVector::ZeroVector;
-	for (int32 Try = 0; Try < 30; ++Try)
-	{
-		Center = FVector(FMath::FRandRange(-Limit, Limit), FMath::FRandRange(-Limit, Limit), 0);
-		const float Dist = FVector::Dist(Center, PlayerPos);
-		if (Dist > B.SpawnMinPlayerDistance + 200.f && Dist < 1900.f) break;
-	}
+	const float Limit = B.ArenaHalfSize - 120.f;
 	const int32 Type = B.FindEnemyIndex(R.Enemies[FMath::RandHelper(R.Enemies.Num())]);
-	const int32 Count = FMath::Min(FMath::RandRange(R.GroupMin, R.GroupMax), R.MaxAlive - Swarm->NumThreats());
-	for (int32 i = 0; i < Count && Type != INDEX_NONE; ++i)
+	if (Type == INDEX_NONE) return;
+	const FVector Center = PickSpawnPoint(B.SpawnMinPlayerDistance + 200.f);
+	const float Wanted = FMath::RandRange(R.GroupMin, R.GroupMax) * B.Enemies[Type].GroupScale;
+	const int32 Count = FMath::Min(FMath::Max(1, FMath::RoundToInt(Wanted)), R.MaxAlive - Swarm->NumThreats());
+	for (int32 i = 0; i < Count; ++i)
 	{
 		const FVector Pos = Center + FVector(FMath::FRandRange(-190.f, 190.f), FMath::FRandRange(-190.f, 190.f), 0);
 		Swarm->WarnThenSpawn(Type, FVector(FMath::Clamp(Pos.X, -Limit, Limit), FMath::Clamp(Pos.Y, -Limit, Limit), 0));
 	}
+}
+
+void AScrapGameMode::SpawnElite()
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	TArray<int32> Pool;
+	for (const FName& Id : B.Rounds[Round - 1].Enemies)
+	{
+		const int32 Type = B.FindEnemyIndex(Id);
+		// Tiny enemies and walking bombs make poor champions.
+		if (Type != INDEX_NONE && B.Enemies[Type].Look != EScrapLook::Mite && B.Enemies[Type].Brain != EScrapBrain::Bomber) Pool.AddUnique(Type);
+	}
+	if (!Pool.IsEmpty()) Swarm->WarnThenSpawn(Pool[FMath::RandHelper(Pool.Num())], PickSpawnPoint(B.SpawnMinPlayerDistance + 300.f), true);
+}
+
+void AScrapGameMode::SpawnBoss()
+{
+	const int32 Type = UScrapBalance::Get().FindEnemyIndex(UScrapBalance::Get().Rounds[Round - 1].Boss);
+	if (Type != INDEX_NONE) Swarm->WarnThenSpawn(Type, FVector(1250, 0, 0));
+}
+
+void AScrapGameMode::OnBossKilled()
+{
+	if (Phase == EScrapPhase::Combat && IsBossRound()) EndRound();
+}
+
+void AScrapGameMode::EndRound()
+{
+	Swarm->DestroyAllEnemies();
+	Swarm->SetVacuum(true);
+	SetPhase(EScrapPhase::RoundClear);
 }
 
 void AScrapGameMode::Tick(float Dt)
@@ -145,33 +223,44 @@ void AScrapGameMode::Tick(float Dt)
 	PhaseTime += Dt;
 	if (Phase == EScrapPhase::Combat)
 	{
+		const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
 		Run->TickRegen(Dt);
 		SpawnTimer -= Dt;
 		if (SpawnTimer <= 0.f)
 		{
-			SpawnTimer += UScrapBalance::Get().Rounds[Round - 1].SpawnInterval;
+			SpawnTimer += R.SpawnInterval;
 			SpawnGroup();
+		}
+		if (IsBossRound())
+		{
+			TimeLeft += Dt;
+			if (!bBossSent && PhaseTime > 1.5f) { bBossSent = true; SpawnBoss(); }
+			return;
+		}
+		// Elites are spread through the middle of the round.
+		if (ElitesLeft > 0 && PhaseTime > R.Duration * 0.7f * (R.Elites - ElitesLeft + 1) / (R.Elites + 1))
+		{
+			--ElitesLeft;
+			SpawnElite();
 		}
 		TimeLeft -= Dt;
 		if (TimeLeft <= 0.f)
 		{
 			TimeLeft = 0.f;
-			Swarm->DestroyAllEnemies();
-			Swarm->SetVacuum(true);
-			SetPhase(EScrapPhase::RoundClear);
+			EndRound();
 		}
 	}
-	else if (Phase == EScrapPhase::RoundClear && PhaseTime > 1.8f)
+	else if (Phase == EScrapPhase::RoundClear && PhaseTime > (IsBossRound() ? 3.2f : 1.8f))
 	{
-		const int32 Left = Swarm->TakeLeftoverBolts();
-		Run->Bolts += Left;
-		Run->BoltsEarned += Left;
+		Run->EarnBolts(Swarm->TakeLeftoverBolts());
 		if (Round >= GetRoundCount())
 		{
+			bNewBest = UScrapSave::Get().RecordRun(Run->CharacterId, Round, true);
 			SetPhase(EScrapPhase::Victory);
 		}
 		else
 		{
+			SalvagePaid = Run->EndRound();
 			Run->OpenShop(Round);
 			SetPhase(EScrapPhase::Shop);
 		}

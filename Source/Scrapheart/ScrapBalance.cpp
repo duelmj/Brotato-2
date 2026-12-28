@@ -10,6 +10,16 @@ const FScrapItemDef* UScrapBalance::FindItem(FName Id) const
 	return Items.FindByPredicate([Id](const FScrapItemDef& D) { return D.Id == Id; });
 }
 
+const FScrapCharacterDef* UScrapBalance::FindCharacter(FName Id) const
+{
+	return Characters.FindByPredicate([Id](const FScrapCharacterDef& D) { return D.Id == Id; });
+}
+
+float UScrapBalance::ForTier(const TArray<float>& Values, int32 Tier)
+{
+	return Values.IsEmpty() ? 1.f : Values[FMath::Clamp(Tier - 1, 0, Values.Num() - 1)];
+}
+
 int32 UScrapBalance::FindEnemyIndex(FName Id) const
 {
 	return Enemies.IndexOfByPredicate([Id](const FScrapEnemyDef& D) { return D.Id == Id; });
@@ -18,7 +28,22 @@ int32 UScrapBalance::FindEnemyIndex(FName Id) const
 TArray<FString> UScrapBalance::Validate() const
 {
 	TArray<FString> Problems;
-	if (!FindWeapon(StartingWeapon)) Problems.Add(FString::Printf(TEXT("StartingWeapon '%s' is not in the Weapons list"), *StartingWeapon.ToString()));
+	if (Characters.IsEmpty()) Problems.Add(TEXT("There are no Characters"));
+	for (const FScrapCharacterDef& C : Characters)
+		if (!FindWeapon(C.StartingWeapon)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown weapon '%s'"), *C.Id.ToString(), *C.StartingWeapon.ToString()));
+	for (const FScrapEnemyDef& E : Enemies)
+	{
+		if (E.HP <= 0 || E.Speed <= 0 || E.Radius <= 0 || E.Height <= 0 || E.AttackInterval <= 0)
+			Problems.Add(FString::Printf(TEXT("Enemy '%s' has a zero or negative number"), *E.Id.ToString()));
+		if (!E.SpawnOnDeath.IsNone() && (FindEnemyIndex(E.SpawnOnDeath) == INDEX_NONE || E.SpawnOnDeath == E.Id))
+			Problems.Add(FString::Printf(TEXT("Enemy '%s' spawns something invalid on death"), *E.Id.ToString()));
+	}
+	TSet<FName> Ids;
+	auto Unique = [&](FName Id) { bool bTwice = false; Ids.Add(Id, &bTwice); if (bTwice) Problems.Add(FString::Printf(TEXT("Id '%s' is used twice"), *Id.ToString())); };
+	for (const FScrapWeaponDef& D : Weapons) Unique(D.Id);
+	for (const FScrapItemDef& D : Items) Unique(D.Id);
+	for (const FScrapCharacterDef& D : Characters) Unique(D.Id);
+	for (const FScrapEnemyDef& D : Enemies) Unique(D.Id);
 	if (Rounds.IsEmpty()) Problems.Add(TEXT("There are no Rounds"));
 	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return D.bUpgrade; })) Problems.Add(TEXT("There are no upgrades"));
 	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return !D.bUpgrade; })) Problems.Add(TEXT("There are no items"));
@@ -35,6 +60,7 @@ TArray<FString> UScrapBalance::Validate() const
 	{
 		if (Rounds[R].Enemies.IsEmpty() || Rounds[R].Duration <= 0 || Rounds[R].SpawnInterval <= 0)
 			Problems.Add(FString::Printf(TEXT("Round %d is incomplete"), R + 1));
+		if (!Rounds[R].Boss.IsNone() && FindEnemyIndex(Rounds[R].Boss) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Round %d has an unknown boss"), R + 1));
 		for (const FName& E : Rounds[R].Enemies)
 			if (FindEnemyIndex(E) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Round %d uses unknown enemy '%s'"), R + 1, *E.ToString()));
 	}

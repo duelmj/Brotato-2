@@ -1,8 +1,7 @@
 #include "ScrapSwarm.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
@@ -11,10 +10,19 @@
 
 namespace
 {
-	constexpr int32 DataFloats = 4; // colour + glow
-	constexpr float ShotRadius = 10.f;
-	const FLinearColor BoltColor(1.f, 0.5f, 0.04f);
-	const FVector Hidden(0, 0, -100000);
+	constexpr int32 MaxEnemies = 160;
+	constexpr int32 MaxDrops = 220;
+	constexpr float ChainRange = 420.f;
+	const FLinearColor FireColor(1.f, 0.35f, 0.04f);
+
+	/** Shortest distance between a moving point and an upright body. */
+	bool SweepBody(const FVector& From, const FVector& To, const FVector& Center, float Radius, float Height, float ShotRadius, FVector& OutAt)
+	{
+		const FVector Half(0, 0, FMath::Max(1.f, Height * 0.5f - Radius));
+		FVector OnBody;
+		FMath::SegmentDistToSegmentSafe(From, To, Center - Half, Center + Half, OutAt, OnBody);
+		return FVector::DistSquared(OutAt, OnBody) < FMath::Square(Radius + ShotRadius);
+	}
 }
 
 AScrapSwarm::AScrapSwarm()
@@ -34,66 +42,92 @@ AScrapSwarm::AScrapSwarm()
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
 		C->SetCastShadow(i % 2 == 1);
-		C->SetNumCustomDataFloats(DataFloats);
+		C->SetNumCustomDataFloats(4); // colour + glow
 		Instances.Add(C);
 	}
 }
+
+const FScrapEnemyDef& AScrapSwarm::DefOf(const FScrapEnemy& E) const { return UScrapBalance::Get().Enemies[E.Type]; }
+int32 AScrapSwarm::FindByUid(uint32 Uid) const { return Enemies.IndexOfByPredicate([Uid](const FScrapEnemy& E) { return E.Uid == Uid; }); }
 
 void AScrapSwarm::Clear()
 {
 	Enemies.Reset();
 	Shots.Reset();
+	HostileShots.Reset();
+	Blasts.Reset();
+	Rings.Reset();
+	Flashes.Reset();
+	Beams.Reset();
 	Drops.Reset();
 	Debris.Reset();
 	Markers.Reset();
 	Pops.Reset();
+	SpawnQueue.Reset();
+	Thorns.Reset();
 	bVacuum = false;
 }
 
-void AScrapSwarm::WarnThenSpawn(int32 Type, const FVector& Pos)
+void AScrapSwarm::WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite)
 {
 	FScrapMarker M;
 	M.Pos = Pos;
 	M.Type = Type;
+	M.bElite = bElite;
 	Markers.Add(M);
 }
 
-void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, int32 Round)
+void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, int32 Round, bool bElite)
 {
-	const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[Type];
+	const UScrapBalance& B = UScrapBalance::Get();
+	const FScrapEnemyDef& D = B.Enemies[Type];
+	if (Enemies.Num() >= MaxEnemies && D.Brain != EScrapBrain::Boss) return;
 	FScrapEnemy E;
 	E.Uid = NextUid++;
 	E.Type = Type;
 	E.Pos = Pos;
-	E.MaxHP = E.HP = D.HP + D.HPPerRound * (Round - 1);
-	E.Damage = D.Damage + D.DamagePerRound * (Round - 1);
+	E.bElite = bElite;
+	E.Scale = bElite ? B.EliteScale : 1.f;
+	const bool bBoss = D.Brain == EScrapBrain::Boss; // its numbers are final as written
+	E.MaxHP = E.HP = (D.HP + D.HPPerRound * (Round - 1)) * (bBoss ? 1.f : FMath::Pow(1.f + B.EnemyHPGrowth, Round - 1.f)) * (bElite ? B.EliteHPMultiplier : 1.f);
+	E.Damage = (D.Damage + D.DamagePerRound * (Round - 1)) * (bBoss ? 1.f : FMath::Pow(1.f + B.EnemyDamageGrowth, Round - 1.f)) * (bElite ? B.EliteDamageMultiplier : 1.f);
 	E.Speed = D.Speed * FMath::FRandRange(0.9f, 1.1f);
+	E.Timer = D.AttackInterval * FMath::FRandRange(0.5f, 1.f);
 	Enemies.Add(E);
-	Burst(Pos + FVector(0, 0, 20), D.Color, 4, 260.f);
+	Burst(Pos + FVector(0, 0, 20), D.Color, bElite ? 14 : 4, 260.f);
 }
 
 void AScrapSwarm::DestroyAllEnemies()
 {
 	Markers.Reset();
 	Shots.Reset();
+	HostileShots.Reset();
+	Blasts.Reset();
+	Rings.Reset();
+	SpawnQueue.Reset();
 	for (int32 i = Enemies.Num() - 1; i >= 0; --i) KillEnemy(i, false);
 }
 
-void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, float RangeScale)
+void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, int32 Tier, float RangeScale)
 {
-	AScrapGameMode* GM = Game.Get();
-	if (!GM) return;
-	UScrapRun* Run = GM->GetRun();
-	for (int32 i = 0; i < W.Pellets; ++i)
+	if (!Game.IsValid()) return;
+	UScrapRun* Run = Game->GetRun();
+	for (int32 i = 0; i < W.Pellets && Shots.Num() < 400; ++i)
 	{
 		FScrapShot S;
 		S.Pos = Pos;
 		S.Vel = FMath::VRandCone(Dir, FMath::DegreesToRadians(W.SpreadDegrees)) * W.ProjectileSpeed;
 		S.Life = W.Range * Run->GetRangeMultiplier() * RangeScale / W.ProjectileSpeed;
 		S.bCrit = Run->Rng.FRand() * 100.f < W.CritChance + Run->GetStat(EScrapStat::CritChance);
-		S.Damage = FMath::Max(1.f, FMath::RoundToFloat(W.Damage * Run->GetDamageMultiplier() * (S.bCrit ? W.CritMultiplier : 1.f)));
+		S.Damage = UScrapRun::WeaponDamage(W, Tier) * Run->GetDamageMultiplier() * (S.bCrit ? W.CritMultiplier : 1.f);
 		S.Knockback = W.Knockback;
-		S.PierceLeft = W.Pierce;
+		S.Radius = W.ShotRadius;
+		S.Explosion = W.ExplosionRadius;
+		S.Burn = W.BurnPerSecond * UScrapRun::WeaponDamage(W, Tier) / FMath::Max(0.1f, W.Damage) * Run->GetDamageMultiplier();
+		S.Homing = W.Homing;
+		S.Chains = W.Chains;
+		S.PierceLeft = W.Pierce + FMath::Max(0, FMath::RoundToInt(Run->GetStat(EScrapStat::Pierce)));
+		S.Shape = W.Shape;
 		S.Color = W.Color;
 		Shots.Add(S);
 	}
@@ -101,7 +135,7 @@ void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeapo
 
 void AScrapSwarm::Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow)
 {
-	for (int32 i = 0; i < Count && Debris.Num() < 350; ++i)
+	for (int32 i = 0; i < Count && Debris.Num() < 300; ++i)
 	{
 		FScrapDebris D;
 		D.Pos = Pos;
@@ -118,9 +152,9 @@ void AScrapSwarm::Burst(const FVector& Pos, const FLinearColor& Color, int32 Cou
 
 void AScrapSwarm::Pop(const FVector& Pos, const FString& Text, const FLinearColor& Color, float Scale)
 {
-	if (Pops.Num() > 60) Pops.RemoveAt(0);
+	if (Pops.Num() > 50) Pops.RemoveAt(0);
 	FScrapPop P;
-	P.Pos = Pos + FVector(FMath::FRandRange(-20.f, 20.f), FMath::FRandRange(-20.f, 20.f), 0);
+	P.Pos = Pos + FVector(FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(0.f, 25.f));
 	P.Text = Text;
 	P.Color = Color;
 	P.Scale = Scale;
@@ -130,26 +164,27 @@ void AScrapSwarm::Pop(const FVector& Pos, const FString& Text, const FLinearColo
 int32 AScrapSwarm::TakeLeftoverBolts()
 {
 	int32 Sum = 0;
-	for (const FScrapDrop& D : Drops) Sum += D.Value;
+	for (const FScrapDrop& D : Drops) Sum += D.bRepair ? 0 : D.Value;
 	Drops.Reset();
 	return Sum;
-}
-
-FVector AScrapSwarm::EnemyCenter(const FScrapEnemy& E) const
-{
-	return E.Pos + FVector(0, 0, UScrapBalance::Get().Enemies[E.Type].Height * 0.5f);
 }
 
 const FScrapEnemy* AScrapSwarm::FindNearest(const FVector& From, float Range) const
 {
 	const FScrapEnemy* Best = nullptr;
-	float BestSq = FMath::Square(Range);
+	float BestGap = Range;
 	for (const FScrapEnemy& E : Enemies)
 	{
-		const float Sq = FVector::DistSquared2D(From, E.Pos);
-		if (Sq < BestSq) { BestSq = Sq; Best = &E; }
+		// Measured to the edge, so guns open fire on big machines as soon as they can reach them.
+		const float Gap = FVector::Dist2D(From, E.Pos) - RadiusOf(E);
+		if (Gap < BestGap) { BestGap = Gap; Best = &E; }
 	}
 	return Best;
+}
+
+const FScrapEnemy* AScrapSwarm::FindBoss() const
+{
+	return Enemies.FindByPredicate([this](const FScrapEnemy& E) { return DefOf(E).Brain == EScrapBrain::Boss; });
 }
 
 float AScrapSwarm::RayToEnemy(const FVector& Origin, const FVector& Dir, float MaxDist, bool& bHit) const
@@ -158,16 +193,10 @@ float AScrapSwarm::RayToEnemy(const FVector& Origin, const FVector& Dir, float M
 	float Best = MaxDist;
 	for (const FScrapEnemy& E : Enemies)
 	{
-		const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[E.Type];
-		const float Half = FMath::Max(1.f, D.Height * 0.5f - D.Radius);
-		const FVector C = EnemyCenter(E);
-		FVector OnRay, OnBody;
-		FMath::SegmentDistToSegmentSafe(Origin, Origin + Dir * MaxDist, C - FVector(0, 0, Half), C + FVector(0, 0, Half), OnRay, OnBody);
-		if (FVector::DistSquared(OnRay, OnBody) < FMath::Square(D.Radius + ShotRadius))
-		{
-			const float Dist = FVector::Dist(Origin, OnRay);
-			if (Dist < Best) { Best = Dist; bHit = true; }
-		}
+		FVector At;
+		if (!SweepBody(Origin, Origin + Dir * MaxDist, EnemyCenter(E), RadiusOf(E), HeightOf(E), 10.f, At)) continue;
+		const float Dist = FVector::Dist(Origin, At);
+		if (Dist < Best) { Best = Dist; bHit = true; }
 	}
 	return Best;
 }
@@ -183,18 +212,29 @@ void AScrapSwarm::Tick(float Dt)
 	for (int32 i = Markers.Num() - 1; i >= 0; --i)
 	{
 		Markers[i].Age += Dt;
-		if (Markers[i].Age >= UScrapBalance::Get().SpawnWarningSeconds)
-		{
-			const FScrapMarker M = Markers[i];
-			Markers.RemoveAtSwap(i);
-			SpawnEnemy(M.Type, M.Pos, Round);
-		}
+		if (Markers[i].Age < UScrapBalance::Get().SpawnWarningSeconds) continue;
+		const FScrapMarker M = Markers[i];
+		Markers.RemoveAtSwap(i);
+		SpawnEnemy(M.Type, M.Pos, Round, M.bElite);
 	}
+	for (const TPair<int32, FVector>& S : SpawnQueue) SpawnEnemy(S.Key, S.Value, Round, false);
+	SpawnQueue.Reset();
 
+	// Any of these can end the round, so the phase is checked before each.
 	if (Game->GetPhase() == EScrapPhase::Combat) TickEnemies(Dt);
-	TickShots(Dt);
+	if (Game->GetPhase() == EScrapPhase::Combat) TickShots(Dt);
+	if (Game->GetPhase() == EScrapPhase::Combat) TickHazards(Dt);
 	TickDrops(Dt);
+	TickEffects(Dt);
 
+	if (!FApp::CanEverRender()) return; // balance runs have no graphics
+	DrawEverything();
+	Player->DrawSelf(*this);
+	FlushBatches();
+}
+
+void AScrapSwarm::TickEffects(float Dt)
+{
 	for (int32 i = Debris.Num() - 1; i >= 0; --i)
 	{
 		FScrapDebris& D = Debris[i];
@@ -211,125 +251,199 @@ void AScrapSwarm::Tick(float Dt)
 		Pops[i].Pos.Z += 90.f * Dt;
 		if (Pops[i].Age > 0.7f) Pops.RemoveAt(i);
 	}
-
-	DrawEnemies();
-	Player->DrawSelf(*this);
-	FlushBatches();
-}
-
-void AScrapSwarm::TickEnemies(float Dt)
-{
-	const UScrapBalance& B = UScrapBalance::Get();
-	const FVector PlayerPos = Player->GetActorLocation();
-	const float PlayerFeet = PlayerPos.Z - Player->GetHalfHeight();
-	const float Limit = B.ArenaHalfSize - 40.f;
-
-	for (FScrapEnemy& E : Enemies)
-	{
-		const FScrapEnemyDef& D = B.Enemies[E.Type];
-		E.Age += Dt;
-		E.Flash = FMath::Max(0.f, E.Flash - Dt * 7.f);
-		E.Lunge = FMath::Max(0.f, E.Lunge - Dt * 4.f);
-		E.AttackCooldown -= Dt;
-
-		const FVector To = (PlayerPos - E.Pos) * FVector(1, 1, 0);
-		const float Dist = To.Size();
-		const FVector Dir = Dist > 1.f ? To / Dist : FVector::ForwardVector;
-		const float Reach = D.Radius + Player->GetRadius();
-		E.Vel = Dist > Reach * 0.9f ? Dir * E.Speed : FVector::ZeroVector;
-		E.Knock *= FMath::Exp(-7.f * Dt);
-		E.Pos += (E.Vel + E.Knock) * Dt;
-		E.Yaw = FMath::FixedTurn(E.Yaw, Dir.Rotation().Yaw, 540.f * Dt);
-
-		if (Dist < Reach + 12.f && PlayerFeet < E.Pos.Z + D.Height && E.AttackCooldown <= 0.f)
-		{
-			E.AttackCooldown = B.EnemyAttackCooldown;
-			E.Lunge = 1.f;
-			Game->HitPlayer(E.Damage, E.Pos);
-			if (Game->GetPhase() != EScrapPhase::Combat) return;
-		}
-	}
-
-	// Keep the crowd from merging into one blob.
-	for (int32 i = 0; i < Enemies.Num(); ++i)
-	{
-		for (int32 j = i + 1; j < Enemies.Num(); ++j)
-		{
-			const float Min = B.Enemies[Enemies[i].Type].Radius + B.Enemies[Enemies[j].Type].Radius;
-			FVector Gap = Enemies[i].Pos - Enemies[j].Pos;
-			Gap.Z = 0.f;
-			const float Sq = Gap.SizeSquared();
-			if (Sq >= Min * Min) continue;
-			const float Len = FMath::Sqrt(Sq);
-			const FVector Dir = Len > 0.1f ? Gap / Len : FVector(FMath::Cos(float(i)), FMath::Sin(float(i)), 0);
-			const FVector Push = Dir * (Min - Len) * FMath::Min(0.5f, 8.f * Dt);
-			Enemies[i].Pos += Push;
-			Enemies[j].Pos -= Push;
-		}
-	}
-	for (FScrapEnemy& E : Enemies)
-	{
-		E.Pos.X = FMath::Clamp(E.Pos.X, -Limit, Limit);
-		E.Pos.Y = FMath::Clamp(E.Pos.Y, -Limit, Limit);
-	}
+	for (int32 i = Flashes.Num() - 1; i >= 0; --i) if ((Flashes[i].Age += Dt) > 0.22f) Flashes.RemoveAtSwap(i);
+	for (int32 i = Beams.Num() - 1; i >= 0; --i) if ((Beams[i].Age += Dt) > 0.12f) Beams.RemoveAtSwap(i);
 }
 
 void AScrapSwarm::TickShots(float Dt)
 {
-	const UScrapBalance& B = UScrapBalance::Get();
-	for (int32 i = Shots.Num() - 1; i >= 0; --i)
+	const float Limit = UScrapBalance::Get().ArenaHalfSize;
+	for (int32 i = Shots.Num() - 1; i >= 0 && Shots.IsValidIndex(i); --i)
 	{
 		FScrapShot& S = Shots[i];
+		if (S.Homing > 0.f)
+		{
+			const FScrapEnemy* Target = nullptr;
+			float Best = FMath::Square(750.f);
+			for (const FScrapEnemy& E : Enemies)
+			{
+				const float Sq = FVector::DistSquared(S.Pos, EnemyCenter(E));
+				if (Sq < Best && !S.AlreadyHit.Contains(E.Uid)) { Best = Sq; Target = &E; }
+			}
+			if (Target)
+			{
+				const FVector Want = (EnemyCenter(*Target) - S.Pos).GetSafeNormal();
+				S.Vel = FMath::VInterpNormalRotationTo(S.Vel.GetSafeNormal(), Want, Dt, S.Homing) * S.Vel.Size();
+			}
+		}
+
 		const FVector From = S.Pos;
-		const FVector To = S.Pos + S.Vel * FMath::Min(Dt, S.Life);
+		const FVector To = S.Pos + S.Vel * FMath::Min(Dt, FMath::Max(0.f, S.Life));
 		S.Life -= Dt;
 
-		bool bGone = false;
 		// Handle enemies in the order the shot meets them.
 		TArray<TPair<float, uint32>, TInlineAllocator<8>> Met;
 		for (const FScrapEnemy& E : Enemies)
 		{
-			if (S.AlreadyHit.Contains(E.Uid)) continue;
-			const FScrapEnemyDef& D = B.Enemies[E.Type];
-			const float Half = FMath::Max(1.f, D.Height * 0.5f - D.Radius);
-			const FVector C = EnemyCenter(E);
-			FVector P1, P2;
-			FMath::SegmentDistToSegmentSafe(From, To, C - FVector(0, 0, Half), C + FVector(0, 0, Half), P1, P2);
-			if (FVector::DistSquared(P1, P2) < FMath::Square(D.Radius + ShotRadius)) Met.Emplace(FVector::Dist(From, P1), E.Uid);
+			FVector At;
+			if (S.AlreadyHit.Contains(E.Uid) || !SweepBody(From, To, EnemyCenter(E), RadiusOf(E), HeightOf(E), S.Radius, At)) continue;
+			Met.Emplace(FVector::Dist(From, At), E.Uid);
 		}
 		Met.Sort([](const TPair<float, uint32>& A, const TPair<float, uint32>& C) { return A.Key < C.Key; });
+
+		bool bGone = false;
 		for (const TPair<float, uint32>& M : Met)
 		{
-			const int32 Index = Enemies.IndexOfByPredicate([&M](const FScrapEnemy& E) { return E.Uid == M.Value; });
+			const int32 Index = FindByUid(M.Value);
 			if (Index == INDEX_NONE) continue;
 			S.AlreadyHit.Add(M.Value);
-			HurtEnemy(Index, S, From + S.Vel.GetSafeNormal() * M.Key);
+			const FVector Dir = S.Vel.GetSafeNormal();
+			if (S.Explosion > 0.f)
+			{
+				S.Pos = From + Dir * M.Key;
+				bGone = true;
+				break;
+			}
+			if (S.Burn > 0.f)
+			{
+				Enemies[Index].BurnTime = 3.f;
+				Enemies[Index].BurnPerSecond = FMath::Max(Enemies[Index].BurnPerSecond, S.Burn);
+			}
+			Burst(From + Dir * M.Key, S.Color, 2, 220.f, 2.f);
+			if (S.Chains > 0) Chain(S, M.Value);
+			const int32 Still = FindByUid(M.Value);
+			if (Still != INDEX_NONE) HurtEnemy(Still, S.Damage, S.bCrit, Dir * FVector(1, 1, 0) * S.Knockback, S.Color, S.Shape == EScrapGunShape::Flame);
+			if (Game->GetPhase() != EScrapPhase::Combat) return; // that was the boss
 			if (S.PierceLeft-- <= 0) { bGone = true; break; }
 		}
 
-		S.Pos = To;
-		if (!bGone && (S.Pos.Z < 4.f || FMath::Max(FMath::Abs(S.Pos.X), FMath::Abs(S.Pos.Y)) > B.ArenaHalfSize))
+		if (!bGone)
 		{
-			Burst(FVector(S.Pos.X, S.Pos.Y, FMath::Max(8.0, S.Pos.Z)), S.Color, 2, 160.f, 4.f);
-			bGone = true;
+			S.Pos = To;
+			if (S.Pos.Z < 4.f || FMath::Max(FMath::Abs(S.Pos.X), FMath::Abs(S.Pos.Y)) > Limit)
+			{
+				Burst(FVector(S.Pos.X, S.Pos.Y, FMath::Max(8.0, S.Pos.Z)), S.Color, 2, 160.f, 3.f);
+				bGone = true;
+			}
+			else if (S.Life <= 0.f) bGone = true;
 		}
-		if (bGone || S.Life <= 0.f) Shots.RemoveAtSwap(i);
+		if (!bGone) continue;
+		if (S.Explosion > 0.f) AddBlast(S.Pos, S.Explosion, S.Damage, 0.f, false);
+		Shots.RemoveAtSwap(i);
 	}
 }
 
-void AScrapSwarm::HurtEnemy(int32 Index, const FScrapShot& Shot, const FVector& At)
+void AScrapSwarm::Chain(const FScrapShot& Shot, uint32 FirstUid)
+{
+	TArray<uint32, TInlineAllocator<8>> Done = { FirstUid };
+	const int32 First = FindByUid(FirstUid);
+	if (First == INDEX_NONE) return;
+	FVector From = EnemyCenter(Enemies[First]);
+	for (int32 Jump = 0; Jump < Shot.Chains; ++Jump)
+	{
+		int32 Best = INDEX_NONE;
+		float BestSq = FMath::Square(ChainRange);
+		for (int32 i = 0; i < Enemies.Num(); ++i)
+		{
+			const float Sq = FVector::DistSquared(From, EnemyCenter(Enemies[i]));
+			if (Sq < BestSq && !Done.Contains(Enemies[i].Uid)) { BestSq = Sq; Best = i; }
+		}
+		if (Best == INDEX_NONE) return;
+		const FVector To = EnemyCenter(Enemies[Best]);
+		Beams.Add({ From, To, 0.f, Shot.Color });
+		Done.Add(Enemies[Best].Uid);
+		From = To;
+		HurtEnemy(Best, Shot.Damage * 0.7f, false, FVector::ZeroVector, Shot.Color);
+		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+}
+
+void AScrapSwarm::Explode(const FScrapBlast& Blast)
+{
+	Flashes.Add({ Blast.Pos + FVector(0, 0, 40), Blast.Radius, 0.f, FireColor });
+	Burst(Blast.Pos + FVector(0, 0, 30), FireColor, 10, 560.f, 3.f);
+	if (Blast.bHostile)
+	{
+		const float Feet = Player->GetActorLocation().Z - Player->GetHalfHeight();
+		if (FVector::Dist2D(Blast.Pos, Player->GetActorLocation()) < Blast.Radius + Player->GetRadius() * 0.5f && Feet < 150.f) Game->HitPlayer(Blast.Damage, Blast.Pos);
+		return;
+	}
+	TArray<uint32> Caught;
+	for (const FScrapEnemy& E : Enemies)
+		if (FVector::Dist2D(E.Pos, Blast.Pos) < Blast.Radius + RadiusOf(E)) Caught.Add(E.Uid);
+	for (const uint32 Uid : Caught)
+	{
+		const int32 Index = FindByUid(Uid);
+		if (Index == INDEX_NONE) continue;
+		HurtEnemy(Index, Blast.Damage, false, (Enemies[Index].Pos - Blast.Pos).GetSafeNormal2D() * 420.f, FireColor);
+		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+}
+
+void AScrapSwarm::TickHazards(float Dt)
+{
+	const FVector Body = Player->GetActorLocation();
+	const float Feet = Body.Z - Player->GetHalfHeight();
+	const float Limit = UScrapBalance::Get().ArenaHalfSize;
+
+	for (int32 i = HostileShots.Num() - 1; i >= 0; --i)
+	{
+		FScrapHostileShot& S = HostileShots[i];
+		const FVector To = S.Pos + S.Vel * Dt;
+		FVector At;
+		const bool bHit = SweepBody(S.Pos, To, Body, Player->GetRadius(), Player->GetHalfHeight() * 2.f, S.Radius, At);
+		S.Pos = To;
+		S.Life -= Dt;
+		const bool bGone = bHit || S.Life <= 0.f || S.Pos.Z < 5.f || FMath::Max(FMath::Abs(S.Pos.X), FMath::Abs(S.Pos.Y)) > Limit;
+		const FVector From = S.Pos - S.Vel;
+		const float Damage = S.Damage;
+		if (bGone) HostileShots.RemoveAtSwap(i);
+		if (bHit) Game->HitPlayer(Damage, From);
+		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+
+	for (int32 i = Rings.Num() - 1; i >= 0; --i)
+	{
+		FScrapRing& R = Rings[i];
+		R.Radius += R.Speed * Dt;
+		const float Dist = FVector::Dist2D(R.Pos, Body);
+		if (!R.bHit && FMath::Abs(Dist - R.Radius) < 30.f + R.Speed * Dt * 0.5f && Feet < 40.f)
+		{
+			R.bHit = true;
+			Game->HitPlayer(R.Damage, R.Pos);
+			if (Game->GetPhase() != EScrapPhase::Combat) return;
+		}
+		if (R.Radius > Limit * 1.5f) Rings.RemoveAtSwap(i);
+	}
+
+	// Explosions can set off more explosions, so take the ready ones out before running them.
+	TArray<FScrapBlast> Ready;
+	for (int32 i = Blasts.Num() - 1; i >= 0; --i)
+	{
+		Blasts[i].Age += Dt;
+		if (Blasts[i].Age >= Blasts[i].Delay) { Ready.Add(Blasts[i]); Blasts.RemoveAtSwap(i); }
+	}
+	for (const FScrapBlast& B : Ready)
+	{
+		Explode(B);
+		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+}
+
+void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector& Push, const FLinearColor& Color, bool bQuiet)
 {
 	FScrapEnemy& E = Enemies[Index];
-	const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[E.Type];
 	UScrapRun* Run = Game->GetRun();
-	Run->DamageDealt += FMath::Min(E.HP, Shot.Damage);
-	Run->OnHitLanded();
-	E.HP -= Shot.Damage;
-	E.Flash = 1.f;
-	E.Knock += Shot.Vel.GetSafeNormal2D() * Shot.Knockback * D.KnockbackTaken;
-	Pop(EnemyCenter(E) + FVector(0, 0, D.Height * 0.6f), FString::FromInt(FMath::RoundToInt(Shot.Damage)),
-		Shot.bCrit ? FLinearColor(1.f, 0.75f, 0.1f) : FLinearColor::White, Shot.bCrit ? 1.5f : 1.f);
-	Burst(At, Shot.Color, 3, 220.f, 2.f);
+	Damage = FMath::Max(1.f, Damage);
+	Run->DamageDealt += FMath::Min(E.HP, Damage);
+	Run->OnHitLanded(GetWorld()->GetTimeSeconds());
+	E.HP -= Damage;
+	E.Flash = bQuiet ? FMath::Max(E.Flash, 0.35f) : 1.f;
+	E.Knock += Push * DefOf(E).KnockbackTaken * (E.bElite ? 0.3f : 1.f);
+	if (!bQuiet || FMath::FRand() < 0.2f)
+	{
+		Pop(E.Pos + FVector(0, 0, HeightOf(E) * 1.05f), FString::FromInt(FMath::RoundToInt(Damage)), bCrit ? FLinearColor(1.f, 0.75f, 0.1f) : FLinearColor::White, bCrit ? 1.5f : 1.f);
+	}
 	Player->NotifyHitLanded(E.HP <= 0.f);
 	if (E.HP <= 0.f)
 	{
@@ -338,20 +452,53 @@ void AScrapSwarm::HurtEnemy(int32 Index, const FScrapShot& Shot, const FVector& 
 	}
 }
 
-void AScrapSwarm::KillEnemy(int32 Index, bool bDropBolts)
+void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 {
+	const UScrapBalance& B = UScrapBalance::Get();
 	const FScrapEnemy E = Enemies[Index];
-	const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[E.Type];
+	const FScrapEnemyDef& D = DefOf(E);
+	const FVector Center = EnemyCenter(E);
 	Enemies.RemoveAtSwap(Index);
-	Burst(EnemyCenter(E), D.Color, 9, 420.f);
-	Burst(EnemyCenter(E), FLinearColor(1.f, 0.35f, 0.04f), 4, 320.f, 2.5f);
-	if (!bDropBolts) return;
-	for (int32 i = 0; i < D.Bolts; ++i)
+	Burst(Center, D.Color, E.bElite ? 26 : 7, 420.f * E.Scale);
+	Burst(Center, FireColor, E.bElite ? 12 : 3, 320.f, 2.5f);
+	if (!bReward) return;
+
+	UScrapRun* Run = Game->GetRun();
+	const float PayChance = FMath::Max(B.BoltChanceMin, 1.f - B.BoltChanceLostPerRound * (Game->GetRound() - 1));
+	int32 Left = E.bElite ? B.EliteBolts : Run->Rng.FRand() < PayChance ? D.Bolts : 0;
+	// Share big payouts between a few bolts, and fold into existing ones when the floor is full.
+	const int32 Pieces = FMath::Clamp(Left, 0, 8);
+	for (int32 i = 0; i < Pieces; ++i)
 	{
+		const int32 Value = FMath::DivideAndRoundUp(Left, Pieces - i);
+		Left -= Value;
+		if (Drops.Num() >= MaxDrops) { Drops[FMath::RandHelper(Drops.Num())].Value += Value; continue; }
 		FScrapDrop Drop;
-		Drop.Pos = EnemyCenter(E);
-		Drop.Vel = FVector(FMath::FRandRange(-160.f, 160.f), FMath::FRandRange(-160.f, 160.f), 380.f);
+		Drop.Pos = Center;
+		Drop.Vel = FVector(FMath::FRandRange(-160.f, 160.f), FMath::FRandRange(-160.f, 160.f), 380.f) * E.Scale;
+		Drop.Value = Value;
 		Drops.Add(Drop);
+	}
+	if (E.bElite || FMath::FRand() < B.RepairKitChance)
+	{
+		FScrapDrop Kit;
+		Kit.Pos = Center;
+		Kit.Vel = FVector(0, 0, 420.f);
+		Kit.bRepair = true;
+		Drops.Add(Kit);
+	}
+
+	const int32 Child = D.SpawnOnDeath.IsNone() ? INDEX_NONE : B.FindEnemyIndex(D.SpawnOnDeath);
+	for (int32 i = 0; i < D.SpawnOnDeathCount && Child != INDEX_NONE; ++i)
+		SpawnQueue.Emplace(Child, FVector(E.Pos.X, E.Pos.Y, 0) + FRotator(0, 360.f * i / D.SpawnOnDeathCount, 0).Vector() * 60.f);
+
+	// Shooting a Ticker sets it off among its friends.
+	if (D.Brain == EScrapBrain::Bomber) AddBlast(E.Pos, D.BlastRadius * E.Scale, E.Damage * 2.f, 0.08f, false);
+	if (Run->Rng.FRand() * 100.f < Run->GetStat(EScrapStat::Volatile)) AddBlast(E.Pos, 190.f, 6.f + E.MaxHP * 0.25f * Run->GetDamageMultiplier(), 0.08f, false);
+	if (D.Brain == EScrapBrain::Boss)
+	{
+		for (int32 i = 0; i < 6; ++i) Flashes.Add({ Center + FMath::VRand() * 200.f, FMath::FRandRange(200.f, 420.f), 0.f, FireColor });
+		Game->OnBossKilled();
 	}
 }
 
@@ -368,12 +515,17 @@ void AScrapSwarm::TickDrops(float Dt)
 		const float Dist = FVector::Dist(D.Pos, Target);
 		if (bAlive && D.Age > 0.25f && (D.Pull > 0.f || bVacuum || Dist < Radius))
 		{
-			D.Pull = FMath::Min(D.Pull + 3600.f * Dt + 300.f * Dt, bVacuum ? 5200.f : 2200.f);
+			D.Pull = FMath::Min(D.Pull + 3900.f * Dt, bVacuum ? 5200.f : 2200.f);
 			const float Step = FMath::Max(D.Pull, 200.f) * Dt;
 			if (Dist <= Step + 45.f)
 			{
-				Run->Bolts += D.Value;
-				Run->BoltsEarned += D.Value;
+				if (D.bRepair)
+				{
+					const float Amount = 2.f + Run->GetMaxHP() * 0.12f;
+					Run->Heal(Amount);
+					Pop(Player->GetActorLocation() + FVector(0, 0, 110), FString::Printf(TEXT("+%d"), FMath::RoundToInt(Amount)), FLinearColor(0.3f, 1.f, 0.3f), 1.3f);
+				}
+				else Run->EarnBolts(D.Value);
 				Drops.RemoveAtSwap(i);
 				continue;
 			}
@@ -382,115 +534,9 @@ void AScrapSwarm::TickDrops(float Dt)
 		}
 		D.Vel.Z -= 1400.f * Dt;
 		D.Pos += D.Vel * Dt;
+		const float Wall = UScrapBalance::Get().ArenaHalfSize - 30.f;
+		D.Pos.X = FMath::Clamp(D.Pos.X, -Wall, Wall);
+		D.Pos.Y = FMath::Clamp(D.Pos.Y, -Wall, Wall);
 		if (D.Pos.Z < 16.f) { D.Pos.Z = 16.f; D.Vel *= FVector(0.3f, 0.3f, -0.35f); }
-	}
-}
-
-void AScrapSwarm::Draw(EScrapShape Shape, const FTransform& Base, const FVector& Offset, const FVector& Size, const FLinearColor& Color,
-	float Glow, const FRotator& Rot, bool bShadow)
-{
-	FBatch& Batch = Batches[BatchIndex(Shape, bShadow)];
-	// The engine's basic shapes are 100 units across.
-	Batch.Transforms.Add(FTransform(Rot, Offset, Size / 100.f) * Base);
-	Batch.Data.Append({ Color.R, Color.G, Color.B, Glow });
-}
-
-void AScrapSwarm::DrawGun(const FTransform& Base, const FLinearColor& Color, float Recoil, bool bShadow)
-{
-	const FLinearColor Dark(0.05f, 0.055f, 0.07f), Steel(0.3f, 0.32f, 0.36f);
-	const float Back = -9.f * Recoil;
-	Draw(EScrapShape::Cube, Base, FVector(Back, 0, 0), FVector(30, 9, 12), Steel, 0, FRotator::ZeroRotator, bShadow);
-	Draw(EScrapShape::Cube, Base, FVector(Back + 4, 0, 7), FVector(18, 5, 4), Color, 0.15f, FRotator::ZeroRotator, bShadow);
-	Draw(EScrapShape::Cylinder, Base, FVector(Back + 24, 0, 1), FVector(6, 6, 24), Dark, 0, FRotator(90, 0, 0), bShadow);
-	Draw(EScrapShape::Cube, Base, FVector(Back - 8, 0, -11), FVector(7, 6, 14), Dark, 0, FRotator(15, 0, 0), bShadow);
-	if (Recoil > 0.75f) Draw(EScrapShape::Sphere, Base, FVector(44, 0, 1), FVector(16, 11, 11), FLinearColor(1.f, 0.42f, 0.08f), 5.f, FRotator::ZeroRotator, false);
-}
-
-void AScrapSwarm::DrawEnemies()
-{
-	const UScrapBalance& B = UScrapBalance::Get();
-	const FLinearColor Dark(0.03f, 0.03f, 0.04f), Eye(1.f, 0.75f, 0.1f);
-	for (const FScrapEnemy& E : Enemies)
-	{
-		const FScrapEnemyDef& D = B.Enemies[E.Type];
-		const float Grow = FMath::Min(1.f, 0.3f + E.Age * 4.f);
-		const float Step = E.Age * 13.f + E.Uid;
-		const float Bob = FMath::Abs(FMath::Sin(Step)) * 7.f;
-		const FTransform Base(FRotator(-14.f * E.Lunge, E.Yaw, FMath::Sin(Step) * 5.f), E.Pos + FVector(0, 0, Bob), FVector(Grow));
-		const FLinearColor Body = FMath::Lerp(D.Color, FLinearColor::White, E.Flash);
-		const float Glow = E.Flash * 2.5f;
-		const float R = D.Radius, H = D.Height;
-		Draw(EScrapShape::Cube, Base, FVector(0, 0, H * 0.52f), FVector(R * 1.7f, R * 1.9f, H * 0.5f), Body, Glow);
-		Draw(EScrapShape::Cube, Base, FVector(-R * 0.2f, 0, H * 0.86f), FVector(R * 1.1f, R * 1.3f, H * 0.2f), Body * 0.7f, Glow);
-		Draw(EScrapShape::Cube, Base, FVector(R * 0.86f, 0, H * 0.34f), FVector(R * 0.35f, R * 1.4f, H * 0.12f), Dark);
-		for (const float Side : { -1.f, 1.f })
-		{
-			Draw(EScrapShape::Sphere, Base, FVector(R * 0.85f, Side * R * 0.42f, H * 0.62f), FVector(R * 0.42f), Eye, 1.8f);
-			Draw(EScrapShape::Cube, Base, FVector(R * 0.4f + FMath::Sin(Step) * 12.f * Side, Side * R, H * 0.16f), FVector(R * 0.4f, R * 0.35f, H * 0.32f), Dark);
-			Draw(EScrapShape::Cube, Base, FVector(-R * 0.5f - FMath::Sin(Step) * 12.f * Side, Side * R, H * 0.16f), FVector(R * 0.4f, R * 0.35f, H * 0.32f), Dark);
-			// Pincers reach out when it bites.
-			Draw(EScrapShape::Cone, Base, FVector(R * (1.15f + 0.5f * E.Lunge), Side * R * 0.75f, H * 0.4f), FVector(R * 0.4f, R * 0.4f, R * 0.9f), FLinearColor(0.35f, 0.33f, 0.32f), 0.f, FRotator(-90, 0, 0));
-		}
-	}
-
-	for (const FScrapShot& S : Shots)
-	{
-		const FTransform Base(S.Vel.Rotation(), S.Pos);
-		const float W = S.bCrit ? 13.f : 8.f;
-		Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(62, W, W), S.Color, 3.5f, FRotator::ZeroRotator, false);
-	}
-	for (const FScrapDrop& D : Drops)
-	{
-		const FTransform Base(FRotator(0, D.Age * 160.f, 0), D.Pos + FVector(0, 0, FMath::Sin(D.Age * 4.f) * 4.f + 4.f));
-		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, 8), FVector(26, 26, 9), BoltColor, 0.35f, FRotator::ZeroRotator, false);
-		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, -6), FVector(11, 11, 24), BoltColor * 0.7f, 0.25f, FRotator::ZeroRotator, false);
-	}
-	for (const FScrapDebris& D : Debris)
-	{
-		Draw(EScrapShape::Cube, FTransform(D.Rot, D.Pos), FVector::ZeroVector, FVector(D.Size * FMath::Min(1.f, D.Life * 4.f)), D.Color, D.Glow, FRotator::ZeroRotator, false);
-	}
-	for (const FScrapMarker& M : Markers)
-	{
-		const float A = M.Age / FMath::Max(0.05f, B.SpawnWarningSeconds);
-		const FTransform Base(FRotator(0, 45.f + A * 90.f, 0), M.Pos + FVector(0, 0, 3));
-		const float Blink = 2.f + 3.f * FMath::Abs(FMath::Sin(A * 12.f));
-		const float Len = FMath::Lerp(50.f, 130.f, A);
-		Draw(EScrapShape::Cube, Base, FVector::ZeroVector, FVector(Len, 16, 4), FLinearColor(1.f, 0.05f, 0.03f), Blink, FRotator::ZeroRotator, false);
-		Draw(EScrapShape::Cube, Base, FVector::ZeroVector, FVector(16, Len, 4), FLinearColor(1.f, 0.05f, 0.03f), Blink, FRotator::ZeroRotator, false);
-	}
-}
-
-void AScrapSwarm::FlushBatches()
-{
-	static const TCHAR* Paths[] = {
-		TEXT("/Engine/BasicShapes/Cube.Cube"), TEXT("/Engine/BasicShapes/Sphere.Sphere"),
-		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), TEXT("/Engine/BasicShapes/Cone.Cone") };
-
-	for (int32 i = 0; i < Batches.Num(); ++i)
-	{
-		UInstancedStaticMeshComponent* C = Instances[i];
-		FBatch& Batch = Batches[i];
-		if (!C->GetStaticMesh())
-		{
-			C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Paths[i / 2]));
-			C->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ScrapInstanced.M_ScrapInstanced")));
-		}
-		// The instance count only grows. Spares are parked at zero size, which avoids rebuilding every frame.
-		const int32 Needed = Batch.Transforms.Num();
-		if (C->GetInstanceCount() < Needed)
-		{
-			TArray<FTransform> Extra;
-			Extra.Init(FTransform(FQuat::Identity, Hidden, FVector::ZeroVector), FMath::Max(64, Needed - C->GetInstanceCount()));
-			C->AddInstances(Extra, false, true, false);
-		}
-		const int32 Count = C->GetInstanceCount();
-		while (Batch.Transforms.Num() < Count) Batch.Transforms.Add(FTransform(FQuat::Identity, Hidden, FVector::ZeroVector));
-		if (Count > 0)
-		{
-			for (int32 k = 0; k < Needed; ++k) C->SetCustomData(k, MakeArrayView(&Batch.Data[k * DataFloats], DataFloats), false);
-			C->BatchUpdateInstancesTransforms(0, Batch.Transforms, true, true, true);
-		}
-		Batch.Transforms.Reset();
-		Batch.Data.Reset();
 	}
 }

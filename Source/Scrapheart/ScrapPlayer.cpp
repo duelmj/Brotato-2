@@ -6,6 +6,7 @@
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapRun.h"
+#include "ScrapSave.h"
 #include "ScrapSwarm.h"
 
 AScrapPlayer::AScrapPlayer()
@@ -52,6 +53,11 @@ void AScrapPlayer::ToggleView()
 	if (bFirstPerson && Controller) Controller->SetControlRotation(FRotator(0, BodyYaw, 0));
 }
 
+void AScrapPlayer::SetFirstPerson(bool bOn)
+{
+	if (bFirstPerson != bOn) ToggleView();
+}
+
 void AScrapPlayer::Move(const FVector2D& Axis)
 {
 	const float Yaw = bFirstPerson ? GetControlRotation().Yaw : 0.f;
@@ -62,10 +68,11 @@ void AScrapPlayer::Move(const FVector2D& Axis)
 void AScrapPlayer::Look(const FVector2D& Delta)
 {
 	if (!bFirstPerson || !Controller) return;
-	const float Scale = 2.5f * UScrapBalance::Get().MouseSensitivity;
+	const UScrapSave& Save = UScrapSave::Get();
+	const float Scale = 2.5f * Save.MouseSensitivity;
 	FRotator R = Controller->GetControlRotation();
 	R.Yaw += Delta.X * Scale;
-	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Delta.Y * Scale), -85.f, 85.f);
+	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Delta.Y * Scale * (Save.bInvertY ? -1.f : 1.f)), -85.f, 85.f);
 	Controller->SetControlRotation(R);
 }
 
@@ -152,7 +159,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 	{
 		Cooldowns[i] -= Dt;
 		Recoils[i] = FMath::Max(0.f, Recoils[i] - Dt * 7.f);
-		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i]);
+		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id);
 		if (!W || Game->GetPhase() != EScrapPhase::Combat) continue;
 
 		FVector Muzzle, Dir;
@@ -180,7 +187,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 		if (Cooldowns[i] > 0.f) continue;
 		Cooldowns[i] = W->Cooldown * Run->GetCooldownMultiplier() * FMath::FRandRange(0.95f, 1.05f);
 		Recoils[i] = 1.f;
-		Swarm->Fire(Muzzle, Dir, *W, RangeScale);
+		Swarm->Fire(Muzzle, Dir, *W, Run->Weapons[i].Tier, RangeScale);
 	}
 }
 
@@ -194,7 +201,7 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 	const bool bShowHands = ViewBlend > 0.9f;
 	if (!bShowHands)
 	{
-		const FLinearColor Shell(0.12f, 0.42f, 0.45f), Trim(0.75f, 0.68f, 0.52f), Dark(0.04f, 0.045f, 0.06f), Heart(1.f, 0.3f, 0.06f);
+		const FLinearColor Shell = Run->GetCharacter().Shell, Trim = Run->GetCharacter().Trim, Dark(0.04f, 0.045f, 0.06f), Heart(1.f, 0.3f, 0.06f);
 		const float Bob = FMath::Abs(FMath::Sin(WalkCycle)) * 6.f;
 		const FTransform Base(FRotator(0, BodyYaw, 0), GetActorLocation() - FVector(0, 0, GetHalfHeight()));
 		const FTransform Upper(FRotator(0, BodyYaw, 0), GetActorLocation() - FVector(0, 0, GetHalfHeight() - Bob));
@@ -214,8 +221,8 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 	}
 	for (int32 i = 0; i < Run->Weapons.Num(); ++i)
 	{
-		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i]);
-		if (W) Swarm.DrawGun(WeaponTransform(i, bShowHands), W->Color, Recoils.IsValidIndex(i) ? Recoils[i] : 0.f, !bShowHands);
+		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id);
+		if (W) Swarm.DrawGun(WeaponTransform(i, bShowHands), *W, Run->Weapons[i].Tier, Recoils.IsValidIndex(i) ? Recoils[i] : 0.f, !bShowHands);
 	}
 }
 
@@ -229,5 +236,5 @@ void AScrapPlayer::CalcCamera(float DeltaTime, FMinimalViewInfo& Out)
 	Out.ProjectionMode = ECameraProjectionMode::Perspective;
 	Out.Location = FMath::Lerp(TopPos, GetEyeLocation(), A);
 	Out.Rotation = FQuat::Slerp(TopRot.Quaternion(), GetControlRotation().Quaternion(), A).Rotator();
-	Out.FOV = FMath::Lerp(60.f, B.FirstPersonFOV, A);
+	Out.FOV = FMath::Lerp(60.f, UScrapSave::Get().FieldOfView, A);
 }

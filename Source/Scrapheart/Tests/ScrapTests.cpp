@@ -67,6 +67,7 @@ bool FScrapShopTest::RunTest(const FString&)
 	for (int32 Pass = 0; Pass < 60; ++Pass)
 	{
 		Run->OpenShop(1 + Pass % 20);
+		TestEqual("Every shop is full", Run->Offers.Num(), B.ShopSlots);
 		for (int32 i = 0; i < Run->Offers.Num(); ++i)
 		{
 			const FScrapOffer Offer = Run->Offers[i];
@@ -74,13 +75,18 @@ bool FScrapShopTest::RunTest(const FString&)
 			TArray<float> Expected;
 			for (int32 S = 0; S < static_cast<int32>(EScrapStat::Count); ++S) Expected.Add(Run->GetStat(static_cast<EScrapStat>(S)));
 			if (const FScrapItemDef* Def = B.FindItem(Offer.Id))
-				for (const FScrapStatMod& M : Def->Mods) Expected[static_cast<int32>(M.Stat)] += M.Amount;
+				for (const FScrapStatMod& M : Def->Mods) Expected[static_cast<int32>(M.Stat)] += FMath::RoundToFloat(M.Amount * UScrapRun::UpgradeScale(*Def, Offer.Tier));
 
 			const EScrapBuyResult Result = Run->TryBuy(i);
-			if (Offer.Kind == EScrapOfferKind::Weapon && Guns >= B.MaxWeapons)
+			if (Offer.Kind == EScrapOfferKind::Weapon && Guns >= Run->GetMaxWeapons())
 			{
-				TestEqual("Full weapon slots refuse", Result, EScrapBuyResult::WeaponsFull);
-				TestEqual("A refusal is free", Run->Bolts, Before);
+				TestEqual("No weapon is added past the limit", Run->Weapons.Num(), Guns);
+				if (Result == EScrapBuyResult::Combined) TestEqual("Combining on purchase charges the price", Run->Bolts, Before - Offer.Price);
+				else
+				{
+					TestEqual("Full weapon slots refuse", Result, EScrapBuyResult::WeaponsFull);
+					TestEqual("A refusal is free", Run->Bolts, Before);
+				}
 				continue;
 			}
 			TestEqual("Purchase succeeds", Result, EScrapBuyResult::Bought);
@@ -92,12 +98,73 @@ bool FScrapShopTest::RunTest(const FString&)
 			Items += Offer.Kind == EScrapOfferKind::Item;
 		}
 	}
+	for (const FScrapItemDef& I : B.Items) TestTrue("Item limits hold", I.MaxOwned == 0 || Run->Items.FindRef(I.Id) <= I.MaxOwned);
 	TestTrue("Shop sells weapons", Weapons > 0);
 	TestTrue("Shop sells upgrades", Upgrades > 0);
 	TestTrue("Shop sells items", Items > 0);
 
 	while (Run->Weapons.Num() > 1) TestTrue("Extra weapons can be sold", Run->SellWeapon(0));
 	TestFalse("The last weapon cannot be sold", Run->SellWeapon(0));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapCombineTest, "Scrapheart.Run.TiersAndCombining", ScrapFlags)
+bool FScrapCombineTest::RunTest(const FString&)
+{
+	UScrapRun* Run = NewRun(3);
+	Run->Weapons = { { "RivetGun", 1 }, { "SawSlinger", 1 }, { "RivetGun", 2 } };
+	TestFalse("Different tiers do not combine", Run->TryCombine(0));
+	Run->Weapons.Add({ "RivetGun", 1 });
+	TestTrue("A matching pair combines", Run->TryCombine(3));
+	TestEqual("Combining frees a slot", Run->Weapons.Num(), 3);
+	TestEqual("The result is one tier up, making a new pair", Run->Weapons.FilterByPredicate([](const FScrapOwnedWeapon& W) { return W == FScrapOwnedWeapon{ "RivetGun", 2 }; }).Num(), 2);
+	Run->Weapons = { { "RivetGun", 4 }, { "RivetGun", 4 } };
+	TestFalse("The top tier does not combine", Run->TryCombine(0));
+
+	const FScrapWeaponDef& W = *UScrapBalance::Get().FindWeapon("RivetGun");
+	for (int32 T = 2; T <= UScrapRun::MaxTier; ++T) TestTrue("Each tier hits harder", UScrapRun::WeaponDamage(W, T) > UScrapRun::WeaponDamage(W, T - 1));
+
+	Run->OpenShop(1);
+	TestEqual("The first shop has no high tiers", Run->GetTierChance(2), 0.f);
+	Run->OpenShop(10);
+	const float Plain = Run->GetTierChance(3);
+	Run->AddStat(EScrapStat::Luck, 50.f);
+	TestTrue("Luck improves tiers", Run->GetTierChance(3) > Plain);
+
+	Run->ToggleLock(2);
+	const FName Kept = Run->Offers[2].Id;
+	Run->OpenShop(11);
+	TestEqual("A locked card stays for the next shop", Run->Offers[0].Id, Kept);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapCharacterTest, "Scrapheart.Run.Characters", ScrapFlags)
+bool FScrapCharacterTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	UScrapRun* Run = NewObject<UScrapRun>();
+	for (const FScrapCharacterDef& C : B.Characters)
+	{
+		Run->StartRun(1, C.Id);
+		TestEqual("Plays the chosen character", Run->CharacterId, C.Id);
+		TestEqual("Starts with their weapon", Run->Weapons[0].Id, C.StartingWeapon);
+		TestEqual("Starts with their bolts", Run->Bolts, C.StartingBolts);
+		TestTrue("Starts healthy", Run->HP == Run->GetMaxHP() && Run->HP >= 8.f);
+		for (const FScrapStatMod& M : C.Mods) TestEqual("Has their stats", Run->GetStat(M.Stat), M.Amount + (M.Stat == EScrapStat::MaxHP ? B.BaseMaxHP : 0.f));
+	}
+	Run->StartRun(1, "Nobody");
+	TestEqual("An unknown character falls back to the first", Run->CharacterId, B.Characters[0].Id);
+
+	Run->AddStat(EScrapStat::ExtraLives, 1.f);
+	TestEqual("A backup battery saves you", Run->TakeHit(9999.f, 1.f), EScrapHitResult::Revived);
+	TestTrue("You come back with half health", Run->HP >= Run->GetMaxHP() * 0.5f);
+	TestEqual("It only works once", Run->TakeHit(9999.f, 10.f), EScrapHitResult::Killed);
+
+	Run->StartRun(1);
+	Run->AddStat(EScrapStat::Salvage, 7.f);
+	const int32 Before = Run->Bolts;
+	TestEqual("Salvage pays each round", Run->EndRound(), 7);
+	TestEqual("Salvage reaches your bolts", Run->Bolts, Before + 7);
 	return true;
 }
 

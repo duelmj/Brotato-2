@@ -21,13 +21,21 @@ const FSlateBrush* ScrapStyle::PanelBrush()
 	return &Brush;
 }
 
-const FSlateBrush* ScrapStyle::CardBrush(int32 Kind)
+FLinearColor ScrapStyle::Tier(int32 Tier)
 {
-	static const FSlateRoundedBoxBrush Brushes[] = {
-		FSlateRoundedBoxBrush(FLinearColor(0.045f, 0.022f, 0.014f, 0.98f), 12.f, Orange, 2.f),
-		FSlateRoundedBoxBrush(FLinearColor(0.012f, 0.032f, 0.034f, 0.98f), 12.f, Teal, 2.f),
-		FSlateRoundedBoxBrush(FLinearColor(0.036f, 0.028f, 0.012f, 0.98f), 12.f, Gold, 2.f) };
-	return &Brushes[FMath::Clamp(Kind, 0, 2)];
+	static const FLinearColor Colors[] = { FLinearColor(0.42f, 0.4f, 0.37f), FLinearColor(0.06f, 0.35f, 0.85f), FLinearColor(0.45f, 0.1f, 0.85f), FLinearColor(1.f, 0.2f, 0.04f) };
+	return Colors[FMath::Clamp(Tier - 1, 0, 3)];
+}
+
+const FSlateBrush* ScrapStyle::CardBrush(int32 Tier, bool bHighlight)
+{
+	auto Make = [](int32 T, bool bHigh)
+	{
+		const FLinearColor Edge = ScrapStyle::Tier(T);
+		return FSlateRoundedBoxBrush((FLinearColor(0.018f, 0.018f, 0.024f) + Edge * (bHigh ? 0.12f : 0.045f)).CopyWithNewOpacity(0.98f), 12.f, bHigh ? Cream : Edge, bHigh ? 3.f : 2.f);
+	};
+	static const FSlateRoundedBoxBrush Brushes[] = { Make(1, false), Make(2, false), Make(3, false), Make(4, false), Make(1, true), Make(2, true), Make(3, true), Make(4, true) };
+	return &Brushes[FMath::Clamp(Tier - 1, 0, 3) + (bHighlight ? 4 : 0)];
 }
 
 const FSlateBrush* ScrapStyle::RadarDisc()

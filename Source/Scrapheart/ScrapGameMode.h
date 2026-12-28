@@ -22,15 +22,23 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
 
-	void StartRun();
+	/** Starts a run with the given character, or the last one played. */
+	void StartRun(FName Character = NAME_None);
+	/** Test helper: begins at a later round with gear a normal run would have by then. */
+	void StartRunAt(int32 FirstRound, FName Character);
 	void LeaveShop();
 	void GoToMainMenu();
-	void HitPlayer(float Damage, const FVector& From);
+	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0);
+	void OnBossKilled();
 
 	EScrapPhase GetPhase() const { return Phase; }
 	int32 GetRound() const { return Round; } // 1-based
 	int32 GetRoundCount() const;
+	/** Seconds left, or seconds fought in a boss round. */
 	float GetTimeLeft() const { return TimeLeft; }
+	bool IsBossRound() const;
+	bool IsNewBest() const { return bNewBest; }
+	int32 GetSalvagePaid() const { return SalvagePaid; }
 	float GetPhaseTime() const { return PhaseTime; }
 	UScrapRun* GetRun() const { return Run; }
 	AScrapSwarm* GetSwarm() const { return Swarm; }
@@ -39,6 +47,10 @@ private:
 	void SetPhase(EScrapPhase NewPhase);
 	void StartRound(int32 NewRound);
 	void SpawnGroup();
+	void SpawnElite();
+	void SpawnBoss();
+	void EndRound();
+	FVector PickSpawnPoint(float MinDistance) const;
 	AScrapPlayer* GetScrapPlayer() const;
 
 	UPROPERTY() TObjectPtr<UScrapRun> Run;
@@ -48,4 +60,8 @@ private:
 	float TimeLeft = 0.f;
 	float PhaseTime = 0.f;
 	float SpawnTimer = 0.f;
+	int32 ElitesLeft = 0;
+	int32 SalvagePaid = 0;
+	bool bBossSent = false;
+	bool bNewBest = false;
 };

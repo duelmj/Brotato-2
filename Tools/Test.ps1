@@ -1,30 +1,28 @@
 # Runs every check and prints a short report. Build first.
-# The three runs do not depend on each other, so they go side by side.
-$root = Split-Path $PSScriptRoot
-$ue = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
-$proj = "`"$root\Scrapheart.uproject`""
-$common = '-unattended -nosplash -nosound'
+#   tour  real graphics: clicks through every menu, then visits rounds 1, 5, 9, 13, 17 and 20 and takes screenshots
+#   play  a normal run from round 1, no graphics
+#   lose  stands still, no graphics
+#   logic checks the shop, health, tier and character rules
+. "$PSScriptRoot\Run.ps1"
 $runs = [ordered]@{
-	bot_win  = "$proj -game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotSpeed=3 -ModelContextProtocolPort=8011 -ExecCmds=`"DisableAllScreenMessages`" $common"
-	bot_rich = "$proj -game -nullrhi -windowed -ResX=1280 -ResY=720 -ScrapBot -ScrapBotRich -ScrapBotSpeed=4 -ModelContextProtocolPort=8014 $common"
-	bot_lose = "$proj -game -nullrhi -windowed -ResX=1280 -ResY=720 -ScrapBot -ScrapBotDie -ScrapBotSpeed=4 -ModelContextProtocolPort=8012 $common"
-	tests    = "$proj -ExecCmds=`"Automation RunTests Scrapheart; Quit`" -nullrhi -ModelContextProtocolPort=8013 $common"
+	tour  = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
+	play  = "$headless -ScrapBot"
+	lose  = "$headless -ScrapBot -ScrapBotDie"
+	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
 }
-$jobs = foreach ($name in $runs.Keys) {
-	$log = "$root\Saved\Logs\$name.log"
-	if (Test-Path $log) { Remove-Item $log }
-	$p = Start-Process $ue -ArgumentList "$($runs[$name]) -abslog=`"$log`"" -PassThru -WindowStyle Hidden
-	[pscustomobject]@{ Name = $name; Process = $p; Log = $log }
-}
+# The tour checks that settings start from their normal values.
+Get-ChildItem "$root\Saved\SaveGames\ScrapheartBot*.sav" -ErrorAction SilentlyContinue | Remove-Item
+$jobs = @(Start-Copies $runs 8011)
 $bad = 0
 foreach ($j in $jobs) {
-	if (-not $j.Process.WaitForExit(280000)) { $j.Process.Kill(); "[$($j.Name)] TIMED OUT"; $bad++; continue }
+	if (-not (Wait-Copy $j 420)) { "[$($j.Name)] TIMED OUT"; $bad++ }
 	"=== $($j.Name)"
 	$text = Get-Content $j.Log
-	$text | Select-String 'BOT (PASS|FAIL|RESULT|note|ended|slow)|Test Completed|TEST COMPLETE' | ForEach-Object { $_.Line -replace '^\[.*?\]\[.*?\]', '' }
+	$lines = $text | Select-String 'BOT (PASS|FAIL|RESULT|note|ended|ROUND)|Test Completed|TEST COMPLETE' | ForEach-Object { $_.Line -replace '^\[.*?\]\[.*?\]', '' -replace 'LogScrap: Display: ', '' }
+	$lines | Group-Object | ForEach-Object { if ($_.Count -gt 1) { "$($_.Name)  (x$($_.Count))" } else { $_.Name } }
 	# Anything the engine calls an error counts, even when every check passed.
 	$errors = $text | Select-String 'BOT FAIL|Result=\{Fail|Fatal error|Ensure condition|: Error: '
-	if ($errors) { $bad += $errors.Count; $errors | Select-Object -First 8 | ForEach-Object { "ERROR  $($_.Line)" } }
+	if ($errors) { $bad += @($errors).Count; $errors | Select-Object -First 8 | ForEach-Object { "ERROR  $($_.Line)" } }
 	if (-not ($text | Select-String 'BOT RESULT|TEST COMPLETE. EXIT CODE: 0')) { $bad++; "ERROR  $($j.Name) never finished" }
 }
 if ($bad) { "`nFAILED: $bad problem(s)"; exit 1 } else { "`nALL CHECKS PASSED"; exit 0 }

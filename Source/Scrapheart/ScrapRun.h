@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ScrapTypes.h"
 #include "Math/RandomStream.h"
+#include "ScrapTypes.h"
 #include "UObject/Object.h"
 #include "ScrapRun.generated.h"
 
@@ -12,7 +12,10 @@ class SCRAPHEART_API UScrapRun : public UObject
 	GENERATED_BODY()
 
 public:
-	void StartRun(int32 Seed);
+	static constexpr int32 MaxTier = 4;
+
+	void StartRun(int32 Seed, FName CharacterId = NAME_None);
+	const FScrapCharacterDef& GetCharacter() const;
 
 	// Stats
 	float GetStat(EScrapStat Stat) const { return Stats[static_cast<int32>(Stat)]; }
@@ -24,41 +27,58 @@ public:
 	float GetCooldownMultiplier() const;
 	float GetRangeMultiplier() const;
 	float GetDamageTakenMultiplier() const;
+	int32 GetMaxWeapons() const;
 
 	// Health
 	EScrapHitResult TakeHit(float RawDamage, float Now, float* OutDamage = nullptr);
 	void Heal(float Amount);
 	void TickRegen(float DeltaSeconds);
-	/** Rolls life steal for one landed hit. */
-	void OnHitLanded();
+	/** Rolls life steal for one landed hit. Healing is capped each second so fast guns do not make you immortal. */
+	void OnHitLanded(float Now);
+	/** Pays out salvage. Returns the amount. */
+	int32 EndRound();
+	void EarnBolts(int32 Amount);
 
 	// Shop. Round is 1-based and is the round just finished.
 	void OpenShop(int32 Round);
 	int32 GetRerollCost() const;
 	bool TryReroll();
 	EScrapBuyResult TryBuy(int32 OfferIndex);
+	void ToggleLock(int32 OfferIndex);
 	bool SellWeapon(int32 WeaponIndex);
 	int32 GetSellValue(int32 WeaponIndex) const;
+	/** Two of the same weapon at the same tier become one of the next tier. */
+	bool CanCombine(int32 WeaponIndex) const;
+	bool TryCombine(int32 WeaponIndex);
+	/** Chance that a card is at least this tier. */
+	float GetTierChance(int32 Tier) const;
 
 	static FString StatName(EScrapStat Stat);
-	static FString DescribeMods(const TArray<FScrapStatMod>& Mods);
+	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f);
+	static float WeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier);
+	static float UpgradeScale(const FScrapItemDef& Item, int32 Tier);
 
+	FName CharacterId;
 	float HP = 0.f;
 	int32 Bolts = 0;
 	int32 Kills = 0;
 	int32 BoltsEarned = 0;
 	float DamageDealt = 0.f;
-	TArray<FName> Weapons;
+	TArray<FScrapOwnedWeapon> Weapons;
 	TMap<FName, int32> Items;
 	TArray<FScrapOffer> Offers;
 	FRandomStream Rng;
 
 private:
 	void RollOffers();
-	int32 ScalePrice(int32 Base) const;
+	int32 RollTier();
+	int32 ScalePrice(float Base) const;
+	int32 FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) const;
 
 	float Stats[static_cast<int32>(EScrapStat::Count)] = {};
 	float InvulnerableUntil = -1.f;
+	float LeechWindow = -1.f;
+	int32 LeechCount = 0;
 	int32 ShopRound = 1;
 	int32 RerollsThisShop = 0;
 };

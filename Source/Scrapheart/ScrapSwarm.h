@@ -17,15 +17,29 @@ struct FScrapEnemy
 	FVector Pos = FVector::ZeroVector; // feet
 	FVector Vel = FVector::ZeroVector;
 	FVector Knock = FVector::ZeroVector;
+	FVector Aim = FVector::ForwardVector;
 	float Yaw = 0.f;
 	float HP = 1.f;
 	float MaxHP = 1.f;
 	float Damage = 1.f;
 	float Speed = 300.f;
+	float Scale = 1.f;
 	float AttackCooldown = 0.f;
 	float Flash = 0.f;
+	float HealFlash = 0.f;
 	float Lunge = 0.f;
 	float Age = 0.f;
+	float Charge = 0.f; // 0 to 1 while winding up an attack
+	float Timer = 0.f;
+	int32 State = 0;
+	float StateTime = 0.f;
+	int32 Pattern = 0;
+	int32 Count = 0;
+	float BurnTime = 0.f;
+	float BurnPerSecond = 0.f;
+	float BurnTick = 0.f;
+	bool bElite = false;
+	bool bSpent = false; // removed itself, with no reward
 };
 
 struct FScrapShot
@@ -35,11 +49,52 @@ struct FScrapShot
 	float Life = 1.f;
 	float Damage = 1.f;
 	float Knockback = 0.f;
+	float Radius = 10.f;
+	float Explosion = 0.f;
+	float Burn = 0.f;
+	float Homing = 0.f;
+	int32 Chains = 0;
 	int32 PierceLeft = 0;
 	bool bCrit = false;
+	EScrapGunShape Shape = EScrapGunShape::Rifle;
 	FLinearColor Color = FLinearColor::White;
 	TArray<uint32, TInlineAllocator<4>> AlreadyHit;
 };
+
+struct FScrapHostileShot
+{
+	FVector Pos = FVector::ZeroVector;
+	FVector Vel = FVector::ZeroVector;
+	float Life = 4.f;
+	float Damage = 1.f;
+	float Radius = 20.f;
+};
+
+/** An explosion that is about to happen. Hostile ones show a marker on the ground first. */
+struct FScrapBlast
+{
+	FVector Pos = FVector::ZeroVector;
+	FVector From = FVector::ZeroVector; // where a lobbed shell left from
+	float Radius = 200.f;
+	float Damage = 1.f;
+	float Delay = 1.f;
+	float Age = 0.f;
+	bool bHostile = false;
+	bool bLobbed = false;
+};
+
+/** A shockwave rolling outwards along the floor. Jump over it. */
+struct FScrapRing
+{
+	FVector Pos = FVector::ZeroVector;
+	float Radius = 100.f;
+	float Speed = 850.f;
+	float Damage = 1.f;
+	bool bHit = false;
+};
+
+struct FScrapFlash { FVector Pos; float Radius = 100.f; float Age = 0.f; FLinearColor Color; };
+struct FScrapBeam { FVector A, B; float Age = 0.f; FLinearColor Color; };
 
 struct FScrapDrop
 {
@@ -48,6 +103,7 @@ struct FScrapDrop
 	int32 Value = 1;
 	float Age = 0.f;
 	float Pull = 0.f;
+	bool bRepair = false;
 };
 
 struct FScrapDebris
@@ -65,6 +121,7 @@ struct FScrapMarker
 	FVector Pos;
 	int32 Type = 0;
 	float Age = 0.f;
+	bool bElite = false;
 };
 
 struct FScrapPop
@@ -79,6 +136,9 @@ struct FScrapPop
 /**
  * Simulates and draws everything that comes in crowds: enemies, shots, bolts and debris.
  * They are plain structs drawn with instancing, so a hundred enemies cost a handful of draw calls.
+ *   ScrapSwarm.cpp       shots, damage, drops and the main tick
+ *   ScrapSwarmBrains.cpp how each enemy and the boss behaves
+ *   ScrapSwarmDraw.cpp   how everything looks
  */
 UCLASS()
 class SCRAPHEART_API AScrapSwarm : public AActor
@@ -90,31 +150,40 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	void Clear();
-	void WarnThenSpawn(int32 Type, const FVector& Pos);
-	void SpawnEnemy(int32 Type, const FVector& Pos, int32 Round);
+	void WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite = false);
+	void SpawnEnemy(int32 Type, const FVector& Pos, int32 Round, bool bElite);
 	void DestroyAllEnemies();
-	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, float RangeScale);
+	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale);
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);
 	void Pop(const FVector& Pos, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
+	/** Hurts one enemy back once it is safe to do so. */
+	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
 
 	/** Pulls every bolt to the player, wherever it lies. */
 	void SetVacuum(bool bOn) { bVacuum = bOn; }
 	int32 TakeLeftoverBolts();
 
 	const FScrapEnemy* FindNearest(const FVector& From, float Range) const;
+	const FScrapEnemy* FindBoss() const;
 	/** Distance along the ray to the first enemy, or MaxDist. */
 	float RayToEnemy(const FVector& Origin, const FVector& Dir, float MaxDist, bool& bHit) const;
-	FVector EnemyCenter(const FScrapEnemy& E) const;
+	FVector EnemyCenter(const FScrapEnemy& E) const { return E.Pos + FVector(0, 0, HeightOf(E) * 0.5f); }
+	float RadiusOf(const FScrapEnemy& E) const { return DefOf(E).Radius * E.Scale; }
+	float HeightOf(const FScrapEnemy& E) const { return DefOf(E).Height * E.Scale; }
+	const FScrapEnemyDef& DefOf(const FScrapEnemy& E) const;
 
 	int32 NumThreats() const { return Enemies.Num() + Markers.Num(); }
 	const TArray<FScrapEnemy>& GetEnemies() const { return Enemies; }
 	const TArray<FScrapDrop>& GetDrops() const { return Drops; }
 	const TArray<FScrapPop>& GetPops() const { return Pops; }
+	const TArray<FScrapHostileShot>& GetHostileShots() const { return HostileShots; }
+	const TArray<FScrapBlast>& GetBlasts() const { return Blasts; }
+	const TArray<FScrapRing>& GetRings() const { return Rings; }
 
 	/** Queues one shape for this frame. Size is in units. */
 	void Draw(EScrapShape Shape, const FTransform& Base, const FVector& Offset, const FVector& Size, const FLinearColor& Color,
 		float Glow = 0.f, const FRotator& Rot = FRotator::ZeroRotator, bool bShadow = true);
-	void DrawGun(const FTransform& Base, const FLinearColor& Color, float Recoil, bool bShadow);
+	void DrawGun(const FTransform& Base, const FScrapWeaponDef& Weapon, int32 Tier, float Recoil, bool bShadow);
 
 private:
 	struct FBatch
@@ -123,13 +192,31 @@ private:
 		TArray<float> Data;
 	};
 
+	// Behaviour
 	void TickEnemies(float Dt);
+	void Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt);
+	void ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread);
+	void AddHostileShot(const FVector& Pos, const FVector& Vel, float Damage, float Radius);
+	void AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom = nullptr);
+	void AddRing(const FVector& Pos, float Damage, float Speed);
+
+	// Simulation
 	void TickShots(float Dt);
+	void TickHazards(float Dt);
 	void TickDrops(float Dt);
-	void DrawEnemies();
+	void TickEffects(float Dt);
+	int32 FindByUid(uint32 Uid) const;
+	void Explode(const FScrapBlast& Blast);
+	void Chain(const FScrapShot& Shot, uint32 FirstUid);
+	void HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector& Push, const FLinearColor& Color, bool bQuiet = false);
+	void KillEnemy(int32 Index, bool bReward);
+
+	// Drawing
+	void DrawEverything();
+	void DrawEnemy(const FScrapEnemy& E);
+	void DrawBoss(const FScrapEnemy& E, const FTransform& Base);
 	void FlushBatches();
-	void HurtEnemy(int32 Index, const FScrapShot& Shot, const FVector& At);
-	void KillEnemy(int32 Index, bool bDropBolts);
 	int32 BatchIndex(EScrapShape Shape, bool bShadow) const { return static_cast<int32>(Shape) * 2 + (bShadow ? 1 : 0); }
 
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Instances;
@@ -137,10 +224,18 @@ private:
 
 	TArray<FScrapEnemy> Enemies;
 	TArray<FScrapShot> Shots;
+	TArray<FScrapHostileShot> HostileShots;
+	TArray<FScrapBlast> Blasts;
+	TArray<FScrapRing> Rings;
+	TArray<FScrapFlash> Flashes;
+	TArray<FScrapBeam> Beams;
 	TArray<FScrapDrop> Drops;
 	TArray<FScrapDebris> Debris;
 	TArray<FScrapMarker> Markers;
 	TArray<FScrapPop> Pops;
+	/** Enemies waiting to join, so nothing is added to the list while it is being walked. */
+	TArray<TPair<int32, FVector>> SpawnQueue;
+	TArray<TPair<uint32, float>> Thorns;
 	uint32 NextUid = 1;
 	bool bVacuum = false;
 
