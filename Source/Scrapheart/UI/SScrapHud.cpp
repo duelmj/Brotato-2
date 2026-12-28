@@ -117,7 +117,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const float Fill = FMath::Clamp(Run.HP / Run.GetMaxHP(), 0.f, 1.f);
 	P.Box(FVector2D(32, 32), FVector2D(348, 44), ScrapStyle::Panel);
 	P.Box(FVector2D(38, 38), FVector2D(336, 32), FLinearColor(0.12f, 0.02f, 0.02f, 1.f));
-	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), FMath::Lerp(ScrapStyle::Red, ScrapStyle::Teal, Fill));
+	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), Fill > 0.5f ? ScrapStyle::Teal : Fill > 0.3f ? ScrapStyle::Orange : ScrapStyle::Red);
 	++P.Layer;
 	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Run.HP), FMath::RoundToInt(Run.GetMaxHP())), FVector2D(206, 40), 17, ScrapStyle::Cream, 0.5f);
 	P.Text(FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 86), 24, ScrapStyle::Gold);
@@ -163,7 +163,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		// Radar, turned so that up is forward.
 		const float R = 92.f, Reach = 1700.f;
 		const FVector2D Center(Size.X - R - 34, R + 34);
-		FSlateDrawElement::MakeBox(Out, P.Layer, Geo.ToPaintGeometry(FVector2f(R * 2, R * 2), FSlateLayoutTransform(FVector2f(Center - FVector2D(R, R)))), ScrapStyle::RadarDisc(), ESlateDrawEffect::None, FLinearColor::White);
+		FSlateDrawElement::MakeBox(Out, P.Layer, Geo.ToPaintGeometry(FVector2f(R * 2, R * 2), FSlateLayoutTransform(FVector2f(Center - FVector2D(R, R)))), ScrapStyle::RadarDisc(), ESlateDrawEffect::None, ScrapStyle::RadarDisc()->TintColor.GetSpecifiedColor());
 		++P.Layer;
 		const FRotator Inverse(0, -PC->GetControlRotation().Yaw, 0);
 		auto Dot = [&](const FVector& World, const FLinearColor& Color, float S)

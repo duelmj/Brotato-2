@@ -13,7 +13,7 @@ namespace
 {
 	constexpr int32 DataFloats = 4; // colour + glow
 	constexpr float ShotRadius = 10.f;
-	const FLinearColor BoltColor(1.f, 0.62f, 0.08f);
+	const FLinearColor BoltColor(1.f, 0.5f, 0.04f);
 	const FVector Hidden(0, 0, -100000);
 }
 
@@ -329,7 +329,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, const FScrapShot& Shot, const FVector& 
 	E.Knock += Shot.Vel.GetSafeNormal2D() * Shot.Knockback * D.KnockbackTaken;
 	Pop(EnemyCenter(E) + FVector(0, 0, D.Height * 0.6f), FString::FromInt(FMath::RoundToInt(Shot.Damage)),
 		Shot.bCrit ? FLinearColor(1.f, 0.75f, 0.1f) : FLinearColor::White, Shot.bCrit ? 1.5f : 1.f);
-	Burst(At, Shot.Color, 3, 220.f, 5.f);
+	Burst(At, Shot.Color, 3, 220.f, 2.f);
 	Player->NotifyHitLanded(E.HP <= 0.f);
 	if (E.HP <= 0.f)
 	{
@@ -344,7 +344,7 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bDropBolts)
 	const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[E.Type];
 	Enemies.RemoveAtSwap(Index);
 	Burst(EnemyCenter(E), D.Color, 9, 420.f);
-	Burst(EnemyCenter(E), FLinearColor(1.f, 0.4f, 0.05f), 4, 320.f, 6.f);
+	Burst(EnemyCenter(E), FLinearColor(1.f, 0.35f, 0.04f), 4, 320.f, 2.5f);
 	if (!bDropBolts) return;
 	for (int32 i = 0; i < D.Bolts; ++i)
 	{
@@ -400,10 +400,10 @@ void AScrapSwarm::DrawGun(const FTransform& Base, const FLinearColor& Color, flo
 	const FLinearColor Dark(0.05f, 0.055f, 0.07f), Steel(0.3f, 0.32f, 0.36f);
 	const float Back = -9.f * Recoil;
 	Draw(EScrapShape::Cube, Base, FVector(Back, 0, 0), FVector(30, 9, 12), Steel, 0, FRotator::ZeroRotator, bShadow);
-	Draw(EScrapShape::Cube, Base, FVector(Back + 4, 0, 7), FVector(18, 5, 4), Color, 0.6f, FRotator::ZeroRotator, bShadow);
+	Draw(EScrapShape::Cube, Base, FVector(Back + 4, 0, 7), FVector(18, 5, 4), Color, 0.15f, FRotator::ZeroRotator, bShadow);
 	Draw(EScrapShape::Cylinder, Base, FVector(Back + 24, 0, 1), FVector(6, 6, 24), Dark, 0, FRotator(90, 0, 0), bShadow);
 	Draw(EScrapShape::Cube, Base, FVector(Back - 8, 0, -11), FVector(7, 6, 14), Dark, 0, FRotator(15, 0, 0), bShadow);
-	if (Recoil > 0.75f) Draw(EScrapShape::Sphere, Base, FVector(44, 0, 1), FVector(16, 11, 11), FLinearColor(1.f, 0.6f, 0.15f), 14.f, FRotator::ZeroRotator, false);
+	if (Recoil > 0.75f) Draw(EScrapShape::Sphere, Base, FVector(44, 0, 1), FVector(16, 11, 11), FLinearColor(1.f, 0.42f, 0.08f), 5.f, FRotator::ZeroRotator, false);
 }
 
 void AScrapSwarm::DrawEnemies()
@@ -425,7 +425,7 @@ void AScrapSwarm::DrawEnemies()
 		Draw(EScrapShape::Cube, Base, FVector(R * 0.86f, 0, H * 0.34f), FVector(R * 0.35f, R * 1.4f, H * 0.12f), Dark);
 		for (const float Side : { -1.f, 1.f })
 		{
-			Draw(EScrapShape::Sphere, Base, FVector(R * 0.85f, Side * R * 0.42f, H * 0.62f), FVector(R * 0.42f), Eye, 5.f);
+			Draw(EScrapShape::Sphere, Base, FVector(R * 0.85f, Side * R * 0.42f, H * 0.62f), FVector(R * 0.42f), Eye, 1.8f);
 			Draw(EScrapShape::Cube, Base, FVector(R * 0.4f + FMath::Sin(Step) * 12.f * Side, Side * R, H * 0.16f), FVector(R * 0.4f, R * 0.35f, H * 0.32f), Dark);
 			Draw(EScrapShape::Cube, Base, FVector(-R * 0.5f - FMath::Sin(Step) * 12.f * Side, Side * R, H * 0.16f), FVector(R * 0.4f, R * 0.35f, H * 0.32f), Dark);
 			// Pincers reach out when it bites.
@@ -437,13 +437,13 @@ void AScrapSwarm::DrawEnemies()
 	{
 		const FTransform Base(S.Vel.Rotation(), S.Pos);
 		const float W = S.bCrit ? 13.f : 8.f;
-		Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(62, W, W), S.Color, 9.f, FRotator::ZeroRotator, false);
+		Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(62, W, W), S.Color, 3.5f, FRotator::ZeroRotator, false);
 	}
 	for (const FScrapDrop& D : Drops)
 	{
 		const FTransform Base(FRotator(0, D.Age * 160.f, 0), D.Pos + FVector(0, 0, FMath::Sin(D.Age * 4.f) * 4.f + 4.f));
-		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, 8), FVector(26, 26, 9), BoltColor, 1.6f, FRotator::ZeroRotator, false);
-		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, -6), FVector(11, 11, 24), BoltColor * 0.7f, 0.8f, FRotator::ZeroRotator, false);
+		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, 8), FVector(26, 26, 9), BoltColor, 0.35f, FRotator::ZeroRotator, false);
+		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, -6), FVector(11, 11, 24), BoltColor * 0.7f, 0.25f, FRotator::ZeroRotator, false);
 	}
 	for (const FScrapDebris& D : Debris)
 	{

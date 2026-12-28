@@ -18,6 +18,9 @@ public:
 	void Construct(const FArguments& Args);
 	void Rebuild();
 
+	/** The most recently built highlighted button, so tests can click it. */
+	TSharedPtr<SWidget> GetPrimaryButton() const { return LastPrimaryButton.Pin(); }
+
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
@@ -38,4 +41,5 @@ private:
 	TWeakObjectPtr<AScrapController> Controller;
 	TSharedPtr<SBox> Screen;
 	FString Notice;
+	mutable TWeakPtr<SWidget> LastPrimaryButton;
 };

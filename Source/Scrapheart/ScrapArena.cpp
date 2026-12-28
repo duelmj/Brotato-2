@@ -16,7 +16,7 @@ AScrapArena::AScrapArena()
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->SetRelativeRotation(FRotator(-48, 35, 0));
-	Sun->SetIntensity(4.2f);
+	Sun->SetIntensity(2.6f);
 	Sun->SetLightColor(FLinearColor(1.f, 0.83f, 0.66f));
 	Sun->SetDynamicShadowDistanceMovableLight(5200.f);
 	Sun->SetDynamicShadowCascades(2);
@@ -27,7 +27,7 @@ AScrapArena::AScrapArena()
 	Sky->SourceType = ESkyLightSourceType::SLS_SpecifiedCubemap;
 	static ConstructorHelpers::FObjectFinder<UTextureCube> Cube(TEXT("/Engine/MapTemplates/Sky/DaylightAmbientCubemap.DaylightAmbientCubemap"));
 	Sky->Cubemap = Cube.Object;
-	Sky->SetIntensity(1.1f);
+	Sky->SetIntensity(0.42f);
 	Sky->SetLightColor(FLinearColor(0.75f, 0.85f, 1.f));
 }
 
@@ -56,7 +56,7 @@ void AScrapArena::BeginPlay()
 	const float H = UScrapBalance::Get().ArenaHalfSize;
 	const FLinearColor Rust(0.36f, 0.13f, 0.05f), Steel(0.16f, 0.17f, 0.2f), Hazard(1.f, 0.55f, 0.05f);
 
-	AddShape(TEXT("Cube"), TEXT("M_ScrapFloor"), FVector(0, 0, -50), FVector(H * 2, H * 2, 100), FLinearColor(0.2f, 0.17f, 0.15f), true);
+	AddShape(TEXT("Cube"), TEXT("M_ScrapFloor"), FVector(0, 0, -50), FVector(H * 2, H * 2, 100), FLinearColor(0.13f, 0.105f, 0.09f), true);
 	AddShape(TEXT("Cube"), TEXT("M_Scrap"), FVector(0, 0, -140), FVector(H * 8, H * 8, 100), FLinearColor(0.09f, 0.06f, 0.05f), false);
 
 	for (int32 i = 0; i < 4; ++i)

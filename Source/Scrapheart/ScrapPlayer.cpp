@@ -109,11 +109,11 @@ FTransform AScrapPlayer::WeaponTransform(int32 Index, bool bFirstPersonPose) con
 {
 	if (bFirstPersonPose)
 	{
-		// Two in hand, the rest floating higher and further out.
-		static const FVector Slots[] = { {58, 27, -25}, {58, -27, -25}, {54, 47, -10}, {54, -47, -10}, {52, 40, 14}, {52, -40, 14} };
+		// Two in hand, the rest fanned along the bottom edge so they never cover the view.
+		static const FVector Slots[] = { {50, 17, -17}, {50, -17, -17}, {50, 31, -19}, {50, -31, -19}, {50, 44, -14}, {50, -44, -14} };
 		const FVector Slot = Slots[Index % UE_ARRAY_COUNT(Slots)];
 		const FVector Sway(0, FMath::Sin(WalkCycle) * 1.2f, FMath::Abs(FMath::Cos(WalkCycle)) * 1.4f);
-		return FTransform(FRotator::ZeroRotator, Slot + Sway) * FTransform(GetControlRotation(), GetEyeLocation());
+		return FTransform(FRotator::ZeroRotator, Slot + Sway, FVector(0.6f)) * FTransform(GetControlRotation(), GetEyeLocation());
 	}
 	const AScrapGameMode* Game = GetGame();
 	const int32 Count = FMath::Max(1, Game && Game->GetRun() ? Game->GetRun()->Weapons.Num() : 1);
@@ -132,6 +132,8 @@ void AScrapPlayer::TickWeapons(float Dt)
 	while (Cooldowns.Num() < Num) Cooldowns.Add(0.12f * Cooldowns.Num()); // staggered so guns do not fire as one
 	Cooldowns.SetNum(Num);
 	Recoils.SetNumZeroed(Num);
+	// SetNum would leave new rotators uninitialised.
+	while (GunAims.Num() < Num) GunAims.Add(FRotator(0, BodyYaw, 0));
 	GunAims.SetNum(Num);
 
 	const FVector Eye = GetEyeLocation();

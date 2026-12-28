@@ -25,6 +25,7 @@ public:
 	void SetPauseMenu(bool bOpen);
 	bool IsPauseMenuOpen() const { return bPauseMenu; }
 	void QuitGame();
+	TSharedPtr<SScrapRoot> GetInterface() const { return Root; }
 
 private:
 	void OnMove(const FInputActionValue& Value);

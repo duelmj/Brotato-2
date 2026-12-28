@@ -95,9 +95,10 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 
 TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, TFunction<void()> Action, bool bEnabled, int32 FontSize, float Width) const
 {
-	return SNew(SBox).WidthOverride(Width > 0.f ? FOptionalSize(Width) : FOptionalSize())
+	TSharedPtr<SButton> Button;
+	const TSharedRef<SWidget> Result = SNew(SBox).WidthOverride(Width > 0.f ? FOptionalSize(Width) : FOptionalSize())
 	[
-		SNew(SButton)
+		SAssignNew(Button, SButton)
 		.ButtonStyle(ScrapStyle::Button(bPrimary))
 		.IsEnabled(bEnabled)
 		.IsFocusable(false)
@@ -107,6 +108,8 @@ TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, T
 		.OnClicked_Lambda([Action]() { Action(); return FReply::Handled(); })
 		[ Label(Text, FontSize, bEnabled ? ScrapStyle::Cream : ScrapStyle::Muted) ]
 	];
+	if (bPrimary && bEnabled) LastPrimaryButton = Button;
+	return Result;
 }
 
 TSharedRef<SWidget> SScrapRoot::Dim(TSharedRef<SWidget> Content, float Opacity) const
@@ -238,7 +241,7 @@ TSharedRef<SWidget> SScrapRoot::BuildStats() const
 		List->AddSlot().AutoHeight().Padding(0, 2)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)[ Label(UScrapRun::StatName(Stat), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.85f), false) ]
+			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left)[ Label(UScrapRun::StatName(Stat), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.85f), false) ]
 			+ SHorizontalBox::Slot().AutoWidth()[ Label(FString::FromInt(Value), 14, Color) ]
 		];
 	}

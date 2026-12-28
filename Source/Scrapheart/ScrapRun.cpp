@@ -185,7 +185,7 @@ FString UScrapRun::StatName(EScrapStat Stat)
 	switch (Stat)
 	{
 	case EScrapStat::MaxHP: return TEXT("Max HP");
-	case EScrapStat::Regen: return TEXT("Repair");
+	case EScrapStat::Regen: return TEXT("HP per 10 sec");
 	case EScrapStat::LifeSteal: return TEXT("% Life Steal");
 	case EScrapStat::Damage: return TEXT("% Damage");
 	case EScrapStat::AttackSpeed: return TEXT("% Attack Speed");

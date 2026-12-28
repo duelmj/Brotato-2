@@ -12,6 +12,7 @@
 #include "ScrapRun.h"
 #include "ScrapSwarm.h"
 #include "Scrapheart.h"
+#include "UI/SScrapRoot.h"
 #include "UnrealClient.h"
 
 AScrapBot::AScrapBot()
@@ -25,6 +26,8 @@ void AScrapBot::BeginPlay()
 {
 	Super::BeginPlay();
 	bDie = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotDie"));
+	bRich = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotRich"));
+	bNoShots = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotNoShots"));
 	float Speed = 1.f;
 	FParse::Value(FCommandLine::Get(), TEXT("ScrapBotSpeed="), Speed);
 	UGameplayStatics::SetGlobalTimeDilation(this, FMath::Clamp(Speed, 0.1f, 10.f));
@@ -36,9 +39,14 @@ void AScrapBot::Hold(const FKey& Key, bool bDown)
 	if (Held.Contains(Key) == bDown) return;
 	if (bDown) Held.Add(Key); else Held.Remove(Key);
 
-	if (Key.IsMouseButton())
+	// Without graphics the viewport has no size and the engine drops its keys, so play keys go straight to the player.
+	AScrapController* PC = CastChecked<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
+	const EScrapPhase Phase = GetWorld()->GetAuthGameMode<AScrapGameMode>()->GetPhase();
+	int32 ViewX = 0, ViewY = 0;
+	PC->GetViewportSize(ViewX, ViewY);
+	const bool bViewportDeaf = ViewY == 0 && Phase == EScrapPhase::Combat && !PC->IsPauseMenuOpen();
+	if (Key.IsMouseButton() || bViewportDeaf)
 	{
-		APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 		PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Key, bDown ? IE_Pressed : IE_Released, bDown ? 1.f : 0.f, false, FPlatformTime::Cycles64()));
 		return;
 	}
@@ -52,6 +60,29 @@ void AScrapBot::Hold(const FKey& Key, bool bDown)
 
 void AScrapBot::Tap(const FKey& Key) { Hold(Key, true); Hold(Key, false); }
 
+bool AScrapBot::ClickPrimaryButton()
+{
+	const AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0));
+	const TSharedPtr<SWidget> Button = PC && PC->GetInterface() ? PC->GetInterface()->GetPrimaryButton() : nullptr;
+	if (!Button) return false;
+	const FGeometry& Geo = Button->GetCachedGeometry();
+	if (Geo.GetLocalSize().IsNearlyZero()) return false; // never drawn, as when running without graphics
+	const FVector2D At = FVector2D(Geo.LocalToAbsolute(Geo.GetLocalSize() * 0.5f));
+	FSlateApplication& App = FSlateApplication::Get();
+	const FPointerEvent Down(0, At, At, { EKeys::LeftMouseButton }, EKeys::LeftMouseButton, 0, FModifierKeysState());
+	const FPointerEvent Up(0, At, At, {}, EKeys::LeftMouseButton, 0, FModifierKeysState());
+	App.ProcessMouseMoveEvent(FPointerEvent(0, At, At - FVector2D(3, 3), {}, EKeys::Invalid, 0, FModifierKeysState()));
+	App.ProcessMouseButtonDownEvent(nullptr, Down);
+	App.ProcessMouseButtonUpEvent(Up);
+	return true;
+}
+
+void AScrapBot::MoveMouse(float X)
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), EKeys::MouseX, IE_Axis, X, false, FPlatformTime::Cycles64()));
+}
+
 void AScrapBot::ReleaseAll()
 {
 	for (const FKey& Key : Held.Array()) Hold(Key, false);
@@ -59,9 +90,10 @@ void AScrapBot::ReleaseAll()
 
 void AScrapBot::Shot(const FString& Name)
 {
-	if (Shots.Contains(Name)) return;
+	if (bNoShots || Shots.Contains(Name)) return;
+	LastShot = FPlatformTime::Seconds();
 	Shots.Add(Name);
-	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / (bDie ? TEXT("lose_") : TEXT("win_")) + Name + TEXT(".png"), true, false);
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / (bDie ? TEXT("lose_") : bRich ? TEXT("rich_") : TEXT("win_")) + Name + TEXT(".png"), true, false);
 }
 
 void AScrapBot::Check(bool bOk, const FString& What)
@@ -107,8 +139,16 @@ void AScrapBot::Tick(float Dt)
 		if (PhaseTime > 6.f) Shot(TEXT("01_menu"));
 		if (PhaseTime > 9.f)
 		{
-			Tap(EKeys::Enter);
-			Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
+			if (!FParse::Param(FCommandLine::Get(), TEXT("ScrapBotEnter")) && ClickPrimaryButton())
+			{
+				Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("clicking Play starts a run"));
+			}
+			else
+			{
+				UE_LOG(LogScrap, Display, TEXT("BOT note: starting with Enter"));
+				Tap(EKeys::Enter);
+				Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
+			}
 			if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
 		}
 		break;
@@ -119,6 +159,7 @@ void AScrapBot::Tick(float Dt)
 			++Frames;
 			FrameSum += Frame;
 			WorstFrame = FMath::Max(WorstFrame, Frame);
+			if (Frame > 0.08) UE_LOG(LogScrap, Display, TEXT("BOT slow frame: %.0f ms, %.1f s into round %d, %.2f s after a screenshot"), Frame * 1000.0, PhaseTime, Game->GetRound(), Now - LastShot);
 		}
 		Play(Dt);
 		break;
@@ -134,6 +175,19 @@ void AScrapBot::Tick(float Dt)
 		}
 		else if (ShopStep == 1 && PhaseTime > 3.f)
 		{
+			if (bRich)
+			{
+				// Buy guns through the real shop until every slot is taken.
+				for (int32 Try = 0; Try < 200 && Run->Weapons.Num() < UScrapBalance::Get().MaxWeapons; ++Try)
+				{
+					Run->Bolts = 5000;
+					for (int32 i = 0; i < Run->Offers.Num(); ++i)
+						if (Run->Offers[i].Kind == EScrapOfferKind::Weapon) Run->TryBuy(i);
+					Run->TryReroll();
+				}
+				Run->Bolts = 60;
+				Check(Run->Weapons.Num() == UScrapBalance::Get().MaxWeapons, TEXT("every weapon slot can be filled"));
+			}
 			const int32 Before = Run->Bolts, Cost = Run->GetRerollCost();
 			if (Before >= Cost + 8)
 			{
@@ -200,6 +254,11 @@ void AScrapBot::Play(float Dt)
 	}
 	if (PauseStep >= 1 && PauseStep < 60)
 	{
+		if (PauseStep == 20 && !PC->IsPauseMenuOpen())
+		{
+			const TSharedPtr<SWidget> Focus = FSlateApplication::Get().GetKeyboardFocusedWidget();
+			UE_LOG(LogScrap, Display, TEXT("BOT note: Escape was lost. Focus is on %s, phase time %.2f"), Focus ? *Focus->GetTypeAsString() : TEXT("nothing"), PhaseTime);
+		}
 		if (PauseStep == 20) { Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("02_pause")); }
 		if (PauseStep == 50) Tap(EKeys::Escape);
 		if (PauseStep == 59) Check(!PC->IsPauseMenuOpen() && !PC->IsPaused(), TEXT("Escape resumes"));
@@ -217,8 +276,30 @@ void AScrapBot::Play(float Dt)
 		Tap(EKeys::V);
 		return;
 	}
-	if (ViewTimer > 4.f) Shot(Tag + (bFirst ? TEXT("first") : TEXT("top")));
+	if (ViewTimer > 4.f && PhaseTime > 6.f && Swarm->GetEnemies().Num() >= 3) Shot(Tag + (bFirst ? TEXT("first") : TEXT("top")));
 	if (bDie) return;
+
+	// Move the mouse once in first person and see that the view turns, at a sane speed.
+	if (bFirst && LookStep < 6 && ViewTimer > 0.5f)
+	{
+		if (LookStep == 0) LookYaw = PC->GetControlRotation().Yaw;
+		if (LookStep < 4) MoveMouse(100.f);
+		if (LookStep == 5)
+		{
+			const float Turned = FRotator::NormalizeAxis(PC->GetControlRotation().Yaw - LookYaw);
+			Check(Turned > 5.f && Turned < 175.f, FString::Printf(TEXT("mouse turns the view (%.0f degrees for 400 pixels)"), Turned));
+		}
+		++LookStep;
+		return;
+	}
+
+	// Held keys must really move the robot, in every round.
+	if (Player->GetVelocity().Size2D() > 200.f) MovedInRound = Game->GetRound();
+	if (PhaseTime > 9.f && MoveCheckedRound != Game->GetRound())
+	{
+		MoveCheckedRound = Game->GetRound();
+		Check(MovedInRound == MoveCheckedRound, FString::Printf(TEXT("keys move the robot in round %d"), MoveCheckedRound));
+	}
 
 	// Steer away from nearby machines and the walls, towards loose bolts.
 	FVector Want = -Me * FVector(1, 1, 0) / 2600.f;
