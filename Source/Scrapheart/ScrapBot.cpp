@@ -5,6 +5,12 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "RHIStats.h"
+#include "RenderTimer.h"
+#include "RHI.h"
+#include "DynamicRHI.h"
+#include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapController.h"
 #include "ScrapGameMode.h"
@@ -38,6 +44,9 @@ void AScrapBot::BeginPlay()
 	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
 	FParse::Value(Cmd, TEXT("ScrapBotRound="), FirstRound);
 	FParse::Value(Cmd, TEXT("ScrapBotRuns="), RunsLeft);
+	FParse::Value(Cmd, TEXT("ScrapBotStop="), StopAfter);
+	FParse::Value(Cmd, TEXT("ScrapBotRecord="), RecordFor);
+	FParse::Value(Cmd, TEXT("ScrapBotSlot="), Slot);
 	FString Name;
 	if (FParse::Value(Cmd, TEXT("ScrapBotCharacter="), Name)) Character = FName(*Name);
 	float Speed = 1.f;
@@ -116,6 +125,12 @@ void AScrapBot::Finish(const FString& Why)
 	if (bDone) return;
 	bDone = true;
 	ReleaseAll();
+	const AScrapAudio* Audio = Game->GetAudio();
+	FString Heard, Missing;
+	for (const TPair<FName, int32>& C : Audio->GetCounts()) Heard += FString::Printf(TEXT(" %s=%d"), *C.Key.ToString(), C.Value);
+	for (const FName& M : Audio->FindMissing()) Missing += TEXT(" ") + M.ToString();
+	UE_LOG(LogScrap, Display, TEXT("BOT sounds:%s"), *Heard);
+	Check(Missing.IsEmpty(), TEXT("every sound file exists") + Missing);
 	UE_LOG(LogScrap, Display, TEXT("BOT RESULT: %s, %s, round %d, %d failed checks, %.0f s real time"), *Why, *Run->CharacterId.ToString(), Game->GetRound(), Failures, RealTime);
 	PC->QuitGame();
 }
@@ -124,15 +139,36 @@ void AScrapBot::ReportRound()
 {
 	FString Guns;
 	for (const FScrapOwnedWeapon& W : Run->Weapons) Guns += FString::Printf(TEXT(" %s%d"), *W.Id.ToString(), W.Tier);
-	UE_LOG(LogScrap, Display, TEXT("BOT ROUND %d: %.0f s, lowest HP %.0f%%, took %.0f of %.0f, killed %d, earned %d, dealt %.0f, peak %d enemies, frame %.1f ms avg %.0f worst |%s"),
+	UE_LOG(LogScrap, Display, TEXT("BOT ROUND %d: %.0f s, lowest HP %.0f%%, took %.0f of %.0f, killed %d, earned %d, dealt %.0f, peak %d enemies, frame %.1f ms avg %.0f worst (game %.1f, draw %.1f, gpu %.1f) |%s"),
 		Game->GetRound(), PhaseTime, LowestHP * 100.f, DamageTaken, Run->GetMaxHP(), Run->Kills - KillsBefore, Run->BoltsEarned - EarnedBefore, Run->DamageDealt - DealtBefore,
-		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0, *Guns);
+		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0,
+		GameSum / FMath::Max(1, Frames), RenderSum / FMath::Max(1, Frames), GpuSum / FMath::Max(1, Frames), *Guns);
 }
 
 void AScrapBot::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (bDone) return;
+	if (RecordFor > 0.f)
+	{
+		if (!bRecording)
+		{
+			// Only ever record from the silent renderer, never through the speakers.
+			if (UAudioMixerBlueprintLibrary::GetAudioDeviceRenderMode(this) != EAudioDeviceRenderMode::Deterministic)
+			{
+				Check(false, TEXT("sound is rendered silently"));
+				FPlatformMisc::RequestExit(false);
+				return;
+			}
+			bRecording = true;
+			UAudioMixerBlueprintLibrary::StartRecordingOutput(this, RecordFor);
+		}
+		else if ((RecordFor -= Dt) <= 0.f)
+		{
+			UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, Slot, FString());
+			UE_LOG(LogScrap, Display, TEXT("BOT note: sound recorded"));
+		}
+	}
 	const double Now = FPlatformTime::Seconds();
 	const double Frame = LastStamp > 0.0 ? Now - LastStamp : 0.0;
 	LastStamp = Now;
@@ -158,13 +194,19 @@ void AScrapBot::Tick(float Dt)
 			LowestHP = 1.f; LastHP = Run->HP; DamageTaken = 0.f;
 			KillsBefore = Run->Kills; EarnedBefore = Run->BoltsEarned; DealtBefore = Run->DamageDealt;
 			MostEnemies = Frames = 0;
-			FrameSum = WorstFrame = 0.0;
+			FrameSum = WorstFrame = GameSum = RenderSum = GpuSum = 0.0;
 			ViewTimer = 0.f;
 			if (bTour) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
 		}
 	}
 	PhaseTime += Dt;
 	StepTime += Dt;
+	if (Phase == EScrapPhase::Combat && StopAfter > 0.f && (Played += Dt) > StopAfter)
+	{
+		ReportRound();
+		Finish(TEXT("STOPPED EARLY"));
+		return;
+	}
 
 	switch (Phase)
 	{
@@ -176,7 +218,11 @@ void AScrapBot::Tick(float Dt)
 		if (!PC->IsPauseMenuOpen())
 		{
 			// Screenshots stall the game, so those frames are left out.
-			if (Now - LastShot > 1.0) { ++Frames; FrameSum += Frame; WorstFrame = FMath::Max(WorstFrame, Frame); }
+			if (Now - LastShot > 1.0) {
+				GameSum += FPlatformTime::ToMilliseconds(GGameThreadTime);
+				RenderSum += FPlatformTime::ToMilliseconds(GRenderThreadTime);
+				GpuSum += FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles());
+				++Frames; FrameSum += Frame; WorstFrame = FMath::Max(WorstFrame, Frame); }
 			DamageTaken += FMath::Max(0.f, LastHP - Run->HP);
 			LowestHP = FMath::Min(LowestHP, Run->HP / Run->GetMaxHP());
 			if (bTour && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
@@ -265,21 +311,27 @@ void AScrapBot::TickMenus()
 		Check(Click(TEXT("Mouse sensitivity +")) && Save.MouseSensitivity > Before, TEXT("sensitivity goes up"));
 		break;
 	}
-	case 6: Check(Click(TEXT("Damage numbers")) && !Save.bDamageNumbers, TEXT("damage numbers turn off")); break;
-	case 7: Check(Click(TEXT("Picture detail -")) && Save.RenderHeight == 900, TEXT("picture detail goes down")); break;
-	case 8:
+	case 6:
+	{
+		const float Loud = Save.MusicVolume;
+		Check(Click(TEXT("Music -")) && Save.MusicVolume < Loud, TEXT("music gets quieter"));
+		break;
+	}
+	case 7: Check(Click(TEXT("Damage numbers")) && !Save.bDamageNumbers, TEXT("damage numbers turn off")); break;
+	case 8: Check(Click(TEXT("Picture detail -")) && Save.RenderHeight == 900, TEXT("picture detail goes down")); break;
+	case 9:
 	{
 		const UScrapSave* OnDisk = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(UScrapSave::SlotName(), 0));
 		Check(OnDisk && !OnDisk->bDamageNumbers && OnDisk->MouseSensitivity == Save.MouseSensitivity, TEXT("settings are saved to disk"));
 		Shot(TEXT("03_settings"));
 		break;
 	}
-	case 9: Check(Click(TEXT("Reset to normal")) && Save.bDamageNumbers && Save.RenderHeight == UScrapBalance::Get().TargetRenderHeight, TEXT("settings reset")); break;
-	case 10: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes")); break;
-	case 11: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
-	case 12: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
-	case 13: Shot(TEXT("04_characters")); break;
-	case 14:
+	case 10: Check(Click(TEXT("Reset to normal")) && Save.bDamageNumbers && Save.MusicVolume == 0.6f && Save.RenderHeight == UScrapBalance::Get().TargetRenderHeight, TEXT("settings reset")); break;
+	case 11: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes")); break;
+	case 12: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
+	case 13: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
+	case 14: Shot(TEXT("04_characters")); break;
+	case 15:
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
 		break;

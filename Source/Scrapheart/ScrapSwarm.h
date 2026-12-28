@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameFramework/Actor.h"
+#include "ScrapModels.h"
 #include "ScrapTypes.h"
 #include "ScrapSwarm.generated.h"
 
@@ -38,6 +39,8 @@ struct FScrapEnemy
 	float BurnTime = 0.f;
 	float BurnPerSecond = 0.f;
 	float BurnTick = 0.f;
+	float BeepIn = 0.f;
+	bool bAngered = false;
 	bool bElite = false;
 	bool bSpent = false; // removed itself, with no reward
 };
@@ -114,7 +117,14 @@ struct FScrapDebris
 	float Life = 1.f;
 	FLinearColor Color;
 	float Glow = 0.f;
+	EScrapModel Model = EScrapModel::None; // a plain block or spark when None
 };
+
+/** A ball of smoke or dust. */
+struct FScrapPuff { FVector Pos, Vel; float Size = 40.f; float Age = 0.f; float Life = 0.6f; FLinearColor Color; };
+/** A ring of light on the floor. Only for show. */
+struct FScrapWave { FVector Pos; float Radius = 200.f; float Age = 0.f; FLinearColor Color; };
+struct FScrapScorch { FVector Pos; float Radius = 100.f; float Age = 0.f; float Turn = 0.f; };
 
 struct FScrapMarker
 {
@@ -155,6 +165,8 @@ public:
 	void DestroyAllEnemies();
 	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale);
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);
+	void Puff(const FVector& Pos, int32 Count, float Force, float Size, const FLinearColor& Color = FLinearColor(0.085f, 0.075f, 0.075f));
+	void Shockwave(const FVector& Pos, float Radius, const FLinearColor& Color);
 	void Pop(const FVector& Pos, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 	/** Hurts one enemy back once it is safe to do so. */
 	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
@@ -183,6 +195,14 @@ public:
 	/** Queues one shape for this frame. Size is in units. */
 	void Draw(EScrapShape Shape, const FTransform& Base, const FVector& Offset, const FVector& Size, const FLinearColor& Color,
 		float Glow = 0.f, const FRotator& Rot = FRotator::ZeroRotator, bool bShadow = true);
+	/** Queues one Blender model for this frame. */
+	void DrawModel(EScrapModel Model, const FTransform& At, const FScrapPaint& Paint, bool bShadow = true);
+	/** A flat picture made of light. It faces the camera, or lies on the floor when bFlat. */
+	void DrawLight(EScrapSprite Kind, const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Progress = 0.f, bool bFlat = false);
+	/** A soft puff that faces the camera. */
+	void DrawSmoke(const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Seed);
+	/** Paint on the floor. */
+	void DrawMark(EScrapSprite Kind, const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Progress = 0.f);
 	void DrawGun(const FTransform& Base, const FScrapWeaponDef& Weapon, int32 Tier, float Recoil, bool bShadow);
 
 private:
@@ -217,7 +237,8 @@ private:
 	void DrawEnemy(const FScrapEnemy& E);
 	void DrawBoss(const FScrapEnemy& E, const FTransform& Base);
 	void FlushBatches();
-	int32 BatchIndex(EScrapShape Shape, bool bShadow) const { return static_cast<int32>(Shape) * 2 + (bShadow ? 1 : 0); }
+	static int32 GetNumBatches();
+	static constexpr float ScorchSeconds = 9.f;
 
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Instances;
 	TArray<FBatch> Batches;
@@ -233,6 +254,12 @@ private:
 	TArray<FScrapDebris> Debris;
 	TArray<FScrapMarker> Markers;
 	TArray<FScrapPop> Pops;
+	TArray<FScrapPuff> Puffs;
+	TArray<FScrapWave> Waves;
+	TArray<FScrapScorch> Scorches;
+	FVector CameraPos = FVector::ZeroVector;
+	int32 BoltStreak = 0;
+	float BoltStreakTime = 0.f;
 	/** Enemies waiting to join, so nothing is added to the list while it is being walked. */
 	TArray<TPair<int32, FVector>> SpawnQueue;
 	TArray<TPair<uint32, float>> Thorns;

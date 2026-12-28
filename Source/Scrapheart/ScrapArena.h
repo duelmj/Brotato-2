@@ -17,6 +17,10 @@ private:
 	class UStaticMeshComponent* AddShape(const TCHAR* Mesh, const TCHAR* Material, const FVector& Pos, const FVector& Size,
 		const FLinearColor& Color, bool bCollide, const FRotator& Rot = FRotator::ZeroRotator, float Glow = 0.f);
 
+	/** Adds one copy of a Blender model to the scenery. */
+	void AddModel(const TCHAR* Name, const FTransform& At, const FLinearColor& Paint, bool bShadow = false);
+
+	UPROPERTY() TMap<FName, TObjectPtr<class UInstancedStaticMeshComponent>> Props;
 	UPROPERTY() TObjectPtr<class UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<class USkyLightComponent> Sky;
 };

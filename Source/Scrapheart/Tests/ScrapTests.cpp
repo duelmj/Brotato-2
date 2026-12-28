@@ -1,5 +1,8 @@
 #include "Misc/AutomationTest.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "ScrapBalance.h"
+#include "ScrapModels.h"
 #include "ScrapRun.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -165,6 +168,32 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	const int32 Before = Run->Bolts;
 	TestEqual("Salvage pays each round", Run->EndRound(), 7);
 	TestEqual("Salvage reaches your bolts", Run->Bolts, Before + 7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapArtTest, "Scrapheart.Art.NothingMissing", ScrapFlags)
+bool FScrapArtTest::RunTest(const FString&)
+{
+	for (int32 i = 0; i < static_cast<int32>(EScrapModel::Count); ++i)
+	{
+		const TCHAR* Name = ScrapModels::Name(static_cast<EScrapModel>(i));
+		const UStaticMesh* Mesh = ScrapModels::Load(Name);
+		if (!TestNotNull(FString::Printf(TEXT("Model %s exists"), Name), Mesh)) continue;
+		TestTrue(FString::Printf(TEXT("Model %s has a sensible size"), Name), Mesh->GetBounds().SphereRadius > 3.f && Mesh->GetBounds().SphereRadius < 600.f);
+	}
+	for (const TCHAR* Name : { TEXT("WallPanel"), TEXT("LampTower"), TEXT("Heap"), TEXT("Container"), TEXT("Car"), TEXT("Bale"), TEXT("Tyres"), TEXT("Barrel"), TEXT("Crane"), TEXT("Smokestack") })
+		TestNotNull(FString::Printf(TEXT("Model %s exists"), Name), ScrapModels::Load(Name));
+
+	auto Picture = [this](const FString& Name) { TestNotNull(TEXT("Picture ") + Name, LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *Name, *Name))); };
+	const UScrapBalance& B = UScrapBalance::Get();
+	Picture(TEXT("Title"));
+	for (const FScrapWeaponDef& W : B.Weapons) Picture(TEXT("Gun_") + W.Id.ToString());
+	for (int32 i = 0; i < static_cast<int32>(EScrapStat::Count); ++i) Picture(TEXT("Stat_") + StaticEnum<EScrapStat>()->GetNameStringByValue(i));
+	for (const FScrapCharacterDef& C : B.Characters)
+	{
+		Picture(TEXT("Char_") + C.Id.ToString());
+		TestTrue(TEXT("Character model for ") + C.Id.ToString(), ScrapModels::Find(TEXT("Char_") + C.Id.ToString()) != EScrapModel::None);
+	}
 	return true;
 }
 

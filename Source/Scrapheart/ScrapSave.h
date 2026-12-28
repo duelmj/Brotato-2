@@ -25,6 +25,9 @@ public:
 	UPROPERTY() bool bInvertY = false;
 	UPROPERTY() bool bDamageNumbers = true;
 	UPROPERTY() bool bStartFirstPerson = false;
+	UPROPERTY() bool bCameraShake = true;
+	UPROPERTY() float EffectsVolume = 0.8f;
+	UPROPERTY() float MusicVolume = 0.6f;
 	UPROPERTY() FName LastCharacter;
 	UPROPERTY() TMap<FName, int32> BestRound;
 	UPROPERTY() TMap<FName, int32> Wins;

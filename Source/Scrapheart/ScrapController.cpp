@@ -14,6 +14,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
@@ -106,6 +107,7 @@ void AScrapController::PlayerTick(float DeltaTime)
 void AScrapController::ApplySettings()
 {
 	LastViewHeight = 0; // forces the render scale to be worked out again
+	if (const AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>(); Game && Game->GetAudio()) Game->GetAudio()->ApplyVolume();
 	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
 	int32 AskedWidth = 0;
 	// Tests ask for a size on the command line; leave that alone.
@@ -140,7 +142,7 @@ void AScrapController::OnMove(const FInputActionValue& Value) { if (CanAct()) Ge
 void AScrapController::OnLook(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Look(Value.Get<FVector2D>()); }
 void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanAct() && Value.Get<bool>()); }
 void AScrapController::OnJumpPressed() { if (CanAct()) GetScrapPlayer()->Jump(); }
-void AScrapController::OnToggleView() { if (CanAct()) GetScrapPlayer()->ToggleView(); }
+void AScrapController::OnToggleView() { if (CanAct()) { GetScrapPlayer()->ToggleView(); AScrapAudio::Play(this, "Dodge", nullptr, 0.5f, 0.8f); } }
 void AScrapController::OnPausePressed() { if (CanAct()) SetPauseMenu(true); }
 
 void AScrapController::SetPauseMenu(bool bOpen)
@@ -148,6 +150,7 @@ void AScrapController::SetPauseMenu(bool bOpen)
 	if (bPauseMenu == bOpen) return;
 	bPauseMenu = bOpen;
 	SetPause(bOpen);
+	AScrapAudio::Play(this, "Click", nullptr, 1.f, bOpen ? 0.8f : 1.1f);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();
 }

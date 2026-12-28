@@ -39,6 +39,9 @@ void UScrapSave::ResetSettings()
 	bInvertY = false;
 	bDamageNumbers = true;
 	bStartFirstPerson = false;
+	bCameraShake = true;
+	EffectsVolume = 0.8f;
+	MusicVolume = 0.6f;
 }
 
 void UScrapSave::Store() { UGameplayStatics::SaveGameToSlot(this, SlotName(), 0); }

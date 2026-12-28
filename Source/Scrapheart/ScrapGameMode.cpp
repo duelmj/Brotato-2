@@ -4,6 +4,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ScrapArena.h"
+#include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapBot.h"
 #include "ScrapController.h"
@@ -28,6 +29,7 @@ void AScrapGameMode::InitGame(const FString& MapName, const FString& Options, FS
 	Run->StartRun(FMath::Rand(), UScrapSave::Get().LastCharacter);
 	GetWorld()->SpawnActor<AScrapArena>();
 	Swarm = GetWorld()->SpawnActor<AScrapSwarm>();
+	Audio = GetWorld()->SpawnActor<AScrapAudio>();
 }
 
 void AScrapGameMode::BeginPlay()
@@ -55,6 +57,12 @@ void AScrapGameMode::SetPhase(EScrapPhase NewPhase)
 	PhaseTime = 0.f;
 	UE_LOG(LogScrap, Display, TEXT("Phase: %s (round %d, HP %.0f, bolts %d)"), *UEnum::GetValueAsString(Phase), Round, Run->HP, Run->Bolts);
 	if (AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0))) PC->OnPhaseChanged();
+	if (Audio) Audio->OnPhaseChanged(Phase, IsBossRound());
+}
+
+void AScrapGameMode::PreviewCharacter(FName Character)
+{
+	if (Phase == EScrapPhase::MainMenu) Run->StartRun(FMath::Rand(), Character);
 }
 
 void AScrapGameMode::StartRun(FName Character)
@@ -97,6 +105,7 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	ElitesLeft = R.Elites;
 	bBossSent = false;
 	SalvagePaid = 0;
+	LastTick = 0;
 	Swarm->Clear();
 	Run->HP = Run->GetMaxHP();
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
@@ -128,24 +137,32 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 	if (Result == EScrapHitResult::Ignored) return;
 	if (Result == EScrapHitResult::Dodged)
 	{
+		AScrapAudio::PlayAt(this, "Dodge", Body);
 		Swarm->Pop(Above, TEXT("DODGE"), FLinearColor(0.4f, 0.9f, 1.f), 1.2f);
 		return;
 	}
 
 	P->NotifyHurt(From);
+	AScrapAudio::Play(this, "Hurt");
+	P->AddShake(0.35f + 0.5f * FMath::Min(1.f, Taken / Run->GetMaxHP() * 3.f));
 	Swarm->Pop(Above, FString::Printf(TEXT("-%d"), FMath::RoundToInt(Taken)), FLinearColor(1.f, 0.15f, 0.1f), 1.4f);
-	Swarm->Burst(Body, FLinearColor(1.f, 0.4f, 0.05f), 5, 300.f, 2.5f);
+	Swarm->Burst(Body, FLinearColor(1.f, 0.4f, 0.05f), 7, 380.f, 2.5f);
 	const float Thorns = Run->GetStat(EScrapStat::Thorns);
 	if (AttackerUid && Thorns > 0.f) Swarm->QueueThorns(AttackerUid, Thorns * Run->GetDamageMultiplier());
 
 	if (Result == EScrapHitResult::Revived)
 	{
+		AScrapAudio::Play(this, "Revive");
+		Swarm->Shockwave(Body, 420.f, FLinearColor(0.2f, 1.f, 0.35f));
 		Swarm->Pop(Above + FVector(0, 0, 40), TEXT("BACKUP BATTERY!"), FLinearColor(0.3f, 1.f, 0.4f), 1.8f);
 		Swarm->Burst(Body, FLinearColor(0.3f, 1.f, 0.4f), 24, 600.f, 3.f);
 	}
 	else if (Result == EScrapHitResult::Killed)
 	{
-		Swarm->Burst(Body, Run->GetCharacter().Shell, 26, 650.f);
+		Swarm->Burst(Body, Run->GetCharacter().Shell, 22, 650.f);
+		Swarm->Puff(Body, 8, 150.f, 70.f);
+		Swarm->Shockwave(Body, 380.f, FLinearColor(1.f, 0.35f, 0.05f));
+		AScrapAudio::Play(this, "BigExplode", nullptr, 0.7f);
 		Swarm->Burst(Body, FLinearColor(1.f, 0.35f, 0.05f), 16, 520.f, 3.f);
 		bNewBest = UScrapSave::Get().RecordRun(Run->CharacterId, Round, false);
 		SetPhase(EScrapPhase::GameOver);
@@ -225,6 +242,12 @@ void AScrapGameMode::Tick(float Dt)
 	{
 		const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
 		Run->TickRegen(Dt);
+		HeartIn -= Dt;
+		if (Run->HP < Run->GetMaxHP() * 0.3f && HeartIn <= 0.f)
+		{
+			HeartIn = 0.95f;
+			AScrapAudio::Play(this, "Heartbeat");
+		}
 		SpawnTimer -= Dt;
 		if (SpawnTimer <= 0.f)
 		{
@@ -244,6 +267,11 @@ void AScrapGameMode::Tick(float Dt)
 			SpawnElite();
 		}
 		TimeLeft -= Dt;
+		if (const int32 Left = FMath::CeilToInt(TimeLeft); Left > 0 && Left <= 5 && Left != LastTick)
+		{
+			LastTick = Left;
+			AScrapAudio::Play(this, "Tick", nullptr, 1.f, Left == 1 ? 1.35f : 1.f);
+		}
 		if (TimeLeft <= 0.f)
 		{
 			TimeLeft = 0.f;

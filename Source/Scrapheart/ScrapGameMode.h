@@ -4,6 +4,7 @@
 #include "ScrapTypes.h"
 #include "ScrapGameMode.generated.h"
 
+class AScrapAudio;
 class AScrapController;
 class AScrapPlayer;
 class AScrapSwarm;
@@ -42,6 +43,9 @@ public:
 	float GetPhaseTime() const { return PhaseTime; }
 	UScrapRun* GetRun() const { return Run; }
 	AScrapSwarm* GetSwarm() const { return Swarm; }
+	AScrapAudio* GetAudio() const { return Audio; }
+	/** Shows this character on the menu before a run starts. */
+	void PreviewCharacter(FName Character);
 
 private:
 	void SetPhase(EScrapPhase NewPhase);
@@ -55,6 +59,7 @@ private:
 
 	UPROPERTY() TObjectPtr<UScrapRun> Run;
 	UPROPERTY() TObjectPtr<AScrapSwarm> Swarm;
+	UPROPERTY() TObjectPtr<AScrapAudio> Audio;
 	EScrapPhase Phase = EScrapPhase::MainMenu;
 	int32 Round = 1;
 	float TimeLeft = 0.f;
@@ -64,4 +69,6 @@ private:
 	int32 SalvagePaid = 0;
 	bool bBossSent = false;
 	bool bNewBest = false;
+	int32 LastTick = 0;
+	float HeartIn = 0.f;
 };

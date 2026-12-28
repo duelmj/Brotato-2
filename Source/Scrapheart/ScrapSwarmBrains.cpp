@@ -1,3 +1,4 @@
+#include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
@@ -13,6 +14,7 @@ void AScrapSwarm::AddHostileShot(const FVector& Pos, const FVector& Vel, float D
 	S.Damage = Damage;
 	S.Radius = Radius;
 	HostileShots.Add(S);
+	AScrapAudio::PlayAt(this, "EnemyShoot", Pos);
 }
 
 void AScrapSwarm::ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread)
@@ -31,7 +33,13 @@ void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float
 	B.Damage = Damage;
 	B.Delay = Delay;
 	B.bHostile = bHostile;
-	if (LobbedFrom) { B.bLobbed = true; B.From = *LobbedFrom; }
+	if (LobbedFrom)
+	{
+		B.bLobbed = true;
+		B.From = *LobbedFrom;
+		AScrapAudio::PlayAt(this, "Mortar", *LobbedFrom);
+		Puff(*LobbedFrom, 2, 160.f, 42.f);
+	}
 	Blasts.Add(B);
 }
 
@@ -42,6 +50,9 @@ void AScrapSwarm::AddRing(const FVector& Pos, float Damage, float Speed)
 	R.Damage = Damage;
 	R.Speed = Speed;
 	Rings.Add(R);
+	AScrapAudio::PlayAt(this, "Slam", Pos);
+	Puff(R.Pos + FVector(0, 0, 30), 9, 520.f, 90.f, FLinearColor(0.17f, 0.13f, 0.10f));
+	Player->AddShake(0.65f);
 }
 
 void AScrapSwarm::TickEnemies(float Dt)
@@ -186,7 +197,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		{
 			E.Vel = Chase;
 			E.Charge = 0.f;
-			if (Dist < D.PreferredRange && E.Timer <= 0.f) { E.State = 1; E.StateTime = 0.f; }
+			if (Dist < D.PreferredRange && E.Timer <= 0.f) { E.State = 1; E.StateTime = 0.f; AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos); }
 		}
 		else if (E.State == 1) // rev up, pointing where it will go
 		{
@@ -200,6 +211,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 			E.Yaw = E.Aim.Rotation().Yaw;
 			E.Vel = E.Aim * E.Speed * 4.2f;
 			E.Lunge = 0.6f;
+			if (FMath::FRand() < Dt * 14.f) Puff(E.Pos - E.Aim * RadiusOf(E) + FVector(0, 0, 20), 1, 60.f, 40.f, FLinearColor(0.17f, 0.13f, 0.10f));
 			if (E.StateTime > 0.75f) { E.State = 3; E.StateTime = 0.f; }
 		}
 		else // catch its breath
@@ -220,6 +232,11 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		{
 			E.Vel = FVector::ZeroVector;
 			E.Charge = FMath::Min(1.f, E.StateTime / D.AttackInterval);
+			if ((E.BeepIn -= Dt) <= 0.f)
+			{
+				E.BeepIn = FMath::Lerp(0.22f, 0.07f, E.Charge);
+				AScrapAudio::PlayAt(this, "Beep", E.Pos, 1.f, 1.f + 0.35f * E.Charge);
+			}
 			if (E.StateTime >= D.AttackInterval)
 			{
 				AddBlast(E.Pos, D.BlastRadius * E.Scale, E.Damage, 0.f, true);
@@ -239,6 +256,8 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 				Friend.HealFlash = 1.f;
 			}
 			E.HealFlash = 1.f;
+			Shockwave(E.Pos, 600.f * E.Scale, FLinearColor(0.1f, 0.8f, 0.25f));
+			AScrapAudio::PlayAt(this, "Heal", E.Pos, 0.6f, 0.7f);
 		}
 		break;
 
@@ -277,6 +296,15 @@ void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, c
 	const bool bEnraged = E.Age > UScrapBalance::Get().BossEnrageSeconds;
 	const float Haste = bEnraged ? 1.7f : bAngry ? 1.25f : 1.f;
 	E.StateTime += Dt * (Haste - 1.f);
+	if (bAngry && !E.bAngered)
+	{
+		E.bAngered = true;
+		AScrapAudio::Play(this, "BossRoar", nullptr, 1.f, 1.15f);
+		Shockwave(E.Pos, 900.f, FLinearColor(1.f, 0.05f, 0.03f));
+		Player->AddShake(0.9f);
+	}
+	if (FMath::FRand() < Dt * (bAngry ? 11.f : 6.f)) // chimney smoke
+		Puff(E.Pos + FRotator(0, E.Yaw, 0).RotateVector(FVector(-130, FMath::RandBool() ? 86 : -86, 470)), 1, 130.f, 80.f, bAngry ? FLinearColor(0.12f, 0.04f, 0.03f) : FLinearColor(0.06f, 0.055f, 0.055f));
 	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; };
 	const float Limit = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E);
 
@@ -301,7 +329,7 @@ void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, c
 	case Rev:
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
 		E.Aim = Dir;
-		if (E.StateTime > 0.9f) { Go(Charge); E.Aim = Dir; }
+		if (E.StateTime > 0.9f) { Go(Charge); E.Aim = Dir; AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 2.f, 0.6f); }
 		break;
 
 	case Charge:
@@ -339,6 +367,7 @@ void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, c
 		break;
 
 	case Summon:
+		if (E.Count++ == 0) AScrapAudio::PlayAt(this, "BossRoar", E.Pos, 0.7f, 1.3f);
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.7f);
 		if (E.StateTime < 0.7f) break;
 		{

@@ -1,11 +1,13 @@
 #include "ScrapArena.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureCube.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ScrapBalance.h"
+#include "ScrapModels.h"
 #include "UObject/ConstructorHelpers.h"
 
 AScrapArena::AScrapArena()
@@ -50,39 +52,76 @@ UStaticMeshComponent* AScrapArena::AddShape(const TCHAR* Mesh, const TCHAR* Mate
 	return C;
 }
 
+void AScrapArena::AddModel(const TCHAR* Name, const FTransform& At, const FLinearColor& Paint, bool bShadow)
+{
+	TObjectPtr<UInstancedStaticMeshComponent>& C = Props.FindOrAdd(Name);
+	if (!C)
+	{
+		C = NewObject<UInstancedStaticMeshComponent>(this);
+		C->SetStaticMesh(ScrapModels::Load(Name));
+		C->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ScrapModel.M_ScrapModel")));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(bShadow);
+		C->SetNumCustomDataFloats(8);
+		C->SetupAttachment(RootComponent);
+		C->RegisterComponent();
+	}
+	const int32 Index = C->AddInstance(At);
+	const float Data[] = { Paint.R, Paint.G, Paint.B, 0.f, Paint.R, Paint.G, Paint.B, 0.9f };
+	C->SetCustomData(Index, MakeArrayView(Data), true);
+}
+
 void AScrapArena::BeginPlay()
 {
 	Super::BeginPlay();
 	const float H = UScrapBalance::Get().ArenaHalfSize;
-	const FLinearColor Rust(0.36f, 0.13f, 0.05f), Steel(0.16f, 0.17f, 0.2f), Hazard(1.f, 0.55f, 0.05f);
+	AddShape(TEXT("Cube"), TEXT("M_ScrapFloor"), FVector(0, 0, -50), FVector(H * 2 + 200, H * 2 + 200, 100), FLinearColor(0.105f, 0.092f, 0.088f), true);
+	AddShape(TEXT("Cube"), TEXT("M_Scrap"), FVector(0, 0, -110), FVector(H * 12, H * 12, 100), FLinearColor(0.075f, 0.045f, 0.032f), false);
 
-	AddShape(TEXT("Cube"), TEXT("M_ScrapFloor"), FVector(0, 0, -50), FVector(H * 2, H * 2, 100), FLinearColor(0.13f, 0.105f, 0.09f), true);
-	AddShape(TEXT("Cube"), TEXT("M_Scrap"), FVector(0, 0, -140), FVector(H * 8, H * 8, 100), FLinearColor(0.09f, 0.06f, 0.05f), false);
-
+	const int32 Panels = FMath::Max(1, FMath::RoundToInt(H * 2 / 440.f));
+	const float Stretch = H * 2 / (Panels * 440.f);
 	for (int32 i = 0; i < 4; ++i)
 	{
 		const FRotator R(0, 90.f * i, 0);
-		const FVector Out = R.Vector();
-		AddShape(TEXT("Cube"), TEXT("M_Scrap"), Out * (H + 40) + FVector(0, 0, 90), FVector(80, H * 2 + 160, 180), Rust, false, R);
-		AddShape(TEXT("Cube"), TEXT("M_Scrap"), Out * (H + 2) + FVector(0, 0, 186), FVector(20, H * 2, 12), Hazard, false, R, 2.f);
+		const FTransform Side(R);
+		for (int32 k = 0; k < Panels; ++k)
+			AddModel(TEXT("WallPanel"), FTransform(FRotator::ZeroRotator, FVector(H + 32, -H + 440.f * Stretch * (k + 0.5f), 0), FVector(1, Stretch, 1)) * Side, FLinearColor(0.36f, 0.13f, 0.05f), true);
 		// Taller invisible wall, so nobody can jump out.
-		AddShape(TEXT("Cube"), TEXT("M_Scrap"), Out * (H + 40) + FVector(0, 0, 1000), FVector(80, H * 2 + 160, 2000), Rust, true, R)->SetVisibility(false);
-		const FVector Corner = R.RotateVector(FVector(H + 40, H + 40, 0));
-		AddShape(TEXT("Cylinder"), TEXT("M_Scrap"), Corner + FVector(0, 0, 200), FVector(210, 210, 400), Steel, false);
-		AddShape(TEXT("Sphere"), TEXT("M_Scrap"), Corner + FVector(0, 0, 430), FVector(120), Hazard, false, FRotator::ZeroRotator, 6.f);
+		AddShape(TEXT("Cube"), TEXT("M_Scrap"), R.Vector() * (H + 40) + FVector(0, 0, 1000), FVector(80, H * 2 + 160, 2000), FLinearColor::Black, true, R)->SetVisibility(false);
+		AddModel(TEXT("LampTower"), FTransform(R.RotateVector(FVector(H + 70, H + 70, 0))), FLinearColor(0.3f, 0.3f, 0.34f), true);
 	}
 
-	// Heaps of scrap beyond the walls give first person a skyline. Fixed seed, same yard every time.
+	// The yard beyond the walls. Fixed seed, so it is the same place every time.
 	FRandomStream Rng(20);
-	for (int32 i = 0; i < 90; ++i)
+	const FLinearColor Coats[] = { FLinearColor(0.42f, 0.10f, 0.05f), FLinearColor(0.08f, 0.20f, 0.30f), FLinearColor(0.45f, 0.30f, 0.06f), FLinearColor(0.12f, 0.24f, 0.13f), FLinearColor(0.35f, 0.33f, 0.30f), FLinearColor(0.30f, 0.12f, 0.06f) };
+	auto Coat = [&]() { return Coats[Rng.RandHelper(UE_ARRAY_COUNT(Coats))] * Rng.FRandRange(0.7f, 1.1f); };
+	/** A spot Out units beyond the wall on one side, Along units from its middle. */
+	auto Beyond = [&](int32 Side, float Along, float Out, float Up, float Yaw, float Scale)
 	{
-		const FVector Dir = FRotator(0, Rng.FRandRange(0.f, 360.f), 0).Vector();
-		const float Dist = Rng.FRandRange(H * 1.6f, H * 3.2f);
-		const float S = Rng.FRandRange(250.f, 900.f);
-		const FLinearColor C = FMath::Lerp(Rust, Steel, Rng.FRand()) * Rng.FRandRange(0.5f, 1.1f);
-		AddShape(Rng.FRand() < 0.7f ? TEXT("Cube") : TEXT("Cylinder"), TEXT("M_Scrap"), Dir * Dist + FVector(0, 0, S * 0.2f - 90.f),
-			FVector(S, S * Rng.FRandRange(0.5f, 1.2f), S * Rng.FRandRange(0.4f, 1.3f)), C, false,
-			FRotator(Rng.FRandRange(-25.f, 25.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-25.f, 25.f)))->SetCastShadow(false);
+		return FTransform(FRotator(0, Yaw, 0), FVector(H + Out, Along, Up - 60.f), FVector(Scale)) * FTransform(FRotator(0, 90.f * Side, 0));
+	};
+	for (int32 i = 0; i < 4; ++i)
+	{
+		for (int32 k = -3; k <= 3; ++k)
+		{
+			const float Along = k * H * 0.42f + Rng.FRandRange(-160.f, 160.f);
+			AddModel(TEXT("Heap"), Beyond(i, Along, Rng.FRandRange(620.f, 1000.f), 0, Rng.FRandRange(0.f, 360.f), Rng.FRandRange(1.1f, 1.9f)), Coat());
+			AddModel(TEXT("Heap"), Beyond(i, Along + 400.f, Rng.FRandRange(1900.f, 2900.f), 0, Rng.FRandRange(0.f, 360.f), Rng.FRandRange(2.2f, 3.8f)), Coat());
+			// Stacks just behind the wall: containers, dead cars or bales.
+			const float Near = Along + Rng.FRandRange(-250.f, 250.f), Out = Rng.FRandRange(330.f, 520.f);
+			const int32 Kind = Rng.RandHelper(3), Tall = 1 + Rng.RandHelper(3);
+			for (int32 n = 0; n < Tall; ++n)
+			{
+				const float Turn = (Kind == 0 ? 90.f : Rng.FRandRange(0.f, 180.f)) + Rng.FRandRange(-7.f, 7.f);
+				if (Kind == 0) AddModel(TEXT("Container"), Beyond(i, Near, Out + 120, 250.f * n, Turn, 1.f), Coat());
+				else if (Kind == 1) AddModel(TEXT("Car"), Beyond(i, Near, Out, 128.f * n, Turn, 1.f), Coat());
+				else AddModel(TEXT("Bale"), Beyond(i, Near, Out, 192.f * n, Turn, 1.f), Coat());
+			}
+			if (Rng.FRand() < 0.6f) AddModel(TEXT("Tyres"), Beyond(i, Near + 330.f, 170, 60, 0, 1.2f), Coat());
+			else for (int32 n = 0; n < 3; ++n) AddModel(TEXT("Barrel"), Beyond(i, Near - 330.f + 70.f * n, 150.f + 40.f * (n % 2), 60, 0, 1.35f), Coat());
+		}
+		AddModel(TEXT("Crane"), Beyond(i, H * (i % 2 ? 0.55f : -0.65f), 1500.f + 350.f * i, 0, 130.f + 75.f * i, 1.15f), FLinearColor(0.5f, 0.3f, 0.05f));
+		AddModel(TEXT("Smokestack"), Beyond(i, H * (i % 2 ? -0.8f : 0.5f), 3300.f, 0, 180, 1.5f), FLinearColor(0.3f, 0.12f, 0.06f));
 	}
 	AddShape(TEXT("Sphere"), TEXT("M_ScrapSky"), FVector::ZeroVector, FVector(60000), FLinearColor::White, false)->SetCastShadow(false);
 }

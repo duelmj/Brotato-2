@@ -1,6 +1,8 @@
 #include "UI/ScrapStyle.h"
 #include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateNoResource.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Engine/Texture2D.h"
 #include "Styling/CoreStyle.h"
 #include "Styling/SlateTypes.h"
 
@@ -36,6 +38,26 @@ const FSlateBrush* ScrapStyle::CardBrush(int32 Tier, bool bHighlight)
 	};
 	static const FSlateRoundedBoxBrush Brushes[] = { Make(1, false), Make(2, false), Make(3, false), Make(4, false), Make(1, true), Make(2, true), Make(3, true), Make(4, true) };
 	return &Brushes[FMath::Clamp(Tier - 1, 0, 3) + (bHighlight ? 4 : 0)];
+}
+
+const FSlateBrush* ScrapStyle::Picture(const FString& Name, float Height)
+{
+	static TMap<FString, TUniquePtr<FSlateBrush>> Loaded;
+	TUniquePtr<FSlateBrush>& Brush = Loaded.FindOrAdd(FString::Printf(TEXT("%s@%.0f"), *Name, Height));
+	if (!Brush)
+	{
+		Brush = MakeUnique<FSlateNoResource>();
+		if (UTexture2D* Texture = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *Name, *Name)))
+		{
+			Texture->AddToRoot(); // brushes do not keep their picture alive
+			Brush = MakeUnique<FSlateBrush>();
+			Brush->SetResourceObject(Texture);
+			Brush->DrawAs = ESlateBrushDrawType::Image;
+			const FIntPoint Size = Texture->GetImportedSize();
+			Brush->ImageSize = FVector2f(Height * Size.X / FMath::Max(1, Size.Y), Height);
+		}
+	}
+	return Brush.Get();
 }
 
 const FSlateBrush* ScrapStyle::RadarDisc()

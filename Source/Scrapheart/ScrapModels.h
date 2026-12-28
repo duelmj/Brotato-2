@@ -1,0 +1,42 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+/** Every Blender model the crowd drawing uses. Each has a mesh called /Game/Models/SM_<name>. */
+#define SCRAP_MODELS(X) \
+	X(CrabBody) X(CrabLeg) X(Claw) X(MiteBody) X(MiteLeg) X(BruteBody) X(BruteArm) X(BruteLeg) X(TurretBody) X(RamBody) X(Wheel) \
+	X(BombBody) X(DroneBody) X(Rotor) X(MedicBody) X(MortarBody) X(MortarBarrel) X(NestBody) X(BossBody) X(BossJaw) X(BossArm) X(BossTread) \
+	X(BotBody) X(BotFoot) X(Char_Pip) X(Char_Bulwark) X(Char_Zipper) X(Char_Tallow) X(Char_Hoarder) X(Char_Fuse) X(Char_LoneGear) X(Char_Magpie) \
+	X(Gun_Rifle) X(Gun_Smg) X(Gun_Shotgun) X(Gun_Sniper) X(Gun_Launcher) X(Gun_Welder) X(Gun_Saw) X(Gun_Flame) X(Gun_Fist) X(Gun_Needle) \
+	X(SawBlade) X(FistHead) X(Shell) X(BoltDrop) X(RepairKit) X(ChunkGear) X(ChunkPlate) X(ChunkSpring)
+
+enum class EScrapModel : uint8
+{
+#define SCRAP_ENTRY(Name) Name,
+	SCRAP_MODELS(SCRAP_ENTRY)
+#undef SCRAP_ENTRY
+	Count,
+	None
+};
+
+/** The colours of one copy of a model. */
+struct FScrapPaint
+{
+	FLinearColor Paint = FLinearColor(0.5f, 0.5f, 0.5f);
+	FLinearColor Accent = FLinearColor(1.f, 0.75f, 0.1f);
+	/** Above 0 turns it white, below 0 turns it green. */
+	float Flash = 0.f;
+	/** Brightness of eyes, furnaces and lamps. */
+	float Glow = 1.1f;
+};
+
+/** Flat pictures drawn by M_ScrapLight and M_ScrapMark. The numbers match Content/Python/make_materials.py. */
+enum class EScrapSprite : uint8 { Glow, Ring, Star, Scorch, Danger, Target };
+
+namespace ScrapModels
+{
+	const TCHAR* Name(EScrapModel Model);
+	/** The model called Prefix + Id, or None. */
+	EScrapModel Find(const FString& Name);
+	class UStaticMesh* Load(const TCHAR* Name);
+}

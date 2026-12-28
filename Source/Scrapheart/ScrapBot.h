@@ -65,6 +65,13 @@ private:
 	FString View;
 	FName Character;
 	int32 FirstRound = 1;
+	/** Seconds of sound to record, and seconds of play before stopping early. 0 = off. */
+	float RecordFor = 0.f;
+	float StopAfter = 0.f;
+	float Played = 0.f;
+	bool bRecording = false;
+	FString Slot;
+	double GameSum = 0.0, RenderSum = 0.0, GpuSum = 0.0;
 	int32 RunsLeft = 1;
 	bool bWantFirst = false;
 	int32 ViewCheckIn = 0;

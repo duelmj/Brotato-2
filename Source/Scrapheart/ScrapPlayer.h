@@ -16,6 +16,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+	virtual void OnJumped_Implementation() override;
+	virtual void Landed(const FHitResult& Hit) override;
 
 	void ToggleView();
 	void SetFirstPerson(bool bOn);
@@ -30,6 +32,8 @@ public:
 	void DrawSelf(AScrapSwarm& Swarm);
 	void NotifyHitLanded(bool bKill);
 	void NotifyHurt(const FVector& From);
+	/** Rattles the camera. 1 is a big hit. */
+	void AddShake(float Amount);
 
 	float GetRadius() const;
 	float GetHalfHeight() const;
@@ -51,6 +55,10 @@ private:
 	float ViewBlend = 0.f; // 0 = top-down, 1 = first person
 	float BodyYaw = 0.f;
 	float WalkCycle = 0.f;
+	float Stride = 0.f;   // 0 standing, 1 running
+	float Squash = 0.f;   // flattens on landing, stretches on jumping
+	float Shake = 0.f;
+	float MenuBlend = 1.f; // 1 = close-up behind the main menu
 	FVector CameraFocus = FVector::ZeroVector;
 	TArray<float> Cooldowns;
 	TArray<float> Recoils;

@@ -27,5 +27,7 @@ namespace ScrapStyle
 	/** A dark card with an outline in the given tier colour. */
 	const FSlateBrush* CardBrush(int32 Tier, bool bHighlight = false);
 	const FSlateBrush* RadarDisc();
+	/** A picture from /Game/Pictures, drawn at the given height. Empty if it does not exist. */
+	const FSlateBrush* Picture(const FString& Name, float Height);
 	const FButtonStyle* Button(bool bPrimary);
 }

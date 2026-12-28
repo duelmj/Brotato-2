@@ -7,433 +7,474 @@
 
 namespace
 {
-	constexpr int32 DataFloats = 4;
-	const FLinearColor BoltColor(1.f, 0.5f, 0.04f);
 	const FLinearColor Dark(0.03f, 0.03f, 0.04f);
-	const FLinearColor Steel(0.3f, 0.32f, 0.36f);
-	const FLinearColor Bone(0.35f, 0.33f, 0.32f);
-	const FLinearColor Eye(1.f, 0.75f, 0.1f);
+	const FLinearColor Eye(1.f, 0.72f, 0.1f);
 	const FLinearColor Danger(1.f, 0.05f, 0.03f);
 	const FLinearColor Mend(0.15f, 1.f, 0.3f);
+	const FLinearColor Hot(1.f, 0.35f, 0.05f);
+	const FLinearColor ElitePink(1.f, 0.1f, 0.7f);
 	const FVector Hidden(0, 0, -100000);
+	const FRotator NoTurn = FRotator::ZeroRotator;
 
-	/** Draws parts of one machine, tinting all of them when it is hit. */
-	struct FPen
+	// The batches: every shape and model with and without a shadow, then the two kinds of flat picture.
+	constexpr int32 NumShapes = static_cast<int32>(EScrapShape::Count);
+	constexpr int32 NumModels = static_cast<int32>(EScrapModel::Count);
+	constexpr int32 LightBatch = (NumShapes + NumModels) * 2;
+	constexpr int32 MarkBatch = LightBatch + 1;
+	constexpr int32 NumBatches = MarkBatch + 1;
+	int32 FloatsIn(int32 Batch) { return Batch < NumShapes * 2 ? 4 : Batch < LightBatch ? 8 : 6; }
+
+	/** Draws the moving parts of one machine in one set of colours. */
+	struct FRig
 	{
 		AScrapSwarm& Swarm;
 		const FTransform& Base;
-		FLinearColor Tint;
-		float TintAmount;
+		FScrapPaint Paint;
 
-		void Part(EScrapShape Shape, const FVector& At, const FVector& Size, const FLinearColor& Color, float Glow = 0.f, const FRotator& Rot = FRotator::ZeroRotator) const
+		void Part(EScrapModel Model, const FVector& At = FVector::ZeroVector, const FRotator& Rot = FRotator::ZeroRotator, const FVector& Scale = FVector::OneVector) const
 		{
-			Swarm.Draw(Shape, Base, At, Size, FMath::Lerp(Color, Tint, TintAmount), FMath::Max(Glow, TintAmount * 1.2f), Rot);
+			Swarm.DrawModel(Model, FTransform(Rot, At, Scale) * Base, Paint);
 		}
-		void Cube(const FVector& At, const FVector& Size, const FLinearColor& C, float Glow = 0.f, const FRotator& Rot = FRotator::ZeroRotator) const { Part(EScrapShape::Cube, At, Size, C, Glow, Rot); }
-		void Ball(const FVector& At, const FVector& Size, const FLinearColor& C, float Glow = 0.f) const { Part(EScrapShape::Sphere, At, Size, C, Glow); }
-		void Tube(const FVector& At, const FVector& Size, const FLinearColor& C, float Glow = 0.f, const FRotator& Rot = FRotator::ZeroRotator) const { Part(EScrapShape::Cylinder, At, Size, C, Glow, Rot); }
-		void Spike(const FVector& At, const FVector& Size, const FLinearColor& C, float Glow = 0.f, const FRotator& Rot = FRotator::ZeroRotator) const { Part(EScrapShape::Cone, At, Size, C, Glow, Rot); }
 	};
 }
+
+int32 AScrapSwarm::GetNumBatches() { return NumBatches; }
 
 void AScrapSwarm::Draw(EScrapShape Shape, const FTransform& Base, const FVector& Offset, const FVector& Size, const FLinearColor& Color,
 	float Glow, const FRotator& Rot, bool bShadow)
 {
-	FBatch& Batch = Batches[BatchIndex(Shape, bShadow)];
+	FBatch& Batch = Batches[static_cast<int32>(Shape) * 2 + (bShadow ? 1 : 0)];
 	// The engine's basic shapes are 100 units across.
 	Batch.Transforms.Add(FTransform(Rot, Offset, Size / 100.f) * Base);
 	Batch.Data.Append({ Color.R, Color.G, Color.B, Glow });
 }
 
+void AScrapSwarm::DrawModel(EScrapModel Model, const FTransform& At, const FScrapPaint& P, bool bShadow)
+{
+	if (Model >= EScrapModel::Count) return;
+	FBatch& Batch = Batches[(NumShapes + static_cast<int32>(Model)) * 2 + (bShadow ? 1 : 0)];
+	Batch.Transforms.Add(At);
+	Batch.Data.Append({ P.Paint.R, P.Paint.G, P.Paint.B, P.Flash, P.Accent.R, P.Accent.G, P.Accent.B, P.Glow });
+}
+
+void AScrapSwarm::DrawLight(EScrapSprite Kind, const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Progress, bool bFlat)
+{
+	const FVector ToCamera = CameraPos - Pos;
+	// Light close to the eye fades out, so nothing can blind you in first person.
+	if (!bFlat) Strength *= FMath::Clamp((ToCamera.Size() - 90.f) / 520.f, 0.12f, 1.f);
+	FBatch& Batch = Batches[LightBatch];
+	Batch.Transforms.Add(FTransform(bFlat ? FQuat::Identity : FRotationMatrix::MakeFromZ(ToCamera).ToQuat(), Pos, FVector(Size / 100.f)));
+	Batch.Data.Append({ Color.R, Color.G, Color.B, Strength, static_cast<float>(Kind), Progress });
+}
+
+void AScrapSwarm::DrawSmoke(const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Seed)
+{
+	const FVector ToCamera = CameraPos - Pos;
+	Strength *= FMath::Clamp((ToCamera.Size() - 150.f) / 500.f, 0.f, 1.f); // never smoke in your eyes
+	if (Strength < 0.02f) return;
+	FBatch& Batch = Batches[MarkBatch];
+	Batch.Transforms.Add(FTransform(FRotationMatrix::MakeFromZ(ToCamera).ToQuat(), Pos, FVector(Size / 100.f)));
+	Batch.Data.Append({ Color.R, Color.G, Color.B, Strength, static_cast<float>(EScrapSprite::Glow), Seed });
+}
+
+void AScrapSwarm::DrawMark(EScrapSprite Kind, const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Progress)
+{
+	FBatch& Batch = Batches[MarkBatch];
+	Batch.Transforms.Add(FTransform(FQuat::Identity, Pos, FVector(Size / 100.f)));
+	Batch.Data.Append({ Color.R, Color.G, Color.B, Strength, static_cast<float>(Kind), Progress });
+}
+
 void AScrapSwarm::DrawGun(const FTransform& Base, const FScrapWeaponDef& W, int32 Tier, float Recoil, bool bShadow)
 {
-	const float X = -9.f * Recoil;
-	const FRotator Along(90, 0, 0), None = FRotator::ZeroRotator;
-	auto Cube = [&](const FVector& At, const FVector& Size, const FLinearColor& C, float Glow = 0.f, const FRotator& R = FRotator::ZeroRotator) { Draw(EScrapShape::Cube, Base, At + FVector(X, 0, 0), Size, C, Glow, R, bShadow); };
-	auto Tube = [&](const FVector& At, float Width, float Length, const FLinearColor& C, float Glow = 0.f) { Draw(EScrapShape::Cylinder, Base, At + FVector(X, 0, 0), FVector(Width, Width, Length), C, Glow, Along, bShadow); };
-	float Muzzle = 40.f;
+	struct FGunLook { EScrapModel Model; float Muzzle; float TierHeight; };
+	static const FGunLook Looks[] = { // same order as EScrapGunShape
+		{ EScrapModel::Gun_Rifle, 42, 11.5f }, { EScrapModel::Gun_Smg, 32, 13 }, { EScrapModel::Gun_Shotgun, 46, 9.5f }, { EScrapModel::Gun_Sniper, 66, 18 },
+		{ EScrapModel::Gun_Launcher, 40, 27 }, { EScrapModel::Gun_Welder, 31, 17.5f }, { EScrapModel::Gun_Saw, 0, 11 }, { EScrapModel::Gun_Flame, 37, 10.5f },
+		{ EScrapModel::Gun_Fist, 0, 17.5f }, { EScrapModel::Gun_Needle, 38, 12.5f } };
+	const FGunLook& Look = Looks[static_cast<int32>(W.Shape)];
+	const float Now = GetWorld()->GetTimeSeconds();
+	FScrapPaint P;
+	P.Paint = P.Accent = W.Color;
+	P.Glow = 0.9f + 0.9f * Recoil + (W.Shape == EScrapGunShape::Flame || W.Shape == EScrapGunShape::Welder ? 0.3f * FMath::Sin(Now * 23.f) : 0.f);
 
-	if (W.Shape != EScrapGunShape::Fist) Cube(FVector(-8, 0, -11), FVector(7, 6, 14), Dark, 0, FRotator(15, 0, 0));
-	switch (W.Shape)
-	{
-	case EScrapGunShape::Smg:
-		Cube(FVector(0, 0, 0), FVector(26, 10, 14), W.Color * 0.6f);
-		Cube(FVector(6, 0, -13), FVector(7, 7, 20), Steel, 0, FRotator(-12, 0, 0));
-		Tube(FVector(20, 0, 2), 5, 16, Dark);
-		Muzzle = 30.f;
-		break;
-	case EScrapGunShape::Shotgun:
-		Cube(FVector(-4, 0, 0), FVector(24, 12, 12), FLinearColor(0.25f, 0.1f, 0.04f));
-		Tube(FVector(24, 4.5f, 2), 9, 36, Steel);
-		Tube(FVector(24, -4.5f, 2), 9, 36, Steel);
-		Cube(FVector(20, 0, -5), FVector(16, 13, 6), W.Color);
-		break;
-	case EScrapGunShape::Sniper:
-		Cube(FVector(-2, 0, 0), FVector(34, 8, 10), Steel);
-		Tube(FVector(38, 0, 2), 5, 48, Dark);
-		Cube(FVector(20, 0, 6), FVector(50, 3, 3), W.Color, 1.2f);
-		Tube(FVector(0, 0, 12), 7, 18, Dark);
-		Muzzle = 62.f;
-		break;
-	case EScrapGunShape::Launcher:
-		Draw(EScrapShape::Sphere, Base, FVector(X, 0, 2), FVector(30, 26, 26), W.Color * 0.7f, 0, None, bShadow);
-		Tube(FVector(22, 0, 2), 17, 24, Steel);
-		Cube(FVector(-2, 0, 18), FVector(12, 4, 6), Dark);
-		break;
-	case EScrapGunShape::Welder:
-		Cube(FVector(0, 0, 0), FVector(26, 11, 13), FLinearColor(0.12f, 0.13f, 0.2f));
-		Tube(FVector(18, 0, 1), 9, 12, Steel);
-		Draw(EScrapShape::Sphere, Base, FVector(X + 28, 0, 1), FVector(11), W.Color, 3.f + 4.f * Recoil, None, false);
-		Tube(FVector(-2, 0, 10), 8, 20, W.Color, 0.6f);
-		Muzzle = 34.f;
-		break;
-	case EScrapGunShape::Saw:
-		Cube(FVector(-4, 0, -2), FVector(28, 9, 10), FLinearColor(0.6f, 0.35f, 0.03f));
-		Draw(EScrapShape::Cylinder, Base, FVector(X + 18, 0, 5), FVector(30, 30, 3), W.Color, 0.1f, None, bShadow);
-		Draw(EScrapShape::Cube, Base, FVector(X + 18, 0, 5), FVector(26, 26, 2.5f), Steel, 0, FRotator(0, GetWorld()->GetTimeSeconds() * 900.f, 0), bShadow);
-		break;
-	case EScrapGunShape::Flame:
-		Cube(FVector(0, 0, 0), FVector(26, 9, 10), Steel);
-		Tube(FVector(-4, 0, -9), 13, 24, W.Color * 0.8f);
-		Tube(FVector(22, 0, 2), 11, 18, Dark);
-		Draw(EScrapShape::Sphere, Base, FVector(X + 33, 0, 2), FVector(7), W.Color, 4.f, None, false);
-		break;
-	case EScrapGunShape::Fist:
+	// Guns jump back and kick up a little.
+	const FTransform Gun = FTransform(FRotator(5.f * Recoil, 0, 0), FVector(-9.f * Recoil, 0, 0)) * Base;
+	DrawModel(Look.Model, Gun, P, bShadow);
+	if (W.Shape == EScrapGunShape::Saw) DrawModel(EScrapModel::SawBlade, FTransform(FRotator(0, Now * 1100.f, 0), FVector(18, 0, 5)) * Gun, P, bShadow);
+	if (W.Shape == EScrapGunShape::Fist)
 	{
 		// The whole fist flies out and comes back.
-		const float Out = 34.f * Recoil;
-		Draw(EScrapShape::Cylinder, Base, FVector(-6 + Out * 0.5f, 0, 0), FVector(12, 12, 24 + Out), Steel, 0, Along, bShadow);
-		Draw(EScrapShape::Cube, Base, FVector(16 + Out, 0, 0), FVector(22, 26, 24), W.Color, 0.1f, None, bShadow);
-		for (int32 i = 0; i < 3; ++i) Draw(EScrapShape::Cube, Base, FVector(29 + Out, -8.f + 8.f * i, 4), FVector(7, 6, 12), Dark, 0, None, bShadow);
-		break;
+		const float Out = 36.f * Recoil;
+		Draw(EScrapShape::Cylinder, Base, FVector(4 + Out * 0.5f, 0, 0), FVector(9, 9, 14 + Out), FLinearColor(0.3f, 0.32f, 0.36f), 0, FRotator(90, 0, 0), bShadow);
+		DrawModel(EScrapModel::FistHead, FTransform(FVector(18 + Out, 0, 0)) * Base, P, bShadow);
 	}
-	case EScrapGunShape::Needle:
-		Cube(FVector(0, 0, 0), FVector(24, 13, 10), FLinearColor(0.15f, 0.07f, 0.2f));
-		for (int32 i = 0; i < 3; ++i) Tube(FVector(20, -5.f + 5.f * i, 2), 3, 20, W.Color, 0.8f);
-		Muzzle = 32.f;
-		break;
-	default:
-		Cube(FVector::ZeroVector, FVector(30, 9, 12), Steel);
-		Tube(FVector(24, 0, 1), 6, 24, Dark);
-		Cube(FVector(4, 0, 8), FVector(18, 5, 4), W.Color, 0.15f);
-		break;
+	// A coloured strip shows the tier.
+	if (Tier > 1) Draw(EScrapShape::Cube, Gun, FVector(-4, 0, Look.TierHeight), FVector(15, 4, 2.5f), ScrapStyle::Tier(Tier), 0.35f, NoTurn, bShadow);
+	if (Recoil > 0.72f && Look.Muzzle > 0.f)
+	{
+		const FLinearColor C = W.Shape == EScrapGunShape::Rifle || W.Shape == EScrapGunShape::Smg ? FLinearColor(1.f, 0.5f, 0.12f) : W.Color;
+		const float Big = W.Shape == EScrapGunShape::Shotgun || W.Shape == EScrapGunShape::Launcher || W.Shape == EScrapGunShape::Sniper ? 1.5f : 1.f;
+		const FVector At = Base.TransformPosition(FVector(Look.Muzzle + 5, 0, 2));
+		// Drawn on the gun itself, so it is allowed to be close to the eye.
+		const float NearFade = FMath::Clamp((FVector::Dist(CameraPos, At) - 90.f) / 520.f, 0.12f, 1.f);
+		DrawLight(EScrapSprite::Star, At, 88.f * Big * Base.GetScale3D().X, C, 0.75f / FMath::Max(NearFade, 0.35f) * (Recoil - 0.6f) * 2.5f, FMath::Frac(Now * 7.3f));
+		Draw(EScrapShape::Sphere, Base, FVector(Look.Muzzle + 6, 0, 2), FVector(16, 8, 8) * Big, C, 2.5f, NoTurn, false);
 	}
-	// A coloured band shows the tier.
-	if (Tier > 1) Cube(FVector(-2, 0, 9), FVector(16, 4, 3), ScrapStyle::Tier(Tier), 0.35f);
-	if (Recoil > 0.75f && W.Shape != EScrapGunShape::Fist && W.Shape != EScrapGunShape::Saw)
-		Draw(EScrapShape::Sphere, Base, FVector(Muzzle + 4, 0, 1), FVector(16, 11, 11), W.Shape == EScrapGunShape::Rifle ? FLinearColor(1.f, 0.42f, 0.08f) : W.Color, 5.f, None, false);
 }
 
 void AScrapSwarm::DrawBoss(const FScrapEnemy& E, const FTransform& Base)
 {
-	const FScrapEnemyDef& D = DefOf(E);
-	const float R = D.Radius, H = D.Height;
 	const bool bAngry = E.HP < E.MaxHP * 0.5f;
-	const FPen P{ *this, Base, FLinearColor::White, E.Flash * 0.12f };
-	const FLinearColor Core = bAngry ? Danger : FLinearColor(1.f, 0.4f, 0.03f);
-	const float Heat = 2.f + 5.f * E.Charge;
-	const float Step = E.Vel.IsNearlyZero() ? 0.f : FMath::Sin(E.Age * 6.f);
-	const float Press = E.State == 1 ? E.Charge * 70.f : 0.f; // lifts the press before a slam
+	FRig P{ *this, Base };
+	P.Paint.Paint = DefOf(E).Color;
+	P.Paint.Accent = bAngry ? Danger : FLinearColor(1.f, 0.45f, 0.04f);
+	P.Paint.Glow = 0.8f + 0.9f * E.Charge + (bAngry ? 0.25f + 0.25f * FMath::Sin(E.Age * 9.f) : 0.f);
+	P.Paint.Flash = E.Flash * 0.035f;
 
+	const bool bMoving = !E.Vel.IsNearlyZero();
+	const float Press = E.State == 1 ? E.Charge : 0.f; // winding up a slam
+	const float Chew = bMoving ? 6.f * FMath::Sin(E.Age * 9.f) : 0.f;
+	const float Rattle = 1.6f * FMath::Sin(E.Age * 31.f);
+	P.Part(EScrapModel::BossBody, FVector(0, 0, Rattle + 12.f * Press - 14.f * E.Lunge), FRotator(-3.f * E.Lunge + (E.State == 3 ? -5.f : 0.f), 0, 0));
+	P.Part(EScrapModel::BossJaw, FVector(172, 0, 206.f + Chew + 26.f * Press - 34.f * E.Lunge));
 	for (const float S : { -1.f, 1.f })
 	{
-		P.Cube(FVector(Step * 26 * S, S * R * 0.85f, 45), FVector(R * 1.7f, R * 0.5f, 90), Dark);
-		for (int32 i = -1; i <= 1; ++i) P.Tube(FVector(i * R * 0.5f + Step * 26 * S, S * R * 0.85f, 42), FVector(62, 62, R * 0.56f), Steel, 0, FRotator(0, 0, 90));
-		// Hydraulic arms with crusher blocks.
-		P.Tube(FVector(R * 0.2f, S * R * 1.15f, H * 0.62f), FVector(50, 50, R * 0.7f), Steel, 0, FRotator(0, 0, 90));
-		P.Cube(FVector(R * 0.55f + 60 * E.Lunge, S * R * 1.35f, H * 0.42f + Press), FVector(R * 0.9f, 75, 95), D.Color * 0.7f);
-		P.Cube(FVector(R * 1.0f + 60 * E.Lunge, S * R * 1.35f, H * 0.42f + Press), FVector(28, 100, 125), Steel);
-		P.Ball(FVector(R * 0.93f, S * R * 0.36f, H * 0.83f), FVector(48), Core, Heat);
-		P.Tube(FVector(-R * 0.7f, S * R * 0.5f, H * 1.02f), FVector(46, 46, 130), Dark);
-		P.Ball(FVector(-R * 0.7f, S * R * 0.5f, H * 1.18f), FVector(40), Core, 1.5f + Heat * 0.4f);
+		P.Part(EScrapModel::BossTread, FVector(bMoving ? 3.f * FMath::Sin(E.Age * 24.f + S) : 0.f, S * 156, 0));
+		// Arms rise before a slam and crash down with it.
+		const float Swing = bMoving ? 7.f * FMath::Sin(E.Age * 4.5f) * S : 2.f * FMath::Sin(E.Age * 2.f);
+		P.Part(EScrapModel::BossArm, FVector(40, S * 222, 256), FRotator(Swing + 62.f * Press - 24.f * E.Lunge + (E.State == 3 ? 14.f : 0.f), S * -5.f, 0));
+		DrawLight(EScrapSprite::Glow, Base.TransformPosition(FVector(136, S * 58, 322)), 190.f, P.Paint.Accent, 0.25f + 0.5f * E.Charge);
 	}
-	P.Cube(FVector(0, 0, H * 0.42f), FVector(R * 1.7f, R * 1.7f, H * 0.5f), D.Color);
-	for (int32 i = 0; i < 4; ++i) P.Cube(FVector(R * 0.87f, -R * 0.6f + R * 0.4f * i, H * 0.6f), FVector(10, R * 0.2f, 40), i % 2 ? Dark : FLinearColor(0.9f, 0.55f, 0.02f), 0, FRotator(0, 0, 30));
-	// The mouth: two jaws with a furnace behind them.
-	P.Cube(FVector(R * 0.8f, 0, H * 0.36f), FVector(40, R * 1.2f, H * 0.2f), Core, Heat * 0.6f);
-	P.Cube(FVector(R * 0.95f, 0, H * 0.47f + Press * 0.4f), FVector(60, R * 1.35f, 34), Steel);
-	P.Cube(FVector(R * 0.95f, 0, H * 0.24f), FVector(60, R * 1.35f, 34), Steel);
-	for (int32 i = 0; i < 5; ++i)
-	{
-		const float Y = -R * 0.5f + R * 0.25f * i;
-		P.Spike(FVector(R * 1.0f, Y, H * 0.42f + Press * 0.4f), FVector(34, 34, 44), Bone, 0, FRotator(180, 0, 0));
-		P.Spike(FVector(R * 1.0f, Y, H * 0.3f), FVector(34, 34, 40), Bone);
-	}
-	P.Cube(FVector(0, 0, H * 0.8f), FVector(R * 1.4f, R * 1.35f, H * 0.24f), D.Color * 0.8f);
-	P.Cube(FVector(R * 0.72f, 0, H * 0.91f), FVector(30, R * 1.2f, 18), Dark);
+	DrawLight(EScrapSprite::Glow, Base.TransformPosition(FVector(190, 0, 150)), 420.f, Hot, 0.22f + 0.5f * E.Charge);
 }
 
 void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 {
 	const FScrapEnemyDef& D = DefOf(E);
-	const float Grow = FMath::Min(1.f, 0.3f + E.Age * 4.f) * E.Scale;
+	if (D.Look == EScrapLook::Boss) { DrawBoss(E, FTransform(FRotator(0, E.Yaw, 0), E.Pos, FVector(D.Radius / 190.f))); return; }
+
+	// The size each model was built at, so changing Radius in the settings file still scales the picture.
+	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190 };
+	// Machines unfold with a little overshoot when they arrive.
+	const float In = FMath::Clamp(E.Age / 0.32f, 0.f, 1.f);
+	const float Grow = (In < 1.f ? 1.f + 1.9f * FMath::Cube(In - 1.f) + 0.9f * FMath::Square(In - 1.f) : 1.f) * E.Scale * D.Radius / BuiltRadius[static_cast<int32>(D.Look)];
 	const float Pace = E.Age * (4.f + E.Speed * 0.027f) + E.Uid;
 	const float Moving = E.Vel.IsNearlyZero(30.f) ? 0.f : 1.f;
-	const float Bob = D.Hover > 0.f ? 0.f : FMath::Abs(FMath::Sin(Pace)) * 7.f * Moving;
+	const float W = E.Charge;
+	const bool bWheels = D.Look == EScrapLook::Ram || D.Look == EScrapLook::Mortar;
+	const float Bob = D.Hover > 0.f || bWheels ? 0.f : FMath::Abs(FMath::Sin(Pace)) * 5.f * Moving;
+	const float Roll = bWheels ? 0.f : FMath::Sin(Pace) * 4.f * Moving;
+	const float Lean = D.Hover > 0.f ? -10.f * Moving : D.Look == EScrapLook::Ram ? 5.f * W : 0.f;
 	// Machines tremble while winding up, which reads well from both cameras.
-	const FVector Shake = E.Charge > 0.f && D.Brain != EScrapBrain::Boss ? FMath::VRand() * 4.f * E.Charge : FVector::ZeroVector;
-	const FTransform Base(FRotator(-14.f * E.Lunge, E.Yaw, FMath::Sin(Pace) * 5.f * Moving), E.Pos + FVector(0, 0, Bob) + Shake, FVector(Grow));
-	if (D.Look == EScrapLook::Boss) { DrawBoss(E, FTransform(FRotator(0, E.Yaw, 0), E.Pos)); return; }
+	const FVector Shake = W > 0.f ? FMath::VRand() * 3.5f * W : FVector::ZeroVector;
+	// A hit squashes them for a moment.
+	const FVector Squash(1.f + 0.10f * E.Flash, 1.f + 0.10f * E.Flash, 1.f - 0.12f * E.Flash);
+	const FTransform Base(FRotator(Lean - 12.f * E.Lunge, E.Yaw, Roll), E.Pos + FVector(0, 0, Bob * Grow) + Shake, Squash * FMath::Max(0.05f, Grow));
 
-	const bool bHeal = E.HealFlash > E.Flash;
-	const FPen P{ *this, Base, bHeal ? Mend : FLinearColor::White, E.HealFlash > E.Flash ? E.HealFlash * 0.7f : E.Flash * 0.65f };
-	const FLinearColor C = E.bElite ? FMath::Lerp(D.Color, FLinearColor(0.5f, 0.02f, 0.4f), 0.55f) : D.Color;
-	const FLinearColor Look = E.bElite ? FLinearColor(1.f, 0.1f, 0.7f) : Eye;
-	const float R = D.Radius, H = D.Height, W = E.Charge;
-	const float Swing = FMath::Sin(Pace) * 12.f * Moving;
+	FRig P{ *this, Base };
+	P.Paint.Paint = E.bElite ? FMath::Lerp(D.Color, FLinearColor(0.5f, 0.02f, 0.4f), 0.55f) : D.Color;
+	P.Paint.Accent = E.bElite ? ElitePink : Eye;
+	P.Paint.Flash = E.HealFlash > E.Flash ? E.HealFlash * -0.45f : E.Flash * 0.32f;
+	P.Paint.Glow = 1.0f + 1.4f * W;
 
-	auto Legs = [&](float Wide, float Thick, float Tall)
+	/** Legs in pairs, stepping in turn like a beetle. */
+	auto Legs = [&](EScrapModel Model, int32 Pairs, float Length, float Wide, float Height, float Size, float Fan)
 	{
-		for (const float S : { -1.f, 1.f })
+		for (int32 i = 0; i < Pairs; ++i)
 		{
-			P.Cube(FVector(R * 0.45f + Swing * S, S * Wide, Tall * 0.5f), FVector(Thick, Thick, Tall), Dark);
-			P.Cube(FVector(-R * 0.45f - Swing * S, S * Wide, Tall * 0.5f), FVector(Thick, Thick, Tall), Dark);
+			const float X = Pairs == 1 ? 0.f : FMath::Lerp(Length, -Length, static_cast<float>(i) / (Pairs - 1));
+			for (const float S : { -1.f, 1.f })
+			{
+				const float Phase = Pace + (i % 2 ? PI : 0.f) + (S > 0.f ? PI : 0.f);
+				const float Swing = FMath::Sin(Phase) * 20.f * Moving;
+				const float Lift = FMath::Max(0.f, FMath::Cos(Phase)) * 6.f * Moving;
+				// Yaw 0 reaches out to the right; the left leg is the same part turned round.
+				const float Out = Length > 0.f ? -X / Length * Fan * S : 0.f;
+				P.Part(Model, FVector(X, S * Wide, Height + Lift - Bob), FRotator(0, (S > 0.f ? 0.f : 180.f) + Out - Swing * S, 0), FVector(Size));
+			}
 		}
 	};
-	auto Eyes = [&](float X, float Y, float Z, float Size) { for (const float S : { -1.f, 1.f }) P.Ball(FVector(X, S * Y, Z), FVector(Size), Look, 1.8f + 4.f * W); };
+	auto Spot = [&](const FVector& At, float Size, const FLinearColor& C, float Strength) { DrawLight(EScrapSprite::Glow, Base.TransformPosition(At), Size * Grow, C, Strength); };
 
 	switch (D.Look)
 	{
 	case EScrapLook::Mite:
-		P.Ball(FVector(0, 0, H * 0.5f), FVector(R * 2.2f, R * 1.7f, H * 0.7f), C);
-		P.Spike(FVector(R * 1.2f, 0, H * 0.45f), FVector(R * 0.7f, R * 0.7f, R * 1.2f), Steel, 0, FRotator(-90, 0, 0));
-		Eyes(R * 0.8f, R * 0.4f, H * 0.72f, R * 0.4f);
-		Legs(R * 0.85f, R * 0.25f, H * 0.4f);
+		P.Part(EScrapModel::MiteBody);
+		Legs(EScrapModel::MiteLeg, 3, 14, 17, 25, 1.f, 28);
 		break;
 	case EScrapLook::Brute:
-		P.Cube(FVector(0, 0, H * 0.52f), FVector(R * 1.5f, R * 1.9f, H * 0.55f), C);
-		P.Cube(FVector(R * 0.3f, 0, H * 0.87f), FVector(R * 0.8f, R * 0.9f, H * 0.2f), C * 0.7f);
-		P.Cube(FVector(R * 0.78f, 0, H * 0.55f), FVector(12, R * 1.5f, H * 0.4f), Steel);
+	{
+		const float Swing = FMath::Sin(Pace) * Moving;
+		P.Part(EScrapModel::BruteBody);
 		for (const float S : { -1.f, 1.f })
 		{
-			P.Cube(FVector(R * 0.3f - Swing * S, S * R * 1.15f, H * 0.42f), FVector(R * 0.6f, R * 0.45f, H * 0.55f), Steel);
-			P.Cube(FVector(-Swing * S, S * R * 0.5f, H * 0.13f), FVector(R * 0.8f, R * 0.6f, H * 0.26f), Dark);
+			P.Part(EScrapModel::BruteArm, FVector(4, S * 90, 122), FRotator(S * Swing * 26.f + 80.f * E.Lunge, 0, S * -5.f));
+			P.Part(EScrapModel::BruteLeg, FVector(-S * Swing * 20.f, S * 34, 50.f + FMath::Max(0.f, S * FMath::Cos(Pace)) * 9.f * Moving - Bob));
 		}
-		Eyes(R * 0.7f, R * 0.22f, H * 0.89f, R * 0.18f);
 		break;
+	}
 	case EScrapLook::Turret:
-		P.Tube(FVector(0, 0, H * 0.35f), FVector(R * 1.7f, R * 1.7f, H * 0.3f), C);
-		P.Ball(FVector(0, 0, H * 0.68f), FVector(R * 1.4f, R * 1.4f, H * 0.5f), C * 0.8f);
-		P.Tube(FVector(R * 0.95f, 0, H * 0.7f), FVector(R * 0.5f, R * 0.5f, R * 1.1f), Dark, 0, FRotator(90, 0, 0));
-		P.Ball(FVector(R * 1.5f, 0, H * 0.7f), FVector(R * (0.35f + 0.4f * W)), FLinearColor(0.4f, 1.f, 0.15f), 1.f + 5.f * W);
-		Eyes(R * 0.5f, R * 0.42f, H * 0.88f, R * 0.28f);
-		Legs(R * 0.8f, R * 0.35f, H * 0.26f);
+		P.Part(EScrapModel::TurretBody, FVector(-10.f * E.Lunge, 0, 0));
+		Legs(EScrapModel::CrabLeg, 2, 24, 26, 26, 0.78f, 38);
+		if (W > 0.f)
+		{
+			Draw(EScrapShape::Sphere, Base, FVector(70, 0, 80), FVector(8.f + 22.f * W), FLinearColor(0.3f, 1.f, 0.12f), 0.9f, NoTurn, false);
+			Spot(FVector(72, 0, 80), 150.f * W, FLinearColor(0.3f, 1.f, 0.12f), 0.6f);
+		}
 		break;
 	case EScrapLook::Ram:
-		P.Cube(FVector(-R * 0.1f, 0, H * 0.5f), FVector(R * 1.8f, R * 1.4f, H * 0.5f), C);
-		P.Cube(FVector(-R * 0.4f, 0, H * 0.82f), FVector(R * 0.8f, R * 1.0f, H * 0.2f), Dark);
-		P.Spike(FVector(R * 1.35f, 0, H * 0.45f), FVector(H * 0.62f, H * 0.62f, R * 1.2f), Steel, 2.f * W, FRotator(-90, 0, 0));
-		for (const float S : { -1.f, 1.f })
+	{
+		P.Part(EScrapModel::RamBody);
+		const float Spin = -E.Age * (W > 0.f && !Moving ? 1500.f : E.Vel.Size2D() * 2.3f);
+		for (const float X : { 36.f, -44.f }) for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::Wheel, FVector(X, S * 45, 25), FRotator(Spin, 0, 0));
+		const float Burn = FMath::Max(W, E.State == 2 ? 1.f : 0.f);
+		if (Burn > 0.f) for (const float S : { -1.f, 1.f })
 		{
-			P.Tube(FVector(R * 0.4f, S * R * 0.8f, H * 0.24f), FVector(H * 0.46f, H * 0.46f, R * 0.35f), Dark, 0, FRotator(0, 0, 90));
-			P.Tube(FVector(-R * 0.6f, S * R * 0.8f, H * 0.24f), FVector(H * 0.46f, H * 0.46f, R * 0.35f), Dark, 0, FRotator(0, 0, 90));
-			P.Ball(FVector(-R * 1.1f, S * R * 0.4f, H * 0.5f), FVector(R * 0.35f), FLinearColor(1.f, 0.35f, 0.04f), 0.5f + 6.f * FMath::Max(W, E.State == 2 ? 1.f : 0.f));
+			Draw(EScrapShape::Cone, Base, FVector(-84.f - 28.f * Burn, S * 20, 58), FVector(20, 20, FMath::FRandRange(45.f, 75.f) * Burn), Hot, 1.6f, FRotator(90, 0, 0), false);
+			Spot(FVector(-100, S * 20, 58), 150, Hot, 0.55f * Burn);
 		}
-		Eyes(R * 0.72f, R * 0.45f, H * 0.72f, R * 0.25f);
 		break;
+	}
 	case EScrapLook::Bomb:
 	{
 		const float Beat = 0.5f + 0.5f * FMath::Sin(E.Age * (6.f + 34.f * W));
-		P.Ball(FVector(0, 0, H * 0.55f), FVector(R * 1.9f * (1.f + 0.3f * W)), FMath::Lerp(C, Danger, W));
-		P.Cube(FVector(0, 0, H * 0.55f), FVector(R * 2.0f, R * 0.5f, R * 0.5f), Danger, 0.5f + 2.f * W);
-		P.Tube(FVector(0, 0, H * 1.05f), FVector(8, 8, 26), Dark);
-		P.Ball(FVector(0, 0, H * 1.2f), FVector(15), Danger, 1.f + 7.f * Beat);
-		Legs(R * 0.5f, R * 0.3f, H * 0.28f);
+		P.Paint.Paint = FMath::Lerp(P.Paint.Paint, Danger, W * Beat);
+		P.Paint.Glow += Beat * (0.4f + W);
+		P.Part(EScrapModel::BombBody, FVector::ZeroVector, NoTurn, FVector(1.f + 0.28f * W));
+		Legs(EScrapModel::MiteLeg, 2, 14, 12, 25, 1.f, 40);
+		Spot(FVector(8, 0, 103 * (1.f + 0.28f * W)), 46.f + 70.f * W, FLinearColor(1.f, 0.6f, 0.15f), 0.5f + 0.5f * Beat);
 		break;
 	}
 	case EScrapLook::Drone:
-		P.Ball(FVector(0, 0, H * 0.5f), FVector(R * 1.6f, R * 1.3f, H * 0.8f), C);
-		P.Ball(FVector(R * 0.7f, 0, H * 0.45f), FVector(R * 0.7f), Look, 1.8f + 5.f * W);
-		P.Spike(FVector(-R * 1.1f, 0, H * 0.5f), FVector(R * 0.5f, R * 0.5f, R * 0.9f), Dark, 0, FRotator(90, 0, 0));
-		for (const float S : { -1.f, 1.f })
-		{
-			P.Cube(FVector(0, S * R * 0.95f, H * 0.75f), FVector(R * 0.3f, R * 0.9f, 6), Dark);
-			P.Cube(FVector(0, S * R * 1.4f, H * 0.95f), FVector(R * 1.9f, 9, 4), Steel, 0, FRotator(0, E.Age * 1500.f * S, 0));
-		}
+		P.Part(EScrapModel::DroneBody);
+		for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::Rotor, FVector(0, S * 54, 57), FRotator(0, E.Age * 1700.f * S, 0));
+		if (W > 0.f) Spot(FVector(46, 0, 26), 130.f * W, P.Paint.Accent, 0.7f);
 		break;
 	case EScrapLook::Medic:
-		P.Tube(FVector(0, 0, H * 0.45f), FVector(R * 1.5f, R * 1.5f, H * 0.55f), C);
-		P.Ball(FVector(0, 0, H * 0.8f), FVector(R * 1.4f, R * 1.4f, H * 0.35f), C * 0.9f);
-		P.Cube(FVector(R * 0.76f, 0, H * 0.5f), FVector(6, R * 0.8f, R * 0.26f), Mend, 0.8f + 4.f * W);
-		P.Cube(FVector(R * 0.76f, 0, H * 0.5f), FVector(6, R * 0.26f, R * 0.8f), Mend, 0.8f + 4.f * W);
-		P.Tube(FVector(0, 0, H * 1.08f), FVector(R * 1.3f, R * 1.3f, 5), Mend, 1.f + 4.f * W);
-		Eyes(R * 0.62f, R * 0.25f, H * 0.84f, R * 0.22f);
-		Legs(R * 0.55f, R * 0.3f, H * 0.2f);
+		P.Part(EScrapModel::MedicBody, FVector(0, 0, 3.f * FMath::Sin(E.Age * 3.f)));
+		Legs(EScrapModel::CrabLeg, 2, 16, 18, 24, 0.72f, 45);
+		Spot(FVector(0, 0, 126), 110.f + 160.f * W, Mend, 0.28f + 0.5f * W);
 		break;
 	case EScrapLook::Mortar:
-		P.Cube(FVector(0, 0, H * 0.3f), FVector(R * 1.8f, R * 1.7f, H * 0.32f), C);
-		P.Tube(FVector(R * 0.1f, 0, H * 0.75f), FVector(R * 0.95f, R * 0.95f, H * 0.75f), Steel, 0, FRotator(-28, 0, 0));
-		P.Ball(FVector(R * 0.45f, 0, H * 1.1f), FVector(R * 0.7f), FLinearColor(1.f, 0.35f, 0.04f), 0.4f + 5.f * W);
-		Eyes(R * 0.92f, R * 0.5f, H * 0.34f, R * 0.28f);
-		Legs(R * 0.9f, R * 0.45f, H * 0.2f);
-		break;
-	case EScrapLook::Nest:
-		P.Ball(FVector(0, 0, H * 0.5f), FVector(R * 2.f, R * 1.9f, H * 0.85f), C);
-		for (int32 i = 0; i < 5; ++i)
-		{
-			const FVector Out = FRotator(35.f, 72.f * i + 20.f, 0).Vector();
-			P.Ball(FVector(0, 0, H * 0.5f) + Out * FVector(R * 0.92f, R * 0.88f, H * 0.4f), FVector(R * 0.55f), Dark);
-			P.Ball(FVector(0, 0, H * 0.5f) + Out * FVector(R * 1.08f, R * 1.04f, H * 0.47f), FVector(R * 0.28f), Look, 1.2f + FMath::Sin(E.Age * 5.f + i));
-		}
-		Eyes(R * 0.95f, R * 0.35f, H * 0.42f, R * 0.25f);
-		Legs(R * 0.7f, R * 0.3f, H * 0.2f);
-		break;
-	default: // Crab
-		P.Cube(FVector(0, 0, H * 0.52f), FVector(R * 1.7f, R * 1.9f, H * 0.5f), C);
-		P.Cube(FVector(-R * 0.2f, 0, H * 0.86f), FVector(R * 1.1f, R * 1.3f, H * 0.2f), C * 0.7f);
-		P.Cube(FVector(R * 0.86f, 0, H * 0.34f), FVector(R * 0.35f, R * 1.4f, H * 0.12f), Dark);
-		Eyes(R * 0.85f, R * 0.42f, H * 0.62f, R * 0.42f);
-		Legs(R, R * 0.37f, H * 0.32f);
-		// Pincers reach out when it bites.
-		for (const float S : { -1.f, 1.f })
-			P.Spike(FVector(R * (1.15f + 0.5f * E.Lunge), S * R * 0.75f, H * 0.4f), FVector(R * 0.4f, R * 0.4f, R * 0.9f), Bone, 0.f, FRotator(-90, 0, 0));
+	{
+		P.Part(EScrapModel::MortarBody);
+		P.Part(EScrapModel::MortarBarrel, FVector(-2, 0, 72.f - 16.f * E.Lunge), FRotator(-26.f - 10.f * W, 0, 0));
+		const float Spin = -E.Age * E.Vel.Size2D() * 2.3f;
+		for (const float X : { 36.f, -38.f }) for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::Wheel, FVector(X, S * 52, 21), FRotator(Spin, 0, 0), FVector(0.85f));
+		if (W > 0.f) Spot(FVector(30, 0, 128), 170.f * W, Hot, 0.7f);
 		break;
 	}
+	case EScrapLook::Nest:
+		P.Paint.Glow += 0.35f * FMath::Sin(E.Age * 5.f);
+		P.Part(EScrapModel::NestBody, FVector::ZeroVector, NoTurn, FVector(1.f, 1.f, 1.f + 0.03f * FMath::Sin(E.Age * 5.f)));
+		Legs(EScrapModel::CrabLeg, 3, 36, 42, 30, 0.92f, 32);
+		break;
+	default: // Crab
+		P.Part(EScrapModel::CrabBody);
+		Legs(EScrapModel::CrabLeg, 3, 25, 36, 33, 1.f, 34);
+		// Pincers reach out when it bites.
+		for (const float S : { -1.f, 1.f })
+			P.Part(EScrapModel::Claw, FVector(28.f + 26.f * E.Lunge, S * 41, 42), FRotator(8.f + 6.f * FMath::Sin(Pace * 0.5f + S), S * (14.f - 30.f * E.Lunge), 0), FVector(0.85f));
+		break;
+	}
+	if (E.bElite) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.1f, ElitePink, 0.55f + 0.2f * FMath::Sin(E.Age * 5.f), 0.f, true);
+	if (E.BurnTime > 0.f) DrawLight(EScrapSprite::Glow, EnemyCenter(E), RadiusOf(E) * 3.2f, Hot, 0.26f + 0.1f * FMath::Sin(E.Age * 40.f));
 }
 
 void AScrapSwarm::DrawEverything()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	const FRotator Flat = FRotator::ZeroRotator;
 	for (const FScrapEnemy& E : Enemies) DrawEnemy(E);
 
 	for (const FScrapShot& S : Shots)
 	{
 		const FTransform Base(S.Vel.Rotation(), S.Pos);
 		const float W = S.bCrit ? 13.f : 8.f;
+		FScrapPaint P;
+		P.Paint = P.Accent = S.Color;
+		auto Halo = [&](float Size, float Strength) { DrawLight(EScrapSprite::Glow, S.Pos, Size * (S.bCrit ? 1.5f : 1.f), S.Color, Strength); };
 		switch (S.Shape)
 		{
-		case EScrapGunShape::Launcher: Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(34), S.Color, 1.2f, Flat, false); break;
+		case EScrapGunShape::Launcher:
+			DrawModel(EScrapModel::Shell, FTransform(FRotator(0, 0, S.Life * 900.f), FVector::ZeroVector, FVector(1.25f)) * Base, P, true);
+			DrawLight(EScrapSprite::Glow, S.Pos - S.Vel.GetSafeNormal() * 34.f, 90, Hot, 0.7f);
+			break;
 		case EScrapGunShape::Saw:
-			Draw(EScrapShape::Cylinder, FTransform(S.Pos), FVector::ZeroVector, FVector(64, 64, 5), S.Color, 0.25f, Flat, false);
-			Draw(EScrapShape::Cube, FTransform(FRotator(0, S.Life * 1400.f, 0), S.Pos), FVector::ZeroVector, FVector(56, 56, 4), Steel, 0.2f, Flat, false);
+			DrawModel(EScrapModel::SawBlade, FTransform(FRotator(0, S.Life * 1700.f, 0), S.Pos, FVector(2.1f)), P, true);
+			Halo(110, 0.18f);
 			break;
 		case EScrapGunShape::Flame:
 		{
 			const float Puff = 20.f + 46.f * FMath::Clamp(1.f - S.Life / 0.36f, 0.f, 1.f);
-			Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(Puff), FLinearColor(1.f, 0.22f + S.Life * 0.6f, 0.03f), 2.2f, Flat, false);
+			const FLinearColor C(1.f, 0.22f + S.Life * 0.6f, 0.03f);
+			Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(Puff * 0.55f), C, 1.6f, NoTurn, false);
+			DrawLight(EScrapSprite::Glow, S.Pos, Puff * 3.4f, C, 0.34f);
 			break;
 		}
 		case EScrapGunShape::Fist: break; // the gun itself does the punching
-		case EScrapGunShape::Needle: Draw(EScrapShape::Cone, Base, FVector::ZeroVector, FVector(9, 9, 40), S.Color, 3.f, FRotator(-90, 0, 0), false); break;
-		case EScrapGunShape::Sniper: Draw(EScrapShape::Cube, Base, FVector(-70, 0, 0), FVector(190, W * 0.8f, W * 0.8f), S.Color, 4.f, Flat, false); break;
-		case EScrapGunShape::Smg: Draw(EScrapShape::Cube, Base, FVector::ZeroVector, FVector(30, 6, 6), S.Color, 2.f, Flat, false); break;
-		default: Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(62, W, W), S.Color, 3.5f, Flat, false); break;
+		case EScrapGunShape::Needle:
+			Draw(EScrapShape::Cone, Base, FVector::ZeroVector, FVector(7, 7, 44), S.Color, 1.6f, FRotator(-90, 0, 0), false);
+			Halo(64, 0.45f);
+			break;
+		case EScrapGunShape::Sniper:
+			Draw(EScrapShape::Cube, Base, FVector(-90, 0, 0), FVector(230, W * 0.6f, W * 0.6f), S.Color, 2.5f, NoTurn, false);
+			Halo(120, 0.6f);
+			break;
+		case EScrapGunShape::Smg: Draw(EScrapShape::Cube, Base, FVector(-8, 0, 0), FVector(44, 4, 4), FLinearColor(1.f, 0.6f, 0.2f), 2.f, NoTurn, false); break;
+		default:
+			Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(64, W * 0.8f, W * 0.8f), S.Color, 2.5f, NoTurn, false);
+			Halo(60, 0.4f);
+			break;
 		}
 	}
 	for (const FScrapHostileShot& S : HostileShots)
 	{
-		const FTransform Base(S.Pos);
-		Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(S.Radius * 2.2f), FLinearColor(1.f, 0.08f, 0.25f), 2.5f, Flat, false);
-		Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(S.Radius * 2.2f, S.Radius * 2.2f, 5) * 1.25f, FLinearColor(1.f, 0.6f, 0.7f), 2.f, Flat, false);
+		const FLinearColor C(1.f, 0.08f, 0.25f);
+		Draw(EScrapShape::Sphere, FTransform(S.Pos), FVector::ZeroVector, FVector(S.Radius * 2.1f), C, 1.4f, NoTurn, false);
+		Draw(EScrapShape::Sphere, FTransform(S.Pos), FVector::ZeroVector, FVector(S.Radius * 2.7f, S.Radius * 2.7f, 5), FLinearColor(1.f, 0.6f, 0.7f), 1.4f, NoTurn, false);
+		DrawLight(EScrapSprite::Glow, S.Pos, S.Radius * 7.f, C, 0.55f);
+		DrawMark(EScrapSprite::Scorch, S.Pos * FVector(1, 1, 0) + FVector(0, 0, 2.5f), S.Radius * 2.2f, FLinearColor::Black, 0.35f); // shows where it is over the floor
 	}
 	for (const FScrapBlast& S : Blasts)
 	{
 		if (!S.bHostile || S.Delay <= 0.05f) continue;
 		const float A = FMath::Clamp(S.Age / S.Delay, 0.f, 1.f);
-		const FTransform Ground(S.Pos);
-		Draw(EScrapShape::Cylinder, Ground, FVector(0, 0, 1.5f), FVector(S.Radius * 2, S.Radius * 2, 2), FLinearColor(0.35f, 0.02f, 0.01f), 0.4f, Flat, false);
-		Draw(EScrapShape::Cylinder, Ground, FVector(0, 0, 3.f), FVector(S.Radius * 2 * A, S.Radius * 2 * A, 2), Danger, 0.9f, Flat, false);
+		DrawMark(EScrapSprite::Danger, S.Pos + FVector(0, 0, 4), S.Radius * 2, Danger, 0.85f, A);
 		if (S.bLobbed)
 		{
 			const FVector At = FMath::Lerp(S.From, S.Pos, A) + FVector(0, 0, FMath::Sin(A * PI) * 620.f);
-			Draw(EScrapShape::Sphere, FTransform(At), FVector::ZeroVector, FVector(46), Dark, 0.f);
-			Draw(EScrapShape::Sphere, FTransform(At), FVector(0, 0, 18), FVector(22), Danger, 4.f, Flat, false);
+			const FVector Way = (S.Pos - S.From) + FVector(0, 0, FMath::Cos(A * PI) * PI * 620.f);
+			FScrapPaint P;
+			P.Paint = FLinearColor(0.10f, 0.08f, 0.09f);
+			DrawModel(EScrapModel::Shell, FTransform(Way.Rotation(), At, FVector(1.7f)), P);
+			DrawLight(EScrapSprite::Glow, At - Way.GetSafeNormal() * 40.f, 130, Hot, 0.8f);
 		}
 	}
 	for (const FScrapRing& R : Rings)
 	{
 		constexpr int32 Pieces = 72;
+		const FLinearColor C(1.f, 0.3f, 0.03f);
 		for (int32 i = 0; i < Pieces; ++i)
 		{
 			const FTransform Base(FRotator(0, 360.f * i / Pieces, 0), R.Pos);
-			Draw(EScrapShape::Cube, Base, FVector(R.Radius, 0, 14), FVector(26, 2 * PI * R.Radius / Pieces * 0.92f, 32), FLinearColor(1.f, 0.3f, 0.03f), 2.f, FRotator(25, 0, 0), false);
+			const float Tall = 26.f + 14.f * FMath::Sin(i * 2.4f + R.Radius * 0.02f);
+			Draw(EScrapShape::Cube, Base, FVector(R.Radius, 0, Tall * 0.45f), FVector(20, 2 * PI * R.Radius / Pieces * 0.9f, Tall), C, 1.4f, FRotator(25, 0, 0), false);
 		}
 	}
 	for (const FScrapFlash& F : Flashes)
 	{
-		const float A = F.Age / 0.22f;
-		// A small fireball plus sparks thrown to the true edge: shows the reach without hiding the view in first person.
-		const float Ball = F.Radius * 0.7f * (A < 0.35f ? A / 0.35f : 1.f - (A - 0.35f) / 0.65f);
-		Draw(EScrapShape::Sphere, FTransform(F.Pos), FVector::ZeroVector, FVector(Ball), F.Color, 1.2f, Flat, false);
-		for (int32 i = 0; i < 12; ++i)
-		{
-			const FTransform Ray(FRotator(0, 30.f * i, 0), F.Pos * FVector(1, 1, 0) + FVector(0, 0, 14));
-			Draw(EScrapShape::Cube, Ray, FVector(F.Radius * (0.35f + 0.65f * A), 0, 0), FVector(F.Radius * 0.4f * (1.f - A), 14, 14), F.Color, 1.5f, Flat, false);
-		}
+		const float A = F.Age / 0.28f;
+		// A small fireball, with a ring on the floor that shows the true reach without hiding the view in first person.
+		const float Ball = F.Radius * 0.62f * (A < 0.3f ? A / 0.3f : 1.f - (A - 0.3f) / 0.7f);
+		Draw(EScrapShape::Sphere, FTransform(F.Pos), FVector::ZeroVector, FVector(Ball), F.Color, 1.2f, NoTurn, false);
+		DrawLight(EScrapSprite::Star, F.Pos, F.Radius * 2.2f, F.Color, 0.9f * (1.f - A), 0.1f);
+		DrawLight(EScrapSprite::Glow, F.Pos, F.Radius * 2.6f, F.Color, 0.6f * (1.f - A));
+	}
+	for (const FScrapWave& W : Waves)
+	{
+		const float A = W.Age / 0.35f;
+		DrawLight(EScrapSprite::Ring, W.Pos, W.Radius * 2.1f * (0.25f + 0.75f * FMath::Sqrt(A)), W.Color, 0.8f * (1.f - A) * FMath::Min(1.f, 330.f / W.Radius), 0.f, true);
 	}
 	for (const FScrapBeam& Beam : Beams)
 	{
-		// Two kinks make a straight box read as lightning.
+		// Kinks make straight boxes read as lightning.
 		const FVector Way = Beam.B - Beam.A;
 		FVector Last = Beam.A;
-		for (int32 i = 1; i <= 3; ++i)
+		constexpr int32 Bends = 5;
+		for (int32 i = 1; i <= Bends; ++i)
 		{
-			const FVector Next = Beam.A + Way * (i / 3.f) + (i < 3 ? FMath::VRand() * 32.f : FVector::ZeroVector);
-			Draw(EScrapShape::Cube, FTransform((Next - Last).Rotation(), (Next + Last) * 0.5f), FVector::ZeroVector, FVector(FVector::Dist(Last, Next), 7, 7), Beam.Color, 6.f, Flat, false);
+			const FVector Next = Beam.A + Way * (static_cast<float>(i) / Bends) + (i < Bends ? FMath::VRand() * 26.f : FVector::ZeroVector);
+			Draw(EScrapShape::Cube, FTransform((Next - Last).Rotation(), (Next + Last) * 0.5f), FVector::ZeroVector, FVector(FVector::Dist(Last, Next), 5, 5), Beam.Color, 2.5f, NoTurn, false);
 			Last = Next;
 		}
+		DrawLight(EScrapSprite::Star, Beam.B, 130, Beam.Color, 0.7f, FMath::FRand());
 	}
 	for (const FScrapDrop& D : Drops)
 	{
-		const FTransform Base(FRotator(0, D.Age * 160.f, 0), D.Pos + FVector(0, 0, FMath::Sin(D.Age * 4.f) * 4.f + 4.f), FVector(D.Value > 1 ? 1.4f : 1.f));
-		if (D.bRepair)
-		{
-			Draw(EScrapShape::Cube, Base, FVector(0, 0, 14), FVector(38, 38, 26), FLinearColor(0.8f, 0.8f, 0.78f), 0.2f, Flat, false);
-			Draw(EScrapShape::Cube, Base, FVector(0, 0, 28), FVector(28, 9, 5), Mend, 2.f, Flat, false);
-			Draw(EScrapShape::Cube, Base, FVector(0, 0, 28), FVector(9, 28, 5), Mend, 2.f, Flat, false);
-			continue;
-		}
-		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, 8), FVector(26, 26, 9), BoltColor, 0.35f, Flat, false);
-		Draw(EScrapShape::Cylinder, Base, FVector(0, 0, -6), FVector(11, 11, 24), BoltColor * 0.7f, 0.25f, Flat, false);
+		const FTransform Base(FRotator(0, D.Age * 160.f, 0), D.Pos + FVector(0, 0, FMath::Sin(D.Age * 4.f) * 4.f + 4.f), FVector(D.Value > 1 ? 1.35f : 1.f));
+		FScrapPaint P;
+		P.Glow = 1.f;
+		DrawModel(D.bRepair ? EScrapModel::RepairKit : EScrapModel::BoltDrop, FTransform(FRotator(D.bRepair ? 0.f : 18.f, 0, 0)) * Base, P, D.bRepair);
+		if (D.bRepair) DrawLight(EScrapSprite::Glow, D.Pos + FVector(0, 0, 22), 150, Mend, 0.4f + 0.12f * FMath::Sin(D.Age * 5.f));
+		else DrawLight(EScrapSprite::Glow, D.Pos, 66, FLinearColor(1.f, 0.5f, 0.06f), 0.28f);
 	}
 	for (const FScrapDebris& D : Debris)
 	{
-		Draw(EScrapShape::Cube, FTransform(D.Rot, D.Pos), FVector::ZeroVector, FVector(D.Size * FMath::Min(1.f, D.Life * 4.f)), D.Color, D.Glow, Flat, false);
+		// Scraps right in front of the eye would look like flying walls.
+		const float Fade = FMath::Min(1.f, D.Life * 4.f) * FMath::Clamp((FVector::Dist(D.Pos, CameraPos) - 120.f) / 260.f, 0.f, 1.f);
+		if (Fade <= 0.f) continue;
+		if (D.Model != EScrapModel::None)
+		{
+			FScrapPaint P;
+			P.Paint = D.Color;
+			DrawModel(D.Model, FTransform(D.Rot, D.Pos, FVector(D.Size / 11.f * Fade)), P);
+		}
+		else if (D.Glow > 0.f) // sparks stretch along their path
+			Draw(EScrapShape::Cube, FTransform(D.Vel.Rotation(), D.Pos), FVector::ZeroVector, FVector(D.Size * (1.f + D.Vel.Size() * 0.004f), D.Size * 0.28f, D.Size * 0.28f) * Fade, D.Color, FMath::Min(D.Glow, 2.f), NoTurn, false);
+		else Draw(EScrapShape::Cube, FTransform(D.Rot, D.Pos), FVector::ZeroVector, FVector(D.Size * 1.7f, D.Size, D.Size) * Fade, D.Color, 0.15f, NoTurn, false);
 	}
+	for (const FScrapPuff& P : Puffs)
+	{
+		const float A = P.Age / P.Life;
+		DrawSmoke(P.Pos, P.Size * 2.4f * (0.6f + 0.8f * A), P.Color, 1.5f * (1.f - A), 0.f);
+	}
+	for (const FScrapScorch& S : Scorches)
+		DrawMark(EScrapSprite::Scorch, S.Pos, S.Radius * 2.f, FLinearColor(0.012f, 0.010f, 0.010f), 0.55f * FMath::Min(1.f, (ScorchSeconds - S.Age) * 0.5f), S.Turn);
 	for (const FScrapMarker& M : Markers)
 	{
 		const float A = M.Age / FMath::Max(0.05f, B.SpawnWarningSeconds);
-		const FTransform Base(FRotator(0, 45.f + A * 90.f, 0), M.Pos + FVector(0, 0, 3));
-		const float Big = B.Enemies[M.Type].Radius / 48.f * (M.bElite ? B.EliteScale : 1.f);
-		const float Len = FMath::Lerp(50.f, 130.f, A) * Big;
-		const FLinearColor C = M.bElite ? FLinearColor(1.f, 0.05f, 0.7f) : Danger;
-		const float Blink = 0.8f + 1.4f * FMath::Abs(FMath::Sin(A * 12.f));
-		Draw(EScrapShape::Cube, Base, FVector::ZeroVector, FVector(Len, 16 * Big, 4), C, Blink, Flat, false);
-		Draw(EScrapShape::Cube, Base, FVector::ZeroVector, FVector(16 * Big, Len, 4), C, Blink, Flat, false);
+		const float Big = B.Enemies[M.Type].Radius * (M.bElite ? B.EliteScale : 1.f);
+		DrawMark(EScrapSprite::Target, M.Pos + FVector(0, 0, 3.5f), Big * 3.4f + 40.f, M.bElite ? ElitePink : Danger, 0.75f + 0.25f * FMath::Sin(A * 26.f), A);
 	}
+	// Halos round the corner lamps.
+	const float Corner = B.ArenaHalfSize + 70.f;
+	for (int32 i = 0; i < 4; ++i)
+		DrawLight(EScrapSprite::Glow, FVector(i & 1 ? Corner : -Corner, i & 2 ? Corner : -Corner, 424), 900, FLinearColor(1.f, 0.55f, 0.2f), 0.36f);
 }
 
 void AScrapSwarm::FlushBatches()
 {
-	static const TCHAR* Paths[] = {
-		TEXT("/Engine/BasicShapes/Cube.Cube"), TEXT("/Engine/BasicShapes/Sphere.Sphere"),
-		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), TEXT("/Engine/BasicShapes/Cone.Cone") };
+	static const TCHAR* Shapes[] = { TEXT("Cube"), TEXT("Sphere"), TEXT("Cylinder"), TEXT("Cone") };
+	auto Material = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name)); };
+	auto Basic = [](const TCHAR* Name) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Name, Name)); };
 
 	for (int32 i = 0; i < Batches.Num(); ++i)
 	{
-		UInstancedStaticMeshComponent* C = Instances[i];
 		FBatch& Batch = Batches[i];
-		if (!C->GetStaticMesh())
-		{
-			C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Paths[i / 2]));
-			C->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_ScrapInstanced.M_ScrapInstanced")));
-		}
-		// The instance count only grows. Spares are parked at zero size, which avoids rebuilding every frame.
 		const int32 Needed = Batch.Transforms.Num();
+		UInstancedStaticMeshComponent* C = Instances[i];
+		if (!C)
+		{
+			if (Needed == 0) continue; // made the first time it is needed
+			C = NewObject<UInstancedStaticMeshComponent>(this);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetGenerateOverlapEvents(false);
+			C->SetCanEverAffectNavigation(false);
+			C->SetCastShadow(i < LightBatch && i % 2 == 1);
+			C->SetNumCustomDataFloats(FloatsIn(i));
+			const bool bShape = i < NumShapes * 2, bSprite = i >= LightBatch;
+			C->SetStaticMesh(bShape ? Basic(Shapes[i / 2]) : bSprite ? Basic(TEXT("Plane")) : ScrapModels::Load(ScrapModels::Name(static_cast<EScrapModel>(i / 2 - NumShapes))));
+			C->SetMaterial(0, Material(bShape ? TEXT("M_ScrapInstanced") : i == LightBatch ? TEXT("M_ScrapLight") : i == MarkBatch ? TEXT("M_ScrapMark") : TEXT("M_ScrapModel")));
+			C->SetTranslucentSortPriority(i == LightBatch ? 1 : 0);
+			C->SetupAttachment(RootComponent);
+			C->RegisterComponent();
+			Instances[i] = C;
+		}
+		if (C->IsVisible() != (Needed > 0)) C->SetVisibility(Needed > 0);
+		if (Needed == 0) continue;
+
+		// The instance count only grows. Spares are parked at zero size, which avoids rebuilding every frame.
 		if (C->GetInstanceCount() < Needed)
 		{
 			TArray<FTransform> Extra;
-			Extra.Init(FTransform(FQuat::Identity, Hidden, FVector::ZeroVector), FMath::Max(64, Needed - C->GetInstanceCount()));
+			Extra.Init(FTransform(FQuat::Identity, Hidden, FVector::ZeroVector), FMath::Max(8, FMath::Max(Needed - C->GetInstanceCount(), C->GetInstanceCount() / 2)));
 			C->AddInstances(Extra, false, true, false);
 		}
-		const int32 Count = C->GetInstanceCount();
+		const int32 Count = C->GetInstanceCount(), Floats = FloatsIn(i);
 		while (Batch.Transforms.Num() < Count) Batch.Transforms.Add(FTransform(FQuat::Identity, Hidden, FVector::ZeroVector));
-		if (Count > 0)
-		{
-			for (int32 k = 0; k < Needed; ++k) C->SetCustomData(k, MakeArrayView(&Batch.Data[k * DataFloats], DataFloats), false);
-			C->BatchUpdateInstancesTransforms(0, Batch.Transforms, true, true, true);
-		}
+		for (int32 k = 0; k < Needed; ++k) C->SetCustomData(k, MakeArrayView(&Batch.Data[k * Floats], Floats), false);
+		// Not marked dirty: that would rebuild the whole component. The new positions are sent on their own.
+		C->BatchUpdateInstancesTransforms(0, Batch.Transforms, true, false, true);
 		Batch.Transforms.Reset();
 		Batch.Data.Reset();
 	}
