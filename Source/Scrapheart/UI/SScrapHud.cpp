@@ -1,0 +1,181 @@
+#include "UI/SScrapHud.h"
+#include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/DrawElements.h"
+#include "ScrapBalance.h"
+#include "ScrapController.h"
+#include "ScrapGameMode.h"
+#include "ScrapPlayer.h"
+#include "ScrapRun.h"
+#include "ScrapSwarm.h"
+#include "UI/ScrapStyle.h"
+
+namespace
+{
+	/** Small helper so the paint code reads as a list of shapes. */
+	struct FPainter
+	{
+		const FGeometry& Geo;
+		FSlateWindowElementList& Out;
+		int32 Layer;
+
+		void Box(const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Color, float Angle = 0.f) const
+		{
+			if (Size.X <= 0 || Size.Y <= 0) return;
+			const FPaintGeometry P = Geo.ToPaintGeometry(FVector2f(Size), FSlateLayoutTransform(FVector2f(Pos)));
+			if (Angle == 0.f) FSlateDrawElement::MakeBox(Out, Layer, P, ScrapStyle::White(), ESlateDrawEffect::None, Color);
+			else FSlateDrawElement::MakeRotatedBox(Out, Layer, P, ScrapStyle::White(), ESlateDrawEffect::None, FMath::DegreesToRadians(Angle), TOptional<FVector2f>(), FSlateDrawElement::RelativeToElement, Color);
+		}
+		/** AlignX: 0 left, 0.5 centre, 1 right. */
+		void Text(const FString& S, FVector2D Pos, int32 Size, const FLinearColor& Color, float AlignX = 0.f, bool bBold = true) const
+		{
+			const FSlateFontInfo Font = ScrapStyle::Font(Size, bBold);
+			const FVector2D Extent = FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(S, Font);
+			Pos.X -= Extent.X * AlignX;
+			auto Put = [&](const FVector2D& At, const FLinearColor& C)
+			{
+				FSlateDrawElement::MakeText(Out, Layer, Geo.ToPaintGeometry(FVector2f(Extent), FSlateLayoutTransform(FVector2f(At))), S, Font, ESlateDrawEffect::None, C);
+			};
+			Put(Pos + FVector2D(2, 2), FLinearColor(0, 0, 0, 0.7f * Color.A));
+			Put(Pos, Color);
+		}
+	};
+}
+
+void SScrapHud::Construct(const FArguments&, TWeakObjectPtr<AScrapController> InController)
+{
+	Controller = InController;
+	SetVisibility(EVisibility::HitTestInvisible);
+	ForceVolatile(true);
+}
+
+int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const
+{
+	const AScrapController* PC = Controller.Get();
+	const AScrapGameMode* Game = PC ? PC->GetWorld()->GetAuthGameMode<AScrapGameMode>() : nullptr;
+	const AScrapPlayer* Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
+	if (!Game || !Player || !Game->GetRun() || !Game->GetSwarm()) return Layer;
+	const EScrapPhase Phase = Game->GetPhase();
+	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop) return Layer;
+
+	const UScrapRun& Run = *Game->GetRun();
+	const AScrapSwarm& Swarm = *Game->GetSwarm();
+	const UScrapBalance& B = UScrapBalance::Get();
+	const FVector2D Size = Geo.GetLocalSize();
+	const FVector2D Mid = Size * 0.5f;
+	FPainter P{ Geo, Out, Layer };
+
+	int32 ViewX = 0, ViewY = 0;
+	PC->GetViewportSize(ViewX, ViewY);
+	auto ToScreen = [&](const FVector& World, FVector2D& Screen)
+	{
+		if (ViewX <= 0 || ViewY <= 0 || !PC->ProjectWorldLocationToScreen(World, Screen, true)) return false;
+		Screen *= Size / FVector2D(ViewX, ViewY);
+		return true;
+	};
+
+	// Red edges when hurt or nearly dead.
+	const float Danger = Run.HP > 0.f && Run.HP < Run.GetMaxHP() * 0.3f ? 0.25f + 0.1f * FMath::Sin(Game->GetWorld()->GetRealTimeSeconds() * 6.f) : 0.f;
+	const float Edge = FMath::Max(Player->HurtFlash * 0.65f, Danger);
+	if (Edge > 0.01f)
+	{
+		const FLinearColor On(0.8f, 0.02f, 0.01f, Edge), Off(0.8f, 0.02f, 0.01f, 0.f);
+		for (const EOrientation O : { Orient_Vertical, Orient_Horizontal })
+		{
+			const FVector2f Along = O == Orient_Vertical ? FVector2f(Size.X, 0) : FVector2f(0, Size.Y);
+			TArray<FSlateGradientStop> Stops = {
+				FSlateGradientStop(FVector2f::ZeroVector, On), FSlateGradientStop(Along * 0.22f, Off),
+				FSlateGradientStop(Along * 0.78f, Off), FSlateGradientStop(Along, On) };
+			FSlateDrawElement::MakeGradient(Out, Layer, Geo.ToPaintGeometry(), Stops, O);
+		}
+	}
+	++P.Layer;
+
+	// Health bars over wounded enemies.
+	for (const FScrapEnemy& E : Swarm.GetEnemies())
+	{
+		FVector2D At;
+		if (E.HP >= E.MaxHP || !ToScreen(E.Pos + FVector(0, 0, B.Enemies[E.Type].Height + 25.f), At)) continue;
+		P.Box(At - FVector2D(23, 3), FVector2D(46, 7), FLinearColor(0, 0, 0, 0.7f));
+		P.Box(At - FVector2D(22, 2), FVector2D(44 * FMath::Clamp(E.HP / E.MaxHP, 0.f, 1.f), 5), ScrapStyle::Orange);
+	}
+	++P.Layer;
+	for (const FScrapPop& Pop : Swarm.GetPops())
+	{
+		FVector2D At;
+		if (!ToScreen(Pop.Pos, At)) continue;
+		FLinearColor C = Pop.Color;
+		C.A = FMath::Clamp(2.4f - Pop.Age * 3.4f, 0.f, 1.f);
+		P.Text(Pop.Text, At, FMath::RoundToInt(17 * Pop.Scale), C, 0.5f);
+	}
+	++P.Layer;
+
+	if (Phase == EScrapPhase::GameOver || Phase == EScrapPhase::Victory) return P.Layer;
+
+	// Health, top left.
+	const float Fill = FMath::Clamp(Run.HP / Run.GetMaxHP(), 0.f, 1.f);
+	P.Box(FVector2D(32, 32), FVector2D(348, 44), ScrapStyle::Panel);
+	P.Box(FVector2D(38, 38), FVector2D(336, 32), FLinearColor(0.12f, 0.02f, 0.02f, 1.f));
+	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), FMath::Lerp(ScrapStyle::Red, ScrapStyle::Teal, Fill));
+	++P.Layer;
+	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Run.HP), FMath::RoundToInt(Run.GetMaxHP())), FVector2D(206, 40), 17, ScrapStyle::Cream, 0.5f);
+	P.Text(FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 86), 24, ScrapStyle::Gold);
+
+	// Round and timer, top centre.
+	const bool bHurry = Phase == EScrapPhase::Combat && Game->GetTimeLeft() <= 5.f;
+	P.Text(FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
+	P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
+	P.Text(Player->IsFirstPerson() ? TEXT("V  top-down      Hold left mouse  fire      Space  jump      Esc  pause") : TEXT("V  first person      WASD  move      Guns fire on their own      Esc  pause"),
+		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
+
+	if (Phase == EScrapPhase::RoundClear) P.Text(TEXT("ROUND CLEARED"), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Gold, 0.5f);
+	else if (Game->GetPhaseTime() < 1.4f) P.Text(FString::Printf(TEXT("ROUND %d"), Game->GetRound()), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Cream, 0.5f);
+
+	// Direction of the last hit.
+	if (Player->HurtFlash > 0.05f)
+	{
+		const float A = FMath::DegreesToRadians(Player->HurtAngle);
+		const FVector2D At = Mid + FVector2D(FMath::Sin(A), -FMath::Cos(A)) * 150.f;
+		P.Box(At - FVector2D(34, 5), FVector2D(68, 10), ScrapStyle::Red.CopyWithNewOpacity(Player->HurtFlash), Player->HurtAngle);
+	}
+
+	if (Player->IsFirstPerson())
+	{
+		// Crosshair, with ticks that flash on a hit.
+		const FLinearColor C(1, 1, 1, 0.9f);
+		P.Box(Mid - FVector2D(1.5, 1.5), FVector2D(3, 3), C);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FVector2D Dir = i == 0 ? FVector2D(1, 0) : i == 1 ? FVector2D(-1, 0) : i == 2 ? FVector2D(0, 1) : FVector2D(0, -1);
+			const FVector2D Bar = Dir.X != 0 ? FVector2D(9, 2.5) : FVector2D(2.5, 9);
+			P.Box(Mid + Dir * 13.f - Bar * 0.5f, Bar, C);
+		}
+		const float Mark = FMath::Max(Player->HitMarker, Player->KillMarker);
+		if (Mark > 0.02f)
+		{
+			const FLinearColor M = (Player->KillMarker > 0.02f ? ScrapStyle::Orange : FLinearColor::White).CopyWithNewOpacity(Mark);
+			for (const float Sx : { -1.f, 1.f })
+				for (const float Sy : { -1.f, 1.f })
+					P.Box(Mid + FVector2D(Sx, Sy) * 19.f - FVector2D(7, 1.5), FVector2D(14, 3), M, Sx * Sy * 45.f);
+		}
+
+		// Radar, turned so that up is forward.
+		const float R = 92.f, Reach = 1700.f;
+		const FVector2D Center(Size.X - R - 34, R + 34);
+		FSlateDrawElement::MakeBox(Out, P.Layer, Geo.ToPaintGeometry(FVector2f(R * 2, R * 2), FSlateLayoutTransform(FVector2f(Center - FVector2D(R, R)))), ScrapStyle::RadarDisc(), ESlateDrawEffect::None, FLinearColor::White);
+		++P.Layer;
+		const FRotator Inverse(0, -PC->GetControlRotation().Yaw, 0);
+		auto Dot = [&](const FVector& World, const FLinearColor& Color, float S)
+		{
+			const FVector Rel = Inverse.RotateVector((World - Player->GetActorLocation()) * FVector(1, 1, 0));
+			FVector2D V = FVector2D(Rel.Y, -Rel.X) / Reach * R;
+			if (V.Size() > R - 7) V = V.GetSafeNormal() * (R - 7);
+			P.Box(Center + V - FVector2D(S, S) * 0.5f, FVector2D(S, S), Color);
+		};
+		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, ScrapStyle::Gold, 4);
+		for (const FScrapEnemy& E : Swarm.GetEnemies()) Dot(E.Pos, ScrapStyle::Red, 7);
+		P.Box(Center - FVector2D(4, 4), FVector2D(8, 8), ScrapStyle::Teal, 45.f);
+	}
+	return P.Layer;
+}

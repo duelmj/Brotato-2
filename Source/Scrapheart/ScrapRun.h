@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScrapTypes.h"
+#include "Math/RandomStream.h"
 #include "UObject/Object.h"
 #include "ScrapRun.generated.h"
 

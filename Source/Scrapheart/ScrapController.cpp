@@ -1,0 +1,167 @@
+#include "ScrapController.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Framework/Application/SlateApplication.h"
+#include "HAL/IConsoleManager.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "ScrapBalance.h"
+#include "ScrapGameMode.h"
+#include "ScrapPlayer.h"
+#include "UI/SScrapRoot.h"
+
+AScrapPlayer* AScrapController::GetScrapPlayer() const { return Cast<AScrapPlayer>(GetPawn()); }
+
+void AScrapController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+	Mapping = NewObject<UInputMappingContext>(this);
+
+	auto NewAction = [this](const TCHAR* Name, EInputActionValueType Type)
+	{
+		UInputAction* A = NewObject<UInputAction>(this, Name);
+		A->ValueType = Type;
+		Actions.Add(A);
+		return A;
+	};
+	UInputAction* MoveAction = NewAction(TEXT("Move"), EInputActionValueType::Axis2D);
+	UInputAction* LookAction = NewAction(TEXT("Look"), EInputActionValueType::Axis2D);
+	UInputAction* FireAction = NewAction(TEXT("Fire"), EInputActionValueType::Boolean);
+	UInputAction* JumpAction = NewAction(TEXT("Jump"), EInputActionValueType::Boolean);
+	UInputAction* ViewAction = NewAction(TEXT("ToggleView"), EInputActionValueType::Boolean);
+	UInputAction* PauseAction = NewAction(TEXT("Pause"), EInputActionValueType::Boolean);
+
+	auto MapDirection = [this, MoveAction](FKey Key, bool bVertical, bool bNegative)
+	{
+		FEnhancedActionKeyMapping& M = Mapping->MapKey(MoveAction, Key);
+		if (bVertical) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Mapping));
+		if (bNegative) M.Modifiers.Add(NewObject<UInputModifierNegate>(Mapping));
+	};
+	MapDirection(EKeys::W, true, false);
+	MapDirection(EKeys::Up, true, false);
+	MapDirection(EKeys::S, true, true);
+	MapDirection(EKeys::Down, true, true);
+	MapDirection(EKeys::D, false, false);
+	MapDirection(EKeys::Right, false, false);
+	MapDirection(EKeys::A, false, true);
+	MapDirection(EKeys::Left, false, true);
+	Mapping->MapKey(LookAction, EKeys::Mouse2D);
+	Mapping->MapKey(FireAction, EKeys::LeftMouseButton);
+	Mapping->MapKey(JumpAction, EKeys::SpaceBar);
+	Mapping->MapKey(ViewAction, EKeys::V);
+	Mapping->MapKey(PauseAction, EKeys::Escape);
+	Mapping->MapKey(PauseAction, EKeys::P);
+
+	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(InputComponent);
+	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AScrapController::OnMove);
+	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AScrapController::OnLook);
+	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AScrapController::OnFire);
+	Input->BindAction(FireAction, ETriggerEvent::Completed, this, &AScrapController::OnFire);
+	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AScrapController::OnJumpPressed);
+	Input->BindAction(ViewAction, ETriggerEvent::Started, this, &AScrapController::OnToggleView);
+	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AScrapController::OnPausePressed);
+
+	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+	{
+		S->AddMappingContext(Mapping, 0);
+	}
+}
+
+void AScrapController::BeginPlay()
+{
+	Super::BeginPlay();
+	if (GetWorld()->GetGameViewport())
+	{
+		SAssignNew(Root, SScrapRoot).Controller(this);
+		GetWorld()->GetGameViewport()->AddViewportWidgetContent(Root.ToSharedRef(), 10);
+	}
+	OnPhaseChanged();
+}
+
+void AScrapController::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Root && GetWorld()->GetGameViewport()) GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Root.ToSharedRef());
+	Root.Reset();
+	Super::EndPlay(Reason);
+}
+
+void AScrapController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	UpdateRenderScale();
+}
+
+/** Draw at a fixed height and scale up, so a 4K screen does not swamp a small graphics chip. */
+void AScrapController::UpdateRenderScale()
+{
+	int32 X = 0, Y = 0;
+	GetViewportSize(X, Y);
+	if (Y <= 0 || Y == LastViewHeight) return;
+	LastViewHeight = Y;
+	if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+	{
+		Var->Set(FMath::Clamp(100.f * UScrapBalance::Get().TargetRenderHeight / Y, 25.f, 100.f), ECVF_SetByGameOverride);
+	}
+}
+
+bool AScrapController::CanAct() const
+{
+	const AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
+	return Game && !bPauseMenu && GetScrapPlayer() && (Game->GetPhase() == EScrapPhase::Combat || Game->GetPhase() == EScrapPhase::RoundClear);
+}
+
+void AScrapController::OnMove(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Move(Value.Get<FVector2D>()); }
+void AScrapController::OnLook(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Look(Value.Get<FVector2D>()); }
+void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanAct() && Value.Get<bool>()); }
+void AScrapController::OnJumpPressed() { if (CanAct()) GetScrapPlayer()->Jump(); }
+void AScrapController::OnToggleView() { if (CanAct()) GetScrapPlayer()->ToggleView(); }
+void AScrapController::OnPausePressed() { if (CanAct()) SetPauseMenu(true); }
+
+void AScrapController::SetPauseMenu(bool bOpen)
+{
+	if (bPauseMenu == bOpen) return;
+	bPauseMenu = bOpen;
+	SetPause(bOpen);
+	UpdateInputMode();
+	if (Root) Root->Rebuild();
+}
+
+void AScrapController::OnPhaseChanged()
+{
+	if (bPauseMenu)
+	{
+		bPauseMenu = false;
+		SetPause(false);
+	}
+	UpdateInputMode();
+	if (Root) Root->Rebuild();
+}
+
+void AScrapController::UpdateInputMode()
+{
+	FlushPressedKeys();
+	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(false);
+	if (CanAct())
+	{
+		SetShowMouseCursor(false);
+		SetInputMode(FInputModeGameOnly());
+	}
+	else
+	{
+		SetShowMouseCursor(true);
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		if (Root) Mode.SetWidgetToFocus(Root);
+		SetInputMode(Mode);
+	}
+}
+
+void AScrapController::QuitGame()
+{
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
