@@ -30,7 +30,11 @@ UENUM()
 enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory };
 
 UENUM()
-enum class EScrapOfferKind : uint8 { Weapon, Item, Upgrade };
+enum class EScrapOfferKind : uint8 { Weapon, Item, Upgrade, Special };
+
+/** What a special does once it is charged. */
+UENUM()
+enum class EScrapSpecial : uint8 { Bomb, Shield, Speed, Stun, Overclock };
 
 UENUM()
 enum class EScrapBuyResult : uint8 { Bought, Combined, NotEnoughBolts, WeaponsFull, Unavailable };
@@ -99,6 +103,37 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> Mods;
 };
 
+/** A power that charges as you deal damage. A run can own one. */
+USTRUCT()
+struct FScrapSpecialDef
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Special") FName Id;
+	UPROPERTY(EditAnywhere, Category = "Special") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Special") FString Description;
+	UPROPERTY(EditAnywhere, Category = "Special") EScrapSpecial Kind = EScrapSpecial::Bomb;
+	/** Seconds it lasts. */
+	UPROPERTY(EditAnywhere, Category = "Special") float Duration = 0.f;
+	/** Extra move or attack speed, in percent. */
+	UPROPERTY(EditAnywhere, Category = "Special") float Power = 0.f;
+	/** Multiplies the damage each round asks for. */
+	UPROPERTY(EditAnywhere, Category = "Special") float ChargeScale = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Special") int32 Price = 40;
+	UPROPERTY(EditAnywhere, Category = "Special") FString Picture;
+	UPROPERTY(EditAnywhere, Category = "Special") FLinearColor Color = FLinearColor::White;
+};
+
+/** Multipliers for everything the enemies do. 1 leaves them alone. */
+USTRUCT()
+struct FScrapDifficulty
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float EnemyHP = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float EnemyDamage = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float EnemySpeed = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float EnemyCount = 1.f;
+};
+
 USTRUCT()
 struct FScrapCharacterDef
 {
@@ -130,6 +165,14 @@ struct FScrapEnemyDef
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, Category = "Enemy") FName Id;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Enemy") FString Description;
+	/** Below 1, another enemy from the round often comes instead. */
+	UPROPERTY(EditAnywhere, Category = "Enemy") float SpawnChance = 1.f;
+	/** Most of this kind in the arena at once. 0 = no limit. */
+	UPROPERTY(EditAnywhere, Category = "Enemy") int32 MaxAlive = 0;
+	/** Healers only: share of its health each friend gets back, and how far it reaches. */
+	UPROPERTY(EditAnywhere, Category = "Enemy") float HealFraction = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Enemy") float HealRadius = 450.f;
 	UPROPERTY(EditAnywhere, Category = "Enemy") float HP = 10.f;
 	UPROPERTY(EditAnywhere, Category = "Enemy") float HPPerRound = 2.f;
 	UPROPERTY(EditAnywhere, Category = "Enemy") float Damage = 1.f;
@@ -164,6 +207,8 @@ struct FScrapRoundDef
 	UPROPERTY(EditAnywhere, Category = "Round") TArray<FName> Enemies;
 	UPROPERTY(EditAnywhere, Category = "Round") int32 Elites = 0;
 	UPROPERTY(EditAnywhere, Category = "Round") FName Boss;
+	/** Damage that charges a special once. */
+	UPROPERTY(EditAnywhere, Category = "Round") float SpecialDamage = 1000.f;
 };
 
 struct FScrapOffer

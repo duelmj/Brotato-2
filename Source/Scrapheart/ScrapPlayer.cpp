@@ -56,15 +56,11 @@ void AScrapPlayer::ResetForRound()
 	Shake = 0.f;
 }
 
-void AScrapPlayer::ToggleView()
-{
-	bFirstPerson = !bFirstPerson;
-	if (bFirstPerson && Controller) Controller->SetControlRotation(FRotator(0, BodyYaw, 0));
-}
-
 void AScrapPlayer::SetFirstPerson(bool bOn)
 {
-	if (bFirstPerson != bOn) ToggleView();
+	if (bFirstPerson == bOn) return;
+	bFirstPerson = bOn;
+	if (bFirstPerson && Controller) Controller->SetControlRotation(FRotator(0, BodyYaw, 0));
 }
 
 void AScrapPlayer::Move(const FVector2D& Axis)
@@ -254,7 +250,6 @@ void AScrapPlayer::TickWeapons(float Dt)
 			Dir = (Aim - From).GetSafeNormal();
 			GunAims[i] = Dir.Rotation();
 			Muzzle = From + Dir * 38.f;
-			if (!bAuto && !bFireHeld) continue;
 		}
 		if (Cooldowns[i] > 0.f) continue;
 		Cooldowns[i] = W->Cooldown * Run->GetCooldownMultiplier() * FMath::FRandRange(0.95f, 1.05f);

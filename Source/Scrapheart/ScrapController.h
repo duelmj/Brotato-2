@@ -39,7 +39,7 @@ private:
 	void OnToggleAutoFire();
 	void OnFire(const FInputActionValue& Value);
 	void OnJumpPressed();
-	void OnToggleView();
+	void OnUseSpecial();
 	void OnPausePressed();
 	void UpdateInputMode();
 	void UpdateRenderScale();

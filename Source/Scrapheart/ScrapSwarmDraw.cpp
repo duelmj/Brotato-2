@@ -2,6 +2,9 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "ScrapBalance.h"
+#include "ScrapGameMode.h"
+#include "ScrapPlayer.h"
+#include "ScrapRun.h"
 #include "ScrapSwarm.h"
 #include "UI/ScrapStyle.h"
 
@@ -285,6 +288,29 @@ void AScrapSwarm::DrawEverything()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	for (const FScrapEnemy& E : Enemies) DrawEnemy(E);
+
+	// Whatever special is running.
+	const UScrapRun* Run = Game->GetRun();
+	if (BombFall > 0.f)
+	{
+		const float Left = BombFall / BombFallSeconds;
+		FScrapPaint P;
+		P.Paint = FLinearColor(0.75f, 0.06f, 0.03f);
+		P.Accent = Hot;
+		P.Glow = 2.f;
+		DrawModel(EScrapModel::BombBody, FTransform(FRotator(180, 0, Left * 300.f), BombPos + FVector(0, 0, 260.f + 1500.f * Left), FVector(3.2f)), P);
+		DrawMark(EScrapSprite::Danger, BombPos + FVector(0, 0, 3), 700.f, Danger, 0.9f, 1.f - Left);
+	}
+	if (const FScrapSpecialDef* S = Run->SpecialLeft > 0.f ? Run->GetSpecial() : nullptr)
+	{
+		const FVector Me = Player->GetActorLocation();
+		const float Fade = FMath::Min(1.f, Run->SpecialLeft * 2.f), Beat = 0.5f + 0.5f * FMath::Sin(Run->SpecialLeft * 9.f);
+		DrawLight(EScrapSprite::Ring, FVector(Me.X, Me.Y, 5.f), 230.f + 20.f * Beat, S->Color, 0.8f * Fade, 0.f, true);
+		if (!Player->IsFirstPerson()) DrawLight(EScrapSprite::Glow, Me, 300.f, S->Color, (0.3f + 0.12f * Beat) * Fade);
+		if (S->Kind == EScrapSpecial::Stun)
+			for (const FScrapEnemy& E : Enemies)
+				if (DefOf(E).Brain != EScrapBrain::Boss) DrawLight(EScrapSprite::Star, E.Pos + FVector(0, 0, HeightOf(E) + 12.f), RadiusOf(E) * (1.3f + 0.5f * FMath::Sin(Run->SpecialLeft * 14.f + E.Uid)), S->Color, 0.8f * Fade);
+	}
 
 	for (const FScrapShot& S : Shots)
 	{

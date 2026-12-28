@@ -16,6 +16,7 @@ public:
 	const FScrapWeaponDef* FindWeapon(FName Id) const;
 	const FScrapItemDef* FindItem(FName Id) const;
 	const FScrapCharacterDef* FindCharacter(FName Id) const;
+	const FScrapSpecialDef* FindSpecial(FName Id) const;
 	int32 FindEnemyIndex(FName Id) const;
 	/** Reads a per-tier list, repeating the last value if it is short. */
 	static float ForTier(const TArray<float>& Values, int32 Tier);
@@ -47,11 +48,16 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float WeaponSellFraction = 0.4f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopWeaponChance = 0.25f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopUpgradeChance = 0.35f;
+	/** Chance for each card to offer a special, until one is owned. */
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopSpecialChance = 0.12f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<FScrapTierChance> TierChances;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierDamage;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierPrice;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> UpgradeTierScale;
 
+	/** The view is fixed for a whole run, so each can have its own difficulty. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") FScrapDifficulty FirstPersonDifficulty;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") FScrapDifficulty OverheadDifficulty;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnWarningSeconds = 0.9f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnMinPlayerDistance = 650.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyAttackCooldown = 0.8f;
@@ -70,6 +76,7 @@ public:
 
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapWeaponDef> Weapons;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapItemDef> Items;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapSpecialDef> Specials;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapCharacterDef> Characters;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapEnemyDef> Enemies;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapRoundDef> Rounds;

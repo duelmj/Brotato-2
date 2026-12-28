@@ -19,7 +19,7 @@ public:
 	virtual void OnJumped_Implementation() override;
 	virtual void Landed(const FHitResult& Hit) override;
 
-	void ToggleView();
+	/** Chosen before a run and kept until it ends. */
 	void SetFirstPerson(bool bOn);
 	bool IsFirstPerson() const { return bFirstPerson; }
 	void Move(const FVector2D& Axis);

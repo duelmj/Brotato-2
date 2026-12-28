@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.9",
 	"Category": "Games",
-	"Description": "Scrapheart: a first person / top-down arena survival roguelite.",
+	"Description": "Rise of the Clankers: a first person / overhead arena survival roguelite.",
 	"Modules": [
 		{ "Name": "Scrapheart", "Type": "Runtime", "LoadingPhase": "Default" }
 	],

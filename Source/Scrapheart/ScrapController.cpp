@@ -41,7 +41,7 @@ void AScrapController::SetupInputComponent()
 	UInputAction* AutoAction = NewAction(TEXT("ToggleAutoFire"), EInputActionValueType::Boolean);
 	UInputAction* FireAction = NewAction(TEXT("Fire"), EInputActionValueType::Boolean);
 	UInputAction* JumpAction = NewAction(TEXT("Jump"), EInputActionValueType::Boolean);
-	UInputAction* ViewAction = NewAction(TEXT("ToggleView"), EInputActionValueType::Boolean);
+	UInputAction* SpecialAction = NewAction(TEXT("UseSpecial"), EInputActionValueType::Boolean);
 	UInputAction* PauseAction = NewAction(TEXT("Pause"), EInputActionValueType::Boolean);
 
 	auto MapDirection = [this, MoveAction](FKey Key, bool bVertical, bool bNegative)
@@ -61,7 +61,8 @@ void AScrapController::SetupInputComponent()
 	Mapping->MapKey(LookAction, EKeys::Mouse2D);
 	Mapping->MapKey(FireAction, EKeys::LeftMouseButton);
 	Mapping->MapKey(JumpAction, EKeys::SpaceBar);
-	Mapping->MapKey(ViewAction, EKeys::V);
+	Mapping->MapKey(SpecialAction, EKeys::Q);
+	Mapping->MapKey(SpecialAction, EKeys::RightMouseButton);
 	Mapping->MapKey(PauseAction, EKeys::Escape);
 	Mapping->MapKey(PauseAction, EKeys::P);
 	Mapping->MapKey(AutoAction, EKeys::LeftShift);
@@ -73,7 +74,8 @@ void AScrapController::SetupInputComponent()
 	Mapping->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
 	Mapping->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
 	Mapping->MapKey(JumpAction, EKeys::Gamepad_LeftShoulder);
-	Mapping->MapKey(ViewAction, EKeys::Gamepad_FaceButton_Top);
+	Mapping->MapKey(SpecialAction, EKeys::Gamepad_FaceButton_Top);
+	Mapping->MapKey(SpecialAction, EKeys::Gamepad_RightShoulder);
 	Mapping->MapKey(AutoAction, EKeys::Gamepad_FaceButton_Left);
 	Mapping->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
 
@@ -85,7 +87,7 @@ void AScrapController::SetupInputComponent()
 	Input->BindAction(FireAction, ETriggerEvent::Triggered, this, &AScrapController::OnFire);
 	Input->BindAction(FireAction, ETriggerEvent::Completed, this, &AScrapController::OnFire);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AScrapController::OnJumpPressed);
-	Input->BindAction(ViewAction, ETriggerEvent::Started, this, &AScrapController::OnToggleView);
+	Input->BindAction(SpecialAction, ETriggerEvent::Started, this, &AScrapController::OnUseSpecial);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AScrapController::OnPausePressed);
 
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
@@ -160,7 +162,7 @@ void AScrapController::OnLookStick(const FInputActionValue& Value) { if (CanAct(
 
 void AScrapController::OnToggleAutoFire()
 {
-	if (!CanAct()) return;
+	if (!CanAct() || !GetScrapPlayer()->IsFirstPerson()) return; // from above, guns always fire themselves
 	UScrapSave& Save = UScrapSave::Get();
 	Save.bAutoFire = !Save.bAutoFire;
 	Save.Store();
@@ -183,7 +185,7 @@ void AScrapController::SetUsingPad(bool bPad)
 
 void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanAct() && Value.Get<bool>()); }
 void AScrapController::OnJumpPressed() { if (CanAct()) GetScrapPlayer()->Jump(); }
-void AScrapController::OnToggleView() { if (CanAct()) { GetScrapPlayer()->ToggleView(); AScrapAudio::Play(this, "Dodge", nullptr, 0.5f, 0.8f); } }
+void AScrapController::OnUseSpecial() { if (CanAct()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->UseSpecial(); }
 void AScrapController::OnPausePressed() { if (CanAct()) SetPauseMenu(true); }
 
 void AScrapController::SetPauseMenu(bool bOpen)

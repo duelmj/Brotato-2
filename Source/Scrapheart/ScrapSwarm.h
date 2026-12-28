@@ -168,6 +168,10 @@ public:
 	void Puff(const FVector& Pos, int32 Count, float Force, float Size, const FLinearColor& Color = FLinearColor(0.085f, 0.075f, 0.075f));
 	void Shockwave(const FVector& Pos, float Radius, const FLinearColor& Color);
 	void Pop(const FVector& Pos, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
+	/** A bomb falls here, then scraps every enemy on screen except elites and the boss. */
+	void DropBomb(const FVector& Pos);
+	/** How many of one kind are here or on their way. */
+	int32 CountType(int32 Type) const;
 	/** Hurts one enemy back once it is safe to do so. */
 	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
 
@@ -228,6 +232,8 @@ private:
 	void TickEffects(float Dt);
 	int32 FindByUid(uint32 Uid) const;
 	void Explode(const FScrapBlast& Blast);
+	void DetonateBomb();
+	bool IsOnScreen(const FScrapEnemy& E) const;
 	void Chain(const FScrapShot& Shot, uint32 FirstUid);
 	void HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector& Push, const FLinearColor& Color, bool bQuiet = false);
 	void KillEnemy(int32 Index, bool bReward);
@@ -264,6 +270,9 @@ private:
 	TArray<TPair<int32, FVector>> SpawnQueue;
 	TArray<TPair<uint32, float>> Thorns;
 	uint32 NextUid = 1;
+	FVector BombPos = FVector::ZeroVector;
+	float BombFall = 0.f; // seconds until the bomb lands
+	static constexpr float BombFallSeconds = 0.55f;
 	bool bVacuum = false;
 
 	TWeakObjectPtr<AScrapGameMode> Game;

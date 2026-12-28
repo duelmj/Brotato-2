@@ -165,6 +165,63 @@ def field(line, key):
     return m[1] if m[1] is not None else tuple(float(x) for x in m.groups()[1:4]) if m[2] else m[5]
 
 
+def legs(name, pairs, length, wide, height, size, fan, paint):
+    for i in range(pairs):
+        x = 0 if pairs == 1 else length - 2 * length * i / (pairs - 1)
+        for s in SIDES:
+            place(name, paint, at=(x, s * wide, height), rot=(0, 0, (0 if s > 0 else 180) - x / length * fan * s), scale=size)
+
+
+def enemy(look, c):
+    """Built the way ScrapSwarmDraw.cpp draws it, standing still."""
+    if look == "Mite":
+        place("MiteBody", c)
+        legs("MiteLeg", 3, 14, 17, 25, 1, 28, c)
+    elif look == "Brute":
+        place("BruteBody", c)
+        for s in SIDES:
+            place("BruteArm", c, at=(4, s * 90, 122))
+            place("BruteLeg", c, at=(0, s * 34, 50))
+    elif look == "Turret":
+        place("TurretBody", c)
+        legs("CrabLeg", 2, 24, 26, 26, 0.78, 38, c)
+    elif look == "Ram":
+        place("RamBody", c)
+        for x in (36, -44):
+            for s in SIDES:
+                place("Wheel", c, at=(x, s * 45, 25))
+    elif look == "Bomb":
+        place("BombBody", c)
+        legs("MiteLeg", 2, 14, 12, 25, 1, 40, c)
+    elif look == "Drone":
+        place("DroneBody", c)
+        for s in SIDES:
+            place("Rotor", c, at=(0, s * 54, 57), rot=(0, 0, 25 * s))
+    elif look == "Medic":
+        place("MedicBody", c)
+        legs("CrabLeg", 2, 16, 18, 24, 0.72, 45, c)
+    elif look == "Mortar":
+        place("MortarBody", c)
+        place("MortarBarrel", c, at=(-2, 0, 72), rot=(0, 26, 0))
+        for x in (36, -38):
+            for s in SIDES:
+                place("Wheel", c, at=(x, s * 52, 21), scale=0.85)
+    elif look == "Nest":
+        place("NestBody", c)
+        legs("CrabLeg", 3, 36, 42, 30, 0.92, 32, c)
+    elif look == "Boss":
+        place("BossBody", c, (1, 0.45, 0.04))
+        place("BossJaw", c, (1, 0.45, 0.04), at=(172, 0, 206))
+        for s in SIDES:
+            place("BossTread", c, at=(0, s * 156, 0))
+            place("BossArm", c, at=(40, s * 222, 256))
+    else:
+        place("CrabBody", c)
+        legs("CrabLeg", 3, 25, 36, 33, 1, 34, c)
+        for s in SIDES:
+            place("Claw", c, at=(28, s * 41, 42), rot=(0, -8, s * 14), scale=0.85)
+
+
 def gun(shape, color):
     place("Gun_" + shape, color, color)
     if shape == "Saw":
@@ -195,6 +252,13 @@ else:
         clear()
         character(field(line, "Id"), field(line, "Shell"), field(line, "Trim"))
         shoot(os.path.join(folder, f"T_Char_{field(line, 'Id')}.png"), 256, 256, yaw=28, pitch=12)
+    for line in rows("Enemies"):
+        clear()
+        enemy(field(line, "Look"), field(line, "Color"))
+        shoot(os.path.join(folder, f"T_Enemy_{field(line, 'Id')}.png"), 256, 256, yaw=32, pitch=16)
+    clear()
+    place("BombBody", (0.75, 0.06, 0.03), (1, 0.35, 0.05))
+    shoot(os.path.join(folder, "T_Special_Nuke.png"), 256, 256, yaw=30, pitch=14)
     for line in rows("Weapons"):
         clear()
         gun(field(line, "Shape"), field(line, "Color"))
@@ -225,17 +289,21 @@ else:
         b.inputs["Roughness"].default_value = 0.38
         curve.materials.append(mat)
         return o
-    front = words("SCRAPHEART", 0.10, 0.0, 1.0, 0.07, (1.0, 0.24, 0.02))
-    shadow = words("SCRAPHEART", -0.06, 0.0, 1.0, 0.10, (0.05, 0.05, 0.06), 0.035)
-    for o in (front, shadow):
+    lines = (("CLANKERS", 0.0, 1.0, (1.0, 0.24, 0.02)), ("RISE OF THE", 0.74, 0.5, (0.93, 0.80, 0.55)))
+    pieces = []
+    for text, up, size, paint in lines:
+        pieces.append((words(text, 0.10, up, size, 0.07, paint), up + 0.55 * size + 0.012))
+        pieces.append((words(text, -0.06, up, size, 0.10, (0.05, 0.05, 0.06), 0.035 * size), up + 0.55 * size + 0.035 * size + 0.012))
+    for o, top in pieces:
         bpy.context.view_layer.update()
         dep = bpy.context.evaluated_depsgraph_get()
         mesh = bpy.data.meshes.new_from_object(o.evaluated_get(dep))
         for v in mesh.vertices:  # sharp letter tips grow spikes when thickened; shave them off
-            v.co.y = min(v.co.y, 0.711 + (0.012 if o is front else 0.047))
+            v.co.y = min(v.co.y, top - o.location.z)
+            v.co.z = max(-0.112, min(0.112, v.co.z))
         solid = bpy.data.objects.new("Solid", mesh)
         solid.matrix_world = o.matrix_world
         scene.collection.objects.link(solid)
         bpy.data.objects.remove(o)
-    shoot(os.path.join(folder, "T_Title.png"), 1400, 260, yaw=0, pitch=8, margin=1.02)
+    shoot(os.path.join(folder, "T_Title.png"), 1400, 420, yaw=0, pitch=8, margin=1.02)
 print("RENDER done")

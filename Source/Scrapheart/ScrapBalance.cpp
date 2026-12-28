@@ -15,6 +15,11 @@ const FScrapCharacterDef* UScrapBalance::FindCharacter(FName Id) const
 	return Characters.FindByPredicate([Id](const FScrapCharacterDef& D) { return D.Id == Id; });
 }
 
+const FScrapSpecialDef* UScrapBalance::FindSpecial(FName Id) const
+{
+	return Specials.FindByPredicate([Id](const FScrapSpecialDef& D) { return D.Id == Id; });
+}
+
 float UScrapBalance::ForTier(const TArray<float>& Values, int32 Tier)
 {
 	return Values.IsEmpty() ? 1.f : Values[FMath::Clamp(Tier - 1, 0, Values.Num() - 1)];
@@ -43,6 +48,14 @@ TArray<FString> UScrapBalance::Validate() const
 	for (const FScrapWeaponDef& D : Weapons) Unique(D.Id);
 	for (const FScrapItemDef& D : Items) Unique(D.Id);
 	for (const FScrapCharacterDef& D : Characters) Unique(D.Id);
+	for (const FScrapSpecialDef& D : Specials)
+	{
+		Unique(D.Id);
+		if (D.ChargeScale <= 0 || D.Price <= 0 || (D.Kind != EScrapSpecial::Bomb && D.Duration <= 0)) Problems.Add(FString::Printf(TEXT("Special '%s' has a zero or negative number"), *D.Id.ToString()));
+	}
+	if (Specials.IsEmpty()) Problems.Add(TEXT("There are no Specials"));
+	for (const FScrapDifficulty& D : { FirstPersonDifficulty, OverheadDifficulty })
+		if (D.EnemyHP <= 0 || D.EnemyDamage < 0 || D.EnemySpeed <= 0 || D.EnemyCount <= 0) Problems.Add(TEXT("A difficulty has a zero or negative number"));
 	for (const FScrapEnemyDef& D : Enemies) Unique(D.Id);
 	if (Rounds.IsEmpty()) Problems.Add(TEXT("There are no Rounds"));
 	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return D.bUpgrade; })) Problems.Add(TEXT("There are no upgrades"));
@@ -58,7 +71,7 @@ TArray<FString> UScrapBalance::Validate() const
 	}
 	for (int32 R = 0; R < Rounds.Num(); ++R)
 	{
-		if (Rounds[R].Enemies.IsEmpty() || Rounds[R].Duration <= 0 || Rounds[R].SpawnInterval <= 0)
+		if (Rounds[R].Enemies.IsEmpty() || Rounds[R].Duration <= 0 || Rounds[R].SpawnInterval <= 0 || Rounds[R].SpecialDamage <= 0)
 			Problems.Add(FString::Printf(TEXT("Round %d is incomplete"), R + 1));
 		if (!Rounds[R].Boss.IsNone() && FindEnemyIndex(Rounds[R].Boss) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Round %d has an unknown boss"), R + 1));
 		for (const FName& E : Rounds[R].Enemies)

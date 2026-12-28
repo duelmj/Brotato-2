@@ -43,6 +43,7 @@ void AScrapBot::BeginPlay()
 	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
 	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
 	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
+	if (!bTour) UScrapSave::Get().bStartFirstPerson = View != TEXT("top");
 	FParse::Value(Cmd, TEXT("ScrapBotRound="), FirstRound);
 	FParse::Value(Cmd, TEXT("ScrapBotRuns="), RunsLeft);
 	FParse::Value(Cmd, TEXT("ScrapBotStop="), StopAfter);
@@ -253,6 +254,7 @@ void AScrapBot::Tick(float Dt)
 			}
 			if (--RunsLeft > 0)
 			{
+				if (View.IsEmpty()) UScrapSave::Get().bStartFirstPerson = !UScrapSave::Get().bStartFirstPerson;
 				const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
 				const int32 Who = All.IndexOfByPredicate([this](const FScrapCharacterDef& C) { return C.Id == Run->CharacterId; });
 				Game->StartRunAt(FirstRound, All[(Who + 1) % All.Num()].Id);
@@ -277,6 +279,7 @@ void AScrapBot::Tick(float Dt)
 			const FString Why = Phase == EScrapPhase::Victory ? TEXT("VICTORY") : bTour ? TEXT("TOUR DONE") : TEXT("DEFEAT");
 			const int32 Round = Game->GetRound();
 			UE_LOG(LogScrap, Display, TEXT("BOT ended on round %d of %d with %d kills"), Round, Game->GetRoundCount(), Run->Kills);
+			if (bTour) Check(SpecialsUsed >= 4, FString::Printf(TEXT("specials charge and fire (%d times)"), SpecialsUsed));
 			if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
 			if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
 			else { Tap(EKeys::Enter); Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("a new run starts clean")); }
@@ -355,8 +358,10 @@ void AScrapBot::TickMenus()
 		break;
 	case 18: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
 	case 19: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
-	case 20: Shot(TEXT("04_characters")); break;
-	case 21:
+	case 20: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
+	case 21: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
+	case 22: Shot(TEXT("04_characters")); break;
+	case 23:
 		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
@@ -423,7 +428,9 @@ void AScrapBot::TickTourShop()
 		int32 Next = 20;
 		for (const int32 Stop : TourStops) if (Stop > Round) { Next = Stop; break; }
 		const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
+		UScrapSave::Get().bStartFirstPerson = Next != 5 && Next != 13;
 		Game->StartRunAt(Next, All[Next % All.Num()].Id);
+		Run->Special = UScrapBalance::Get().Specials[Next / 4 % UScrapBalance::Get().Specials.Num()].Id; // 5, 9, 13, 17 and 20 each show another
 		break;
 	}
 	}
@@ -474,6 +481,7 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 				else if (!bFull) Score = 26.f * Power;
 				else if (O.Tier > Run.Weapons[Weakest].Tier) { Score = 12.f * Power; bNeedsRoom = true; }
 			}
+			else if (O.Kind == EScrapOfferKind::Special) Score = 40.f;
 			else if (const FScrapItemDef* I = B.FindItem(O.Id))
 			{
 				for (const FScrapStatMod& M : I->Mods) Score += M.Amount * UScrapRun::UpgradeScale(*I, O.Tier) * Worth[static_cast<int32>(M.Stat)];
@@ -500,6 +508,15 @@ bool AScrapBot::PlayPauseMenu()
 	{
 	case 0: ReleaseAll(); Tap(EKeys::Escape); break;
 	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
+	case 22: if (bTour) Check(Click(TEXT("Help")) && UI->GetPage() == EScrapPage::Help, TEXT("Help opens from the pause menu")); break;
+	case 24: if (bTour) Shot(TEXT("09_help_weapons")); break;
+	case 26: if (bTour) Check(Click(TEXT("Items")), TEXT("Help shows items")); break;
+	case 28: if (bTour) Shot(TEXT("09_help_items")); break;
+	case 30: if (bTour) Check(Click(TEXT("Specials")), TEXT("Help shows specials")); break;
+	case 32: if (bTour) Shot(TEXT("09_help_specials")); break;
+	case 34: if (bTour) Check(Click(TEXT("Evil clankers")), TEXT("Help shows evil clankers")); break;
+	case 36: if (bTour) Shot(TEXT("09_help_enemies")); break;
+	case 38: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
 	case 40: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
 	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
 	case 60: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::Cheats, TEXT("Cheats opens from the pause menu")); break;
@@ -595,17 +612,6 @@ void AScrapBot::Play(float Dt)
 
 	const bool bFirst = Player->IsFirstPerson();
 	ViewTimer += Dt;
-	const bool bWrongView = !View.IsEmpty() && bFirst != (View == TEXT("first"));
-	if (ViewCheckIn > 0 && --ViewCheckIn == 0) Check(bFirst == bWantFirst, bFirst ? TEXT("V switches to first person") : TEXT("V switches to top-down"));
-	if ((bWrongView && ViewTimer > 0.3f) || (View.IsEmpty() && ViewTimer > 8.f))
-	{
-		ViewTimer = 0.f;
-		Hold(EKeys::LeftMouseButton, false);
-		Tap(EKeys::V);
-		bWantFirst = !bFirst;
-		ViewCheckIn = 4; // the key is handled later this frame
-		return;
-	}
 	const FScrapEnemy* Boss = Swarm->FindBoss();
 	const FString Tag = FString::Printf(TEXT("round%02d_%s"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
 	if (Boss) { if (ViewTimer > 1.5f && Boss->Age > 3.f && Boss->StateTime > 0.3f) Shot(FString::Printf(TEXT("%s_boss%d"), *Tag, Boss->State)); }
@@ -644,8 +650,10 @@ void AScrapBot::Play(float Dt)
 			Check(bAuto, TEXT("auto-fire starts on"));
 			Tap(EKeys::Gamepad_FaceButton_Left);
 			break;
-		case 9: Check(!bAuto, TEXT("X turns auto-fire off")); Tap(EKeys::LeftShift); break;
-		case 11: Check(bAuto && !PC->IsUsingPad(), TEXT("Shift turns auto-fire back on")); break;
+		case 9: Check(!bAuto, TEXT("X turns auto-fire off")); Tap(EKeys::LeftShift); Tap(EKeys::V); break;
+		case 11:
+			Check(bFirst, TEXT("the view stays locked during a run"));
+			Check(bAuto && !PC->IsUsingPad(), TEXT("Shift turns auto-fire back on")); break;
 		default: break;
 		}
 		return;
@@ -656,7 +664,23 @@ void AScrapBot::Play(float Dt)
 	if (PhaseTime > 9.f && MoveCheckedRound != Game->GetRound())
 	{
 		MoveCheckedRound = Game->GetRound();
-		if (MovedInRound != MoveCheckedRound) Check(false, FString::Printf(TEXT("keys move the robot in round %d"), MoveCheckedRound));
+		if (MovedInRound != MoveCheckedRound) Check(false, FString::Printf(TEXT("keys move the clanker in round %d"), MoveCheckedRound));
+	}
+
+	// Use the special the moment it is charged, and see that the charge starts over.
+	if (SpecialShotIn > 0.f && (SpecialShotIn -= Dt) <= 0.f) Shot(TEXT("special_") + Run->Special.ToString());
+	if (Run->IsSpecialReady())
+	{
+		if (SpecialTaps++ % 10 == 0) Tap(SpecialsUsed % 2 ? EKeys::Gamepad_RightShoulder : EKeys::Q);
+		if (SpecialTaps == 60) Check(false, TEXT("a charged special can be used"));
+	}
+	else if (SpecialTaps > 0 && PhaseTime < 1.f) SpecialTaps = 0; // the round ended first
+	else if (SpecialTaps > 0)
+	{
+		SpecialTaps = 0;
+		SpecialShotIn = Run->SpecialLeft > 0.f ? 0.5f : 0.6f;
+		if (SpecialsUsed++ == 0) Check(Run->GetChargePart() < 0.5f, TEXT("using a special restarts its charge"));
+		UE_LOG(LogScrap, Display, TEXT("BOT note: used %s in round %d at %.0f s"), *Run->Special.ToString(), Game->GetRound(), PhaseTime);
 	}
 
 	// Jump just before a shockwave arrives.

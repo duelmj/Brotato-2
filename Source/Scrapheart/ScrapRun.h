@@ -39,6 +39,21 @@ public:
 	int32 EndRound();
 	void EarnBolts(int32 Amount);
 
+	// Special: charges with damage, starts empty each round, and can be used again and again.
+	const FScrapSpecialDef* GetSpecial() const;
+	void BeginRound(int32 Round);
+	/** Damage that fills it this round. */
+	float GetChargeNeeded() const;
+	/** 0 to 1. */
+	float GetChargePart() const;
+	bool IsSpecialReady() const { return !Special.IsNone() && Charge >= GetChargeNeeded(); }
+	/** Returns true at the moment it becomes ready. */
+	bool ChargeSpecial(float Damage);
+	/** Spends the charge and starts the effect. False when it is not ready. */
+	bool UseSpecial();
+	void TickSpecial(float DeltaSeconds) { SpecialLeft = FMath::Max(0.f, SpecialLeft - DeltaSeconds); }
+	bool IsSpecialActive(EScrapSpecial Kind) const;
+
 	// Shop. Round is 1-based and is the round just finished.
 	void OpenShop(int32 Round);
 	int32 GetRerollCost() const;
@@ -67,6 +82,8 @@ public:
 	TArray<FScrapOwnedWeapon> Weapons;
 	TMap<FName, int32> Items;
 	TArray<FScrapOffer> Offers;
+	FName Special;
+	float SpecialLeft = 0.f; // seconds the effect still lasts
 	FRandomStream Rng;
 
 private:
@@ -76,6 +93,8 @@ private:
 	int32 FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) const;
 
 	float Stats[static_cast<int32>(EScrapStat::Count)] = {};
+	float Charge = 0.f;
+	int32 FightRound = 1;
 	float InvulnerableUntil = -1.f;
 	float LeechWindow = -1.f;
 	int32 LeechCount = 0;

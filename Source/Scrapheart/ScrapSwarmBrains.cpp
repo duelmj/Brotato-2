@@ -62,9 +62,19 @@ void AScrapSwarm::TickEnemies(float Dt)
 	const float Feet = PlayerPos.Z - Player->GetHalfHeight();
 	const float Head = PlayerPos.Z + Player->GetHalfHeight();
 
+	const bool bStun = Game->GetRun()->IsSpecialActive(EScrapSpecial::Stun);
 	for (FScrapEnemy& E : Enemies)
 	{
 		const FScrapEnemyDef& D = DefOf(E);
+		if (bStun && D.Brain != EScrapBrain::Boss)
+		{
+			// Frozen: it can be hit and pushed, but does nothing itself.
+			E.Vel = FVector::ZeroVector;
+			E.Flash = FMath::Max(0.f, E.Flash - Dt * 7.f);
+			E.Knock *= FMath::Exp(-7.f * Dt);
+			E.Pos += E.Knock * FVector(1, 1, 0) * Dt;
+			continue;
+		}
 		E.Age += Dt;
 		E.StateTime += Dt;
 		E.Timer -= Dt;
@@ -251,12 +261,12 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		{
 			for (FScrapEnemy& Friend : Enemies)
 			{
-				if (Friend.Uid == E.Uid || DefOf(Friend).Brain == EScrapBrain::Boss || FVector::Dist2D(Friend.Pos, E.Pos) > 600.f * E.Scale) continue;
-				Friend.HP = FMath::Min(Friend.MaxHP, Friend.HP + Friend.MaxHP * (Friend.bElite ? 0.05f : 0.25f));
+				if (Friend.Uid == E.Uid || DefOf(Friend).Brain == EScrapBrain::Boss || FVector::Dist2D(Friend.Pos, E.Pos) > D.HealRadius * E.Scale) continue;
+				Friend.HP = FMath::Min(Friend.MaxHP, Friend.HP + Friend.MaxHP * D.HealFraction * (Friend.bElite ? 0.2f : 1.f));
 				Friend.HealFlash = 1.f;
 			}
 			E.HealFlash = 1.f;
-			Shockwave(E.Pos, 600.f * E.Scale, FLinearColor(0.1f, 0.8f, 0.25f));
+			Shockwave(E.Pos, D.HealRadius * E.Scale, FLinearColor(0.1f, 0.8f, 0.25f));
 			AScrapAudio::PlayAt(this, "Heal", E.Pos, 0.6f, 0.7f);
 		}
 		break;

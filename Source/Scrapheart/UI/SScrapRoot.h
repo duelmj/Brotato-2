@@ -6,9 +6,10 @@
 class AScrapController;
 class AScrapGameMode;
 class SBox;
+class SScrollBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -43,6 +44,11 @@ private:
 	TSharedRef<SWidget> BuildHowToPlay();
 	TSharedRef<SWidget> BuildPause();
 	TSharedRef<SWidget> BuildCheats();
+	TSharedRef<SWidget> BuildHelp();
+	/** Goes to the next or previous kind of thing on the Help page. */
+	void TurnHelpTab(int32 By);
+	void ScrollHelp(float By);
+	void SetStartView(bool bFirstPerson);
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);
 	TSharedRef<SWidget> BuildStats(bool bTwoColumns) const;
@@ -69,6 +75,8 @@ private:
 	TSharedPtr<SBox> Screen;
 	EScrapPage Page = EScrapPage::None;
 	FName Picked;
+	int32 HelpTab = 0;
+	TSharedPtr<SScrollBox> HelpList;
 	FString Notice;
 	mutable TMap<FString, TWeakPtr<SWidget>> Buttons;
 	mutable TMap<FString, TFunction<void()>> Presses;

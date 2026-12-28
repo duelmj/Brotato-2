@@ -73,8 +73,9 @@ private:
 	FString Slot;
 	double GameSum = 0.0, RenderSum = 0.0, GpuSum = 0.0;
 	int32 RunsLeft = 1;
-	bool bWantFirst = false;
-	int32 ViewCheckIn = 0;
+	int32 SpecialTaps = 0;
+	int32 SpecialsUsed = 0;
+	float SpecialShotIn = 0.f;
 	FVector Chosen = FVector::ZeroVector;
 	float ReactIn = 0.f;
 	float PhaseTime = 0.f;

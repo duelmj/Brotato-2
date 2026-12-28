@@ -171,6 +171,55 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapSpecialTest, "Scrapheart.Run.Specials", ScrapFlags)
+bool FScrapSpecialTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	UScrapRun* Run = NewRun(11);
+	TestFalse("A run starts without a special", Run->IsSpecialReady() || Run->UseSpecial() || Run->ChargeSpecial(1e9f));
+
+	// Keep shopping until one turns up.
+	int32 Slot = INDEX_NONE;
+	for (int32 i = 0; i < 200 && Slot == INDEX_NONE; ++i)
+	{
+		Run->OpenShop(3);
+		Slot = Run->Offers.IndexOfByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; });
+	}
+	if (!TestTrue("The shop sells specials", Slot != INDEX_NONE)) return false;
+	Run->Bolts = 1000;
+	const int32 Price = Run->Offers[Slot].Price;
+	TestEqual("A special can be bought", Run->TryBuy(Slot), EScrapBuyResult::Bought);
+	TestEqual("It charges its price", Run->Bolts, 1000 - Price);
+	for (int32 i = 0; i < 200; ++i)
+	{
+		Run->OpenShop(3);
+		TestFalse("Only one special a run", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }));
+	}
+
+	for (const FScrapSpecialDef& S : B.Specials)
+	{
+		Run->StartRun(1);
+		Run->Special = S.Id;
+		Run->BeginRound(5);
+		const float Speed = Run->GetMoveSpeed(), Wait = Run->GetCooldownMultiplier();
+		TestFalse("Not ready too early", Run->ChargeSpecial(Run->GetChargeNeeded() * 0.5f) || Run->UseSpecial());
+		TestTrue("Damage charges it", Run->ChargeSpecial(Run->GetChargeNeeded() * 0.6f));
+		TestTrue("It can be used", Run->UseSpecial());
+		TestEqual("Using it restarts the charge", Run->GetChargePart(), 0.f);
+		TestEqual("Speed special", Run->GetMoveSpeed() > Speed, S.Kind == EScrapSpecial::Speed);
+		TestEqual("Overclock special", Run->GetCooldownMultiplier() < Wait, S.Kind == EScrapSpecial::Overclock);
+		TestEqual("Shield special", Run->TakeHit(1.f, 50.f) == EScrapHitResult::Ignored, S.Kind == EScrapSpecial::Shield);
+		Run->TickSpecial(S.Duration + 1.f);
+		TestTrue("It wears off", Run->GetMoveSpeed() == Speed && Run->GetCooldownMultiplier() == Wait && Run->TakeHit(1.f, 60.f) != EScrapHitResult::Ignored);
+		Run->ChargeSpecial(1e9f);
+		Run->BeginRound(6);
+		TestEqual("Each round starts empty", Run->GetChargePart(), 0.f);
+	}
+	Run->StartRun(1);
+	TestTrue("A new run starts without one", Run->Special.IsNone());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapArtTest, "Scrapheart.Art.NothingMissing", ScrapFlags)
 bool FScrapArtTest::RunTest(const FString&)
 {
@@ -187,6 +236,8 @@ bool FScrapArtTest::RunTest(const FString&)
 	auto Picture = [this](const FString& Name) { TestNotNull(TEXT("Picture ") + Name, LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *Name, *Name))); };
 	const UScrapBalance& B = UScrapBalance::Get();
 	Picture(TEXT("Title"));
+	for (const FScrapEnemyDef& E : B.Enemies) Picture(TEXT("Enemy_") + E.Id.ToString());
+	for (const FScrapSpecialDef& S : B.Specials) Picture(S.Picture);
 	for (const FScrapWeaponDef& W : B.Weapons) Picture(TEXT("Gun_") + W.Id.ToString());
 	for (int32 i = 0; i < static_cast<int32>(EScrapStat::Count); ++i) Picture(TEXT("Stat_") + StaticEnum<EScrapStat>()->GetNameStringByValue(i));
 	for (const FScrapCharacterDef& C : B.Characters)

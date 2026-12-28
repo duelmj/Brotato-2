@@ -159,6 +159,7 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	LastTick = 0;
 	Swarm->Clear();
 	Run->HP = Run->GetMaxHP();
+	Run->BeginRound(Round);
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
 	SetPhase(EScrapPhase::Combat);
 }
@@ -175,6 +176,33 @@ void AScrapGameMode::GoToMainMenu()
 	Run->StartRun(FMath::Rand(), UScrapSave::Get().LastCharacter);
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
 	SetPhase(EScrapPhase::MainMenu);
+}
+
+const FScrapDifficulty& AScrapGameMode::GetDifficulty() const
+{
+	const AScrapPlayer* P = GetScrapPlayer();
+	return P && P->IsFirstPerson() ? UScrapBalance::Get().FirstPersonDifficulty : UScrapBalance::Get().OverheadDifficulty;
+}
+
+void AScrapGameMode::UseSpecial()
+{
+	const FScrapSpecialDef* S = Run->GetSpecial();
+	AScrapPlayer* P = GetScrapPlayer();
+	if (Phase != EScrapPhase::Combat || !P || !S) return;
+	if (!Run->UseSpecial()) { AScrapAudio::Play(this, "Deny"); return; }
+	const FVector Body = P->GetActorLocation();
+	AScrapAudio::Play(this, "Revive");
+	Swarm->Pop(Body + FVector(0, 0, 130), S->DisplayName.ToUpper(), S->Color, 1.8f);
+	if (S->Kind == EScrapSpecial::Bomb)
+	{
+		const float Limit = UScrapBalance::Get().ArenaHalfSize - 200.f;
+		const FVector At = Body + (P->IsFirstPerson() ? FRotator(0, P->GetControlRotation().Yaw, 0).Vector() * 750.f : FVector::ZeroVector);
+		Swarm->DropBomb(FVector(FMath::Clamp(At.X, -Limit, Limit), FMath::Clamp(At.Y, -Limit, Limit), 0));
+		return;
+	}
+	Swarm->Shockwave(Body, 700.f, S->Color);
+	Swarm->Burst(Body, S->Color, 24, 650.f, 3.f);
+	P->AddShake(0.4f);
 }
 
 void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 AttackerUid)
@@ -242,11 +270,20 @@ void AScrapGameMode::SpawnGroup()
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FScrapRoundDef& R = B.Rounds[Round - 1];
 	const float Limit = B.ArenaHalfSize - 120.f;
-	const int32 Type = B.FindEnemyIndex(R.Enemies[FMath::RandHelper(R.Enemies.Num())]);
+	// Some enemies are rare or limited. Something else from the same round comes in their place.
+	int32 Type = INDEX_NONE;
+	for (int32 Try = 0; Try < 12 && Type == INDEX_NONE; ++Try)
+	{
+		const int32 Pick = B.FindEnemyIndex(R.Enemies[FMath::RandHelper(R.Enemies.Num())]);
+		if (Pick == INDEX_NONE || FMath::FRand() > B.Enemies[Pick].SpawnChance) continue;
+		if (B.Enemies[Pick].MaxAlive > 0 && Swarm->CountType(Pick) >= B.Enemies[Pick].MaxAlive) continue;
+		Type = Pick;
+	}
 	if (Type == INDEX_NONE) return;
 	const FVector Center = PickSpawnPoint(B.SpawnMinPlayerDistance + 200.f);
 	const float Wanted = FMath::RandRange(R.GroupMin, R.GroupMax) * B.Enemies[Type].GroupScale;
-	const int32 Count = FMath::Min(FMath::Max(1, FMath::RoundToInt(Wanted)), R.MaxAlive - Swarm->NumThreats());
+	int32 Count = FMath::Min(FMath::Max(1, FMath::RoundToInt(Wanted)), FMath::RoundToInt(R.MaxAlive * GetDifficulty().EnemyCount) - Swarm->NumThreats());
+	if (B.Enemies[Type].MaxAlive > 0) Count = FMath::Min(Count, B.Enemies[Type].MaxAlive - Swarm->CountType(Type));
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const FVector Pos = Center + FVector(FMath::FRandRange(-190.f, 190.f), FMath::FRandRange(-190.f, 190.f), 0);
@@ -261,8 +298,8 @@ void AScrapGameMode::SpawnElite()
 	for (const FName& Id : B.Rounds[Round - 1].Enemies)
 	{
 		const int32 Type = B.FindEnemyIndex(Id);
-		// Tiny enemies and walking bombs make poor champions.
-		if (Type != INDEX_NONE && B.Enemies[Type].Look != EScrapLook::Mite && B.Enemies[Type].Brain != EScrapBrain::Bomber) Pool.AddUnique(Type);
+		// Tiny enemies, walking bombs and healers make poor champions.
+		if (Type != INDEX_NONE && B.Enemies[Type].Brain != EScrapBrain::Healer && B.Enemies[Type].Look != EScrapLook::Mite && B.Enemies[Type].Brain != EScrapBrain::Bomber) Pool.AddUnique(Type);
 	}
 	if (!Pool.IsEmpty()) Swarm->WarnThenSpawn(Pool[FMath::RandHelper(Pool.Num())], PickSpawnPoint(B.SpawnMinPlayerDistance + 300.f), true);
 }
@@ -298,6 +335,7 @@ void AScrapGameMode::Tick(float Dt)
 	{
 		const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
 		Run->TickRegen(Dt);
+		Run->TickSpecial(Dt);
 		HeartIn -= Dt;
 		if (Run->HP < Run->GetMaxHP() * 0.3f && HeartIn <= 0.f)
 		{
@@ -307,7 +345,7 @@ void AScrapGameMode::Tick(float Dt)
 		SpawnTimer -= Dt;
 		if (SpawnTimer <= 0.f)
 		{
-			SpawnTimer += R.SpawnInterval;
+			SpawnTimer += R.SpawnInterval / GetDifficulty().EnemyCount;
 			SpawnGroup();
 		}
 		if (IsBossRound() && !bBossSent && PhaseTime > 1.5f) { bBossSent = true; SpawnBoss(); }

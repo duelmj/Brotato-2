@@ -21,6 +21,8 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	Weapons = { { C.StartingWeapon, 1 } };
 	Items.Reset();
 	Offers.Reset();
+	Special = NAME_None;
+	BeginRound(1);
 	InvulnerableUntil = -1.f;
 	LeechWindow = -1.f;
 	LeechCount = 0;
@@ -47,14 +49,60 @@ void UScrapRun::AddStat(EScrapStat Stat, float Amount)
 }
 
 float UScrapRun::GetMaxHP() const { return FMath::Max(1.f, GetStat(EScrapStat::MaxHP)); }
-float UScrapRun::GetMoveSpeed() const { return UScrapBalance::Get().BaseMoveSpeed * FMath::Clamp(1.f + GetStat(EScrapStat::Speed) / 100.f, 0.4f, 1.9f); }
+float UScrapRun::GetMoveSpeed() const
+{
+	const float Boost = IsSpecialActive(EScrapSpecial::Speed) ? 1.f + GetSpecial()->Power / 100.f : 1.f;
+	return UScrapBalance::Get().BaseMoveSpeed * FMath::Clamp(1.f + GetStat(EScrapStat::Speed) / 100.f, 0.4f, 1.9f) * Boost;
+}
 float UScrapRun::GetPickupRadius() const { return UScrapBalance::Get().PickupRadius * FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Magnet) / 100.f); }
 float UScrapRun::GetDamageMultiplier() const { return FMath::Max(0.1f, 1.f + GetStat(EScrapStat::Damage) / 100.f); }
 float UScrapRun::GetRangeMultiplier() const { return FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Range) / 100.f); }
 
 float UScrapRun::GetCooldownMultiplier() const
 {
-	return 1.f / FMath::Max(0.25f, 1.f + GetStat(EScrapStat::AttackSpeed) / 100.f);
+	const float Boost = IsSpecialActive(EScrapSpecial::Overclock) ? 1.f + GetSpecial()->Power / 100.f : 1.f;
+	return 1.f / (FMath::Max(0.25f, 1.f + GetStat(EScrapStat::AttackSpeed) / 100.f) * Boost);
+}
+
+const FScrapSpecialDef* UScrapRun::GetSpecial() const { return Special.IsNone() ? nullptr : UScrapBalance::Get().FindSpecial(Special); }
+
+void UScrapRun::BeginRound(int32 Round)
+{
+	FightRound = Round;
+	Charge = 0.f;
+	SpecialLeft = 0.f;
+}
+
+float UScrapRun::GetChargeNeeded() const
+{
+	const TArray<FScrapRoundDef>& Rounds = UScrapBalance::Get().Rounds;
+	const FScrapSpecialDef* S = GetSpecial();
+	return FMath::Max(1.f, (Rounds.IsValidIndex(FightRound - 1) ? Rounds[FightRound - 1].SpecialDamage : 1000.f) * (S ? S->ChargeScale : 1.f));
+}
+
+float UScrapRun::GetChargePart() const { return FMath::Clamp(Charge / GetChargeNeeded(), 0.f, 1.f); }
+
+bool UScrapRun::ChargeSpecial(float Damage)
+{
+	if (Special.IsNone() || IsSpecialReady()) return false;
+	Charge += FMath::Max(0.f, Damage);
+	return IsSpecialReady();
+}
+
+bool UScrapRun::UseSpecial()
+{
+	const FScrapSpecialDef* S = GetSpecial();
+	if (!S || !IsSpecialReady()) return false;
+	Charge = 0.f;
+	SpecialLeft = S->Duration;
+	return true;
+}
+
+bool UScrapRun::IsSpecialActive(EScrapSpecial Kind) const
+{
+	if (SpecialLeft <= 0.f) return false;
+	const FScrapSpecialDef* S = GetSpecial();
+	return S && S->Kind == Kind;
 }
 
 float UScrapRun::GetDamageTakenMultiplier() const
@@ -76,7 +124,7 @@ float UScrapRun::UpgradeScale(const FScrapItemDef& Item, int32 Tier) { return It
 
 EScrapHitResult UScrapRun::TakeHit(float RawDamage, float Now, float* OutDamage)
 {
-	if (HP <= 0.f || Now < InvulnerableUntil) return EScrapHitResult::Ignored;
+	if (HP <= 0.f || Now < InvulnerableUntil || IsSpecialActive(EScrapSpecial::Shield)) return EScrapHitResult::Ignored;
 
 	const UScrapBalance& B = UScrapBalance::Get();
 	InvulnerableUntil = Now + B.InvulnerableSeconds;
@@ -176,13 +224,23 @@ int32 UScrapRun::RollTier()
 void UScrapRun::RollOffers()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([](const FScrapOffer& O) { return O.bLocked && !O.bSold; });
+	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([this](const FScrapOffer& O) { return O.bLocked && !O.bSold && (O.Kind != EScrapOfferKind::Special || Special.IsNone()); });
 	Offers = MoveTemp(Kept);
 
 	auto IsOffered = [this](FName Id) { return Offers.ContainsByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }); };
 	for (int32 Guard = 0; Offers.Num() < B.ShopSlots && Guard < 100; ++Guard)
 	{
 		FScrapOffer Offer;
+		// One special a run, and never two on the same shelf.
+		if (Special.IsNone() && !B.Specials.IsEmpty() && !Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }) && Rng.FRand() < B.ShopSpecialChance)
+		{
+			const FScrapSpecialDef& S = B.Specials[Rng.RandHelper(B.Specials.Num())];
+			Offer.Kind = EScrapOfferKind::Special;
+			Offer.Id = S.Id;
+			Offer.Price = ScalePrice(S.Price);
+			Offers.Add(Offer);
+			continue;
+		}
 		Offer.Tier = RollTier();
 		const float Roll = Rng.FRand();
 		if (Roll < B.ShopWeaponChance)
@@ -256,6 +314,11 @@ EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 			++Weapons[Partner].Tier;
 			Result = EScrapBuyResult::Combined;
 		}
+	}
+	else if (Offer.Kind == EScrapOfferKind::Special)
+	{
+		if (!Special.IsNone() || !B.FindSpecial(Offer.Id)) return EScrapBuyResult::Unavailable;
+		Special = Offer.Id;
 	}
 	else
 	{

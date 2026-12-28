@@ -31,6 +31,9 @@ public:
 	void GoToMainMenu();
 	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0);
 	void OnBossKilled();
+	void UseSpecial();
+	/** The multipliers for the view this run is played in. */
+	const FScrapDifficulty& GetDifficulty() const;
 
 	// Cheats stay on until switched off or the game closes. A run that used one sets no records.
 	void SetFreeMoney(bool bOn);

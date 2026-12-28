@@ -76,21 +76,23 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		return true;
 	};
 
-	// Red edges when hurt or nearly dead.
-	const float Danger = Run.HP > 0.f && Run.HP < Run.GetMaxHP() * 0.3f ? 0.25f + 0.1f * FMath::Sin(Game->GetWorld()->GetRealTimeSeconds() * 6.f) : 0.f;
-	const float Edge = FMath::Max(Player->HurtFlash * 0.65f, Danger);
-	if (Edge > 0.01f)
+	// Coloured edges while a special is running, red ones when hurt or nearly dead.
+	auto Edges = [&](const FLinearColor& Color, float Strength, float Deep)
 	{
-		const FLinearColor On(0.8f, 0.02f, 0.01f, Edge), Off(0.8f, 0.02f, 0.01f, 0.f);
+		const FLinearColor On = Color.CopyWithNewOpacity(Strength), Off = Color.CopyWithNewOpacity(0.f);
 		for (const EOrientation O : { Orient_Vertical, Orient_Horizontal })
 		{
 			const FVector2f Along = O == Orient_Vertical ? FVector2f(Size.X, 0) : FVector2f(0, Size.Y);
 			TArray<FSlateGradientStop> Stops = {
-				FSlateGradientStop(FVector2f::ZeroVector, On), FSlateGradientStop(Along * 0.22f, Off),
-				FSlateGradientStop(Along * 0.78f, Off), FSlateGradientStop(Along, On) };
+				FSlateGradientStop(FVector2f::ZeroVector, On), FSlateGradientStop(Along * Deep, Off),
+				FSlateGradientStop(Along * (1.f - Deep), Off), FSlateGradientStop(Along, On) };
 			FSlateDrawElement::MakeGradient(Out, Layer, Geo.ToPaintGeometry(), Stops, O);
 		}
-	}
+	};
+	if (const FScrapSpecialDef* S = Run.SpecialLeft > 0.f && Phase == EScrapPhase::Combat ? Run.GetSpecial() : nullptr) Edges(S->Color, 0.4f * FMath::Min(1.f, Run.SpecialLeft * 2.f), 0.12f);
+	const float Danger = Run.HP > 0.f && Run.HP < Run.GetMaxHP() * 0.3f ? 0.25f + 0.1f * FMath::Sin(Game->GetWorld()->GetRealTimeSeconds() * 6.f) : 0.f;
+	const float Edge = FMath::Max(Player->HurtFlash * 0.65f, Danger);
+	if (Edge > 0.01f) Edges(FLinearColor(0.8f, 0.02f, 0.01f), Edge, 0.22f);
 	++P.Layer;
 
 	// Health bars over wounded enemies.
@@ -130,9 +132,24 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	P.Text(FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
 	P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
 	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire;
-	const FString Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      %s  %s      %s  jump      %s  pause"), bPad ? TEXT("X") : TEXT("Shift"), bAuto ? TEXT("ON") : TEXT("OFF"),
-		bAuto ? TEXT("") : bPad ? TEXT(", hold RT to fire") : TEXT(", hold left mouse to fire"),
-		bPad ? TEXT("Y") : TEXT("V"), Player->IsFirstPerson() ? TEXT("top-down") : TEXT("first person"), bPad ? TEXT("A") : TEXT("Space"), bPad ? TEXT("Menu") : TEXT("Esc"));
+	FString Hints;
+	if (Player->IsFirstPerson()) Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      "), bPad ? TEXT("X") : TEXT("Shift"), bAuto ? TEXT("ON") : TEXT("OFF"),
+		bAuto ? TEXT("") : bPad ? TEXT(", hold RT to fire") : TEXT(", hold left mouse to fire"));
+	Hints += FString::Printf(TEXT("%s  jump      %s  pause"), bPad ? TEXT("A") : TEXT("Space"), bPad ? TEXT("Menu") : TEXT("Esc"));
+
+	// The special: a bar that fills with damage, then empties while the effect runs.
+	if (const FScrapSpecialDef* S = Run.GetSpecial())
+	{
+		const bool bReady = Run.IsSpecialReady(), bActive = Run.SpecialLeft > 0.f;
+		const float Beat = 0.5f + 0.5f * FMath::Sin(Game->GetWorld()->GetRealTimeSeconds() * 7.f);
+		const float Part = bActive ? Run.SpecialLeft / FMath::Max(0.1f, S->Duration) : Run.GetChargePart();
+		P.Box(FVector2D(32, 134), FVector2D(348, 30), ScrapStyle::Panel);
+		P.Box(FVector2D(38, 140), FVector2D(336 * Part, 18), bReady && !bActive ? FMath::Lerp(S->Color, FLinearColor::White, Beat * 0.6f) : S->Color);
+		P.Text(bActive ? FString::Printf(TEXT("%s   %.1f"), *S->DisplayName, Run.SpecialLeft) : bReady ? S->DisplayName + TEXT("   READY") : FString::Printf(TEXT("%s   %d%%"), *S->DisplayName, FMath::FloorToInt(Part * 100.f)),
+			FVector2D(36, 168), 17, bReady || bActive ? ScrapStyle::Gold : ScrapStyle::Cream);
+		if (bReady && Phase == EScrapPhase::Combat)
+			P.Text(FString::Printf(TEXT("%s  %s"), bPad ? TEXT("Y") : TEXT("Q"), *S->DisplayName.ToUpper()), FVector2D(Mid.X, Size.Y - 96), 26, FMath::Lerp(ScrapStyle::Gold, FLinearColor::White, Beat * 0.7f), 0.5f);
+	}
 	P.Text(Hints,
 		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
 

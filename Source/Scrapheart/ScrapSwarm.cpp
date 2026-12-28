@@ -59,6 +59,7 @@ void AScrapSwarm::Clear()
 	Scorches.Reset();
 	SpawnQueue.Reset();
 	Thorns.Reset();
+	BombFall = 0.f;
 	bVacuum = false;
 }
 
@@ -86,6 +87,10 @@ void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, int32 Round, bool b
 	E.MaxHP = E.HP = (D.HP + D.HPPerRound * (Round - 1)) * (bBoss ? 1.f : FMath::Pow(1.f + B.EnemyHPGrowth, Round - 1.f)) * (bElite ? B.EliteHPMultiplier : 1.f);
 	E.Damage = (D.Damage + D.DamagePerRound * (Round - 1)) * (bBoss ? 1.f : FMath::Pow(1.f + B.EnemyDamageGrowth, Round - 1.f)) * (bElite ? B.EliteDamageMultiplier : 1.f);
 	E.Speed = D.Speed * FMath::FRandRange(0.9f, 1.1f);
+	const FScrapDifficulty& Hard = Game->GetDifficulty();
+	E.MaxHP = E.HP = E.MaxHP * Hard.EnemyHP;
+	E.Damage *= Hard.EnemyDamage;
+	E.Speed *= Hard.EnemySpeed;
 	E.Timer = D.AttackInterval * FMath::FRandRange(0.5f, 1.f);
 	Enemies.Add(E);
 	Burst(Pos + FVector(0, 0, 20), D.Color, bElite ? 10 : 2, 260.f);
@@ -107,6 +112,7 @@ void AScrapSwarm::DestroyAllEnemies()
 	Blasts.Reset();
 	Rings.Reset();
 	SpawnQueue.Reset();
+	BombFall = 0.f;
 	for (int32 i = Enemies.Num() - 1; i >= 0; --i) KillEnemy(i, false);
 }
 
@@ -142,7 +148,7 @@ void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeapo
 		S.Radius = W.ShotRadius;
 		S.Explosion = W.ExplosionRadius;
 		S.Burn = W.BurnPerSecond * UScrapRun::WeaponDamage(W, Tier) / FMath::Max(0.1f, W.Damage) * Run->GetDamageMultiplier();
-		S.Homing = W.Homing;
+		S.Homing = Player && Player->IsFirstPerson() ? 0.f : W.Homing; // in first person you do the aiming
 		S.Chains = W.Chains;
 		S.PierceLeft = W.Pierce + FMath::Max(0, FMath::RoundToInt(Run->GetStat(EScrapStat::Pierce)));
 		S.Shape = W.Shape;
@@ -443,8 +449,69 @@ void AScrapSwarm::Explode(const FScrapBlast& Blast)
 	}
 }
 
+int32 AScrapSwarm::CountType(int32 Type) const
+{
+	int32 Count = 0;
+	for (const FScrapEnemy& E : Enemies) Count += E.Type == Type;
+	for (const FScrapMarker& M : Markers) Count += M.Type == Type;
+	return Count;
+}
+
+void AScrapSwarm::DropBomb(const FVector& Pos)
+{
+	BombPos = Pos;
+	BombFall = BombFallSeconds;
+}
+
+/** Worked out from the camera, so it also holds when nothing is being drawn. */
+bool AScrapSwarm::IsOnScreen(const FScrapEnemy& E) const
+{
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Camera) return false;
+	const FVector At = Camera->GetCameraRotation().UnrotateVector(EnemyCenter(E) - Camera->GetCameraLocation());
+	const float Reach = RadiusOf(E);
+	if (At.X < -Reach) return false;
+	int32 ViewX = 0, ViewY = 0;
+	if (const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0)) PC->GetViewportSize(ViewX, ViewY);
+	const float Wide = FMath::Tan(FMath::DegreesToRadians(Camera->GetFOVAngle() * 0.5f));
+	const float Tall = Wide * (ViewX > 0 && ViewY > 0 ? static_cast<float>(ViewY) / ViewX : 9.f / 16.f);
+	const float Ahead = FMath::Max(0.f, static_cast<float>(At.X));
+	return FMath::Abs(At.Y) < Ahead * Wide + Reach && FMath::Abs(At.Z) < Ahead * Tall + Reach;
+}
+
+void AScrapSwarm::DetonateBomb()
+{
+	const FVector Center = BombPos + FVector(0, 0, 120);
+	for (int32 i = 0; i < 5; ++i) Flashes.Add({ Center + FMath::VRand() * 160.f * i, FMath::FRandRange(380.f, 620.f), 0.f, FireColor });
+	Burst(Center, FireColor, 40, 1300.f, 2.f);
+	Puff(Center, 14, 700.f, 230.f);
+	for (const float Size : { 700.f, 1500.f, 2600.f }) Shockwave(BombPos, Size, FireColor);
+	if (Scorches.Num() >= 28) Scorches.RemoveAt(0);
+	Scorches.Add({ BombPos + FVector(0, 0, 2.6f), 420.f, 0.f, FMath::FRand() });
+	AScrapAudio::Play(this, "BigExplode");
+	Player->AddShake(1.2f);
+	HostileShots.Reset();
+
+	TArray<uint32> Caught;
+	for (const FScrapEnemy& E : Enemies) if (!E.bElite && DefOf(E).Brain != EScrapBrain::Boss && IsOnScreen(E)) Caught.Add(E.Uid);
+	UScrapRun* Run = Game->GetRun();
+	const int32 Waiting = SpawnQueue.Num();
+	for (const uint32 Uid : Caught)
+	{
+		const int32 Index = FindByUid(Uid);
+		if (Index == INDEX_NONE) continue;
+		// Counts for the score, but does not charge the next bomb.
+		Run->DamageDealt += Enemies[Index].HP;
+		++Run->Kills;
+		KillEnemy(Index, true);
+	}
+	SpawnQueue.SetNum(Waiting); // nothing crawls out of a nest that took a direct hit
+	UE_LOG(LogScrap, Display, TEXT("Bomb scrapped %d, left %d"), Caught.Num(), Enemies.Num());
+}
+
 void AScrapSwarm::TickHazards(float Dt)
 {
+	if (BombFall > 0.f && (BombFall -= Dt) <= 0.f) DetonateBomb();
 	const FVector Body = Player->GetActorLocation();
 	const float Feet = Body.Z - Player->GetHalfHeight();
 	const float Limit = UScrapBalance::Get().ArenaHalfSize;
@@ -499,6 +566,11 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	UScrapRun* Run = Game->GetRun();
 	Damage = FMath::Max(1.f, Damage);
 	Run->DamageDealt += FMath::Min(E.HP, Damage);
+	if (Run->ChargeSpecial(FMath::Min(E.HP, Damage)))
+	{
+		AScrapAudio::Play(this, "Combine");
+		Shockwave(Player->GetActorLocation(), 320.f, Run->GetSpecial()->Color);
+	}
 	Run->OnHitLanded(GetWorld()->GetTimeSeconds());
 	E.HP -= Damage;
 	E.Flash = bQuiet ? FMath::Max(E.Flash, 0.35f) : 1.f;

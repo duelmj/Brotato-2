@@ -8,6 +8,7 @@
 $runs = [ordered]@{
 	tour  = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
 	play  = "$headless -ScrapBot"
+	top   = "$headless -ScrapBot -ScrapBotView=top"
 	lose  = "$headless -ScrapBot -ScrapBotDie"
 	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
 	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
