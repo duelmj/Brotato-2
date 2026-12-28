@@ -6,7 +6,7 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 
 - Play each run in first person or overhead
 - 5 specials that charge as you deal damage
-- 8 clankers, 10 weapons with 4 tiers each, 29 items and 12 upgrades
+- 8 clankers, 10 weapons with 4 tiers each, 46 items and 12 upgrades
 - 10 kinds of evil clanker, mini bosses and a boss
 
 ## Controls
@@ -25,7 +25,7 @@ In menus, a controller uses the left stick or d-pad to move, A to select and B t
 
 You choose the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, item, upgrade, special and enemy.
 
-The pause menu has a Cheats page with unlimited money, unlimited health and a value for every stat. Runs that use a cheat do not count towards your best rounds or wins.
+The pause menu has a Cheats page: unlimited money and health, rapid fire, any level, any item and every stat. Enabling cheats means that run no longer counts towards your best rounds or wins. The same goes for continuing after you lose.
 
 ## Building it yourself
 

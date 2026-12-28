@@ -119,6 +119,7 @@ void AScrapSwarm::DestroyAllEnemies()
 void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, int32 Tier, float RangeScale)
 {
 	if (!Game.IsValid()) return;
+	++TimesFired;
 	UScrapRun* Run = Game->GetRun();
 	static const FName FireSounds[] = { "Fire_Rifle", "Fire_Smg", "Fire_Shotgun", "Fire_Sniper", "Fire_Launcher", "Fire_Welder", "Fire_Saw", "Fire_Flame", "Fire_Fist", "Fire_Needle" };
 	AScrapAudio::PlayAt(this, FireSounds[static_cast<int32>(W.Shape)], Pos);

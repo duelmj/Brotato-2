@@ -178,11 +178,18 @@ bool FScrapSpecialTest::RunTest(const FString&)
 	UScrapRun* Run = NewRun(11);
 	TestFalse("A run starts without a special", Run->IsSpecialReady() || Run->UseSpecial() || Run->ChargeSpecial(1e9f));
 
+	const int32 From = B.ShopSpecialMinRound;
+	for (int32 i = 0; i < 300; ++i)
+	{
+		Run->OpenShop(1 + i % (From - 1));
+		TestFalse("No specials in early shops", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }));
+	}
+
 	// Keep shopping until one turns up.
 	int32 Slot = INDEX_NONE;
 	for (int32 i = 0; i < 200 && Slot == INDEX_NONE; ++i)
 	{
-		Run->OpenShop(3);
+		Run->OpenShop(From);
 		Slot = Run->Offers.IndexOfByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; });
 	}
 	if (!TestTrue("The shop sells specials", Slot != INDEX_NONE)) return false;
@@ -192,7 +199,7 @@ bool FScrapSpecialTest::RunTest(const FString&)
 	TestEqual("It charges its price", Run->Bolts, 1000 - Price);
 	for (int32 i = 0; i < 200; ++i)
 	{
-		Run->OpenShop(3);
+		Run->OpenShop(From);
 		TestFalse("Only one special a run", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }));
 	}
 
@@ -217,6 +224,55 @@ bool FScrapSpecialTest::RunTest(const FString&)
 	}
 	Run->StartRun(1);
 	TestTrue("A new run starts without one", Run->Special.IsNone());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapLuckyTest, "Scrapheart.Run.LuckyItems", ScrapFlags)
+bool FScrapLuckyTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	auto Raises = [&B](FName Id, EScrapStat Stat)
+	{
+		const FScrapItemDef* I = B.FindItem(Id);
+		return I && I->Mods.ContainsByPredicate([Stat](const FScrapStatMod& M) { return M.Stat == Stat && M.Amount > 0.f; });
+	};
+	for (int32 i = 0; i < static_cast<int32>(EScrapStat::Count); ++i)
+	{
+		const EScrapStat Stat = static_cast<EScrapStat>(i);
+		const FString Name = UScrapRun::StatName(Stat);
+		const TArray<FScrapItemDef> Lucky = B.Items.FilterByPredicate([Stat](const FScrapItemDef& I) { return I.IsLucky() && I.LuckStat == Stat; });
+		if (!TestEqual(TEXT("One lucky item for ") + Name, Lucky.Num(), 1)) continue;
+
+		// Compare many shops with and without it.
+		int32 Found[2] = {};
+		for (int32 With = 0; With < 2; ++With)
+		{
+			UScrapRun* Run = NewRun(100 + i);
+			if (With) for (int32 n = 0; n < 3; ++n) { FScrapOffer O; O.Kind = EScrapOfferKind::Item; O.Id = Lucky[0].Id; Run->Grant(O); }
+			for (int32 Shop = 0; Shop < 3000; ++Shop)
+			{
+				Run->OpenShop(12);
+				for (const FScrapOffer& O : Run->Offers) Found[With] += Raises(O.Id, Stat);
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s turns up more often (%d, then %d)"), *Name, Found[0], Found[1]), Found[0] > 0 && Found[1] > Found[0] * 1.15f);
+		AddInfo(FString::Printf(TEXT("%s: %d, then %d with three %s"), *Name, Found[0], Found[1], *Lucky[0].DisplayName));
+	}
+
+	// The cheat that gives things never runs out of room.
+	UScrapRun* Run = NewRun(5);
+	const int32 Bolts = Run->Bolts;
+	FScrapOffer Gun;
+	Gun.Kind = EScrapOfferKind::Weapon; Gun.Id = "RailSpike"; Gun.Tier = 4;
+	for (int32 i = 0; i < 12; ++i) TestEqual("A weapon is always given", Run->Grant(Gun, true), EScrapBuyResult::Bought);
+	TestEqual("Slots stay within the limit", Run->Weapons.Num(), Run->GetMaxWeapons());
+	TestEqual("Without the cheat a full rack refuses", Run->Grant(Gun), EScrapBuyResult::WeaponsFull);
+	for (const FScrapSpecialDef& S : B.Specials)
+	{
+		FScrapOffer O; O.Kind = EScrapOfferKind::Special; O.Id = S.Id;
+		TestTrue("Any special can be given", Run->Grant(O, true) == EScrapBuyResult::Bought && Run->Special == S.Id);
+	}
+	TestEqual("Gifts are free", Run->Bolts, Bolts);
 	return true;
 }
 

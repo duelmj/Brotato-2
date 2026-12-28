@@ -225,6 +225,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 	for (int32 i = 0; i < Num; ++i)
 	{
 		Cooldowns[i] -= Dt;
+		if (Game->HasRapidFire()) Cooldowns[i] = FMath::Min(Cooldowns[i], B.RapidFireCooldown); // no waiting for the last slow shot
 		Recoils[i] = FMath::Max(0.f, Recoils[i] - Dt * 7.f);
 		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id);
 		if (!W || Game->GetPhase() != EScrapPhase::Combat) continue;
@@ -252,7 +253,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 			Muzzle = From + Dir * 38.f;
 		}
 		if (Cooldowns[i] > 0.f) continue;
-		Cooldowns[i] = W->Cooldown * Run->GetCooldownMultiplier() * FMath::FRandRange(0.95f, 1.05f);
+		Cooldowns[i] = (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W->Cooldown) : W->Cooldown * Run->GetCooldownMultiplier()) * FMath::FRandRange(0.95f, 1.05f);
 		Recoils[i] = 1.f;
 		Swarm->Fire(Muzzle, Dir, *W, Run->Weapons[i].Tier, RangeScale);
 	}

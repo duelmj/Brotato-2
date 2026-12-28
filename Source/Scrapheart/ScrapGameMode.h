@@ -35,7 +35,19 @@ public:
 	/** The multipliers for the view this run is played in. */
 	const FScrapDifficulty& GetDifficulty() const;
 
-	// Cheats stay on until switched off or the game closes. A run that used one sets no records.
+	/** Fights the round you just lost again, with everything you own. The rest of the run sets no records. */
+	void ContinueRun();
+	/** False once cheats were enabled or a lost round was tried again. Only a new run counts again. */
+	bool CountsForStats() const { return !bCheats && !bContinued; }
+	bool HasContinued() const { return bContinued; }
+
+	// Cheats must be enabled first, which cannot be undone for that run. A new run starts without them.
+	void EnableCheats() { bCheats = true; }
+	bool HasCheats() const { return bCheats; }
+	void SetRapidFire(bool bOn) { bRapidFire = bOn && bCheats; }
+	bool HasRapidFire() const { return bRapidFire; }
+	void JumpToRound(int32 NewRound);
+	EScrapBuyResult Give(const FScrapOffer& Offer);
 	void SetFreeMoney(bool bOn);
 	void SetNoDamage(bool bOn);
 	/** Raises or lowers one stat for the rest of the run. */
@@ -64,6 +76,7 @@ public:
 
 private:
 	void SetPhase(EScrapPhase NewPhase);
+	void ClearCheats();
 	void StartRound(int32 NewRound);
 	void SpawnGroup();
 	void SpawnElite();
@@ -88,7 +101,9 @@ private:
 	bool bNewBest = false;
 	bool bFreeMoney = false;
 	bool bNoDamage = false;
-	bool bCheated = false;
+	bool bRapidFire = false;
+	bool bCheats = false;
+	bool bContinued = false;
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
 	int32 HonestBolts = 0; // given back when free money is switched off
 	int32 LastTick = 0;

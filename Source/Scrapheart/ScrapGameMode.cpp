@@ -72,9 +72,7 @@ void AScrapGameMode::StartRun(FName Character)
 	Run->StartRun(static_cast<int32>(FDateTime::UtcNow().GetTicks() & 0x7fffffff), Character);
 	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
 	bNewBest = false;
-	bCheated = bFreeMoney || bNoDamage;
-	HonestBolts = Run->Bolts;
-	StatCheats.Reset();
+	ClearCheats();
 	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFirstPerson(Save.bStartFirstPerson);
 	StartRound(1);
 }
@@ -93,19 +91,43 @@ void AScrapGameMode::StartRunAt(int32 FirstRound, FName Character)
 	StartRound(FirstRound);
 }
 
+void AScrapGameMode::ClearCheats()
+{
+	bCheats = bContinued = bFreeMoney = bNoDamage = bRapidFire = false;
+	HonestBolts = Run->Bolts;
+	StatCheats.Reset();
+}
+
+void AScrapGameMode::ContinueRun()
+{
+	if (Phase != EScrapPhase::GameOver) return;
+	bContinued = true;
+	bNewBest = false;
+	StartRound(Round);
+}
+
+void AScrapGameMode::JumpToRound(int32 NewRound)
+{
+	if (bCheats && Phase != EScrapPhase::MainMenu) StartRound(NewRound);
+}
+
+EScrapBuyResult AScrapGameMode::Give(const FScrapOffer& Offer)
+{
+	return bCheats && Phase != EScrapPhase::MainMenu ? Run->Grant(Offer, true) : EScrapBuyResult::Unavailable;
+}
+
 void AScrapGameMode::SetFreeMoney(bool bOn)
 {
-	if (bFreeMoney == bOn) return;
+	if (bFreeMoney == bOn || !bCheats) return;
 	bFreeMoney = bOn;
-	bCheated |= bOn;
 	if (bOn) HonestBolts = Run->Bolts;
 	Run->Bolts = bOn ? 999999 : HonestBolts;
 }
 
 void AScrapGameMode::SetNoDamage(bool bOn)
 {
+	if (!bCheats) return;
 	bNoDamage = bOn;
-	bCheated |= bOn;
 	if (bOn) Run->HP = Run->GetMaxHP();
 }
 
@@ -123,8 +145,7 @@ void AScrapGameMode::SetStat(EScrapStat Stat, float Value)
 	const float Now = Run->GetStat(Stat);
 	// Items may already have pushed a stat past the limits, so never snap it back.
 	const float Change = FMath::Clamp(Value, FMath::Min(Low, Now), FMath::Max(9999.f, Now)) - Now;
-	if (Change == 0.f) return;
-	bCheated = true;
+	if (Change == 0.f || !bCheats) return;
 	StatCheats.FindOrAdd(Stat) += Change;
 	Run->AddStat(Stat, Change);
 }
@@ -137,7 +158,7 @@ void AScrapGameMode::UndoStatCheats()
 
 bool AScrapGameMode::Record(bool bWon)
 {
-	return !bCheated && UScrapSave::Get().RecordRun(Run->CharacterId, Round, bWon);
+	return CountsForStats() && UScrapSave::Get().RecordRun(Run->CharacterId, Round, bWon);
 }
 
 bool AScrapGameMode::IsBossRound() const
@@ -174,6 +195,7 @@ void AScrapGameMode::GoToMainMenu()
 	Swarm->Clear();
 	Round = 1;
 	Run->StartRun(FMath::Rand(), UScrapSave::Get().LastCharacter);
+	ClearCheats();
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
 	SetPhase(EScrapPhase::MainMenu);
 }

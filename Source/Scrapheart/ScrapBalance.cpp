@@ -67,7 +67,7 @@ TArray<FString> UScrapBalance::Validate() const
 	}
 	for (const FScrapItemDef& I : Items)
 	{
-		if (I.Mods.IsEmpty()) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
+		if (I.Mods.IsEmpty() && !I.IsLucky()) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
 	}
 	for (int32 R = 0; R < Rounds.Num(); ++R)
 	{

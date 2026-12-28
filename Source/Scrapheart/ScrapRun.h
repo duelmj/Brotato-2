@@ -59,6 +59,10 @@ public:
 	int32 GetRerollCost() const;
 	bool TryReroll();
 	EScrapBuyResult TryBuy(int32 OfferIndex);
+	/** Hands over what a card shows, without paying. Forced, it swaps out the weakest weapon or the current special when there is no room. */
+	EScrapBuyResult Grant(const FScrapOffer& Offer, bool bForce = false);
+	/** Percent more often that cards raising this stat turn up. */
+	float GetFavor(EScrapStat Stat) const;
 	void ToggleLock(int32 OfferIndex);
 	bool SellWeapon(int32 WeaponIndex);
 	int32 GetSellValue(int32 WeaponIndex) const;
@@ -70,6 +74,7 @@ public:
 
 	static FString StatName(EScrapStat Stat);
 	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f);
+	static FString DescribeItem(const FScrapItemDef& Item, int32 Tier = 1);
 	static float WeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier);
 	static float UpgradeScale(const FScrapItemDef& Item, int32 Tier);
 
@@ -89,6 +94,7 @@ public:
 private:
 	void RollOffers();
 	int32 RollTier();
+	float CardWeight(const FScrapItemDef& Item) const;
 	int32 ScalePrice(float Base) const;
 	int32 FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) const;
 

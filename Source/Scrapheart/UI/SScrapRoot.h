@@ -9,7 +9,7 @@ class SBox;
 class SScrollBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -22,7 +22,7 @@ public:
 	void Construct(const FArguments& Args);
 	void Rebuild();
 	void OpenPage(EScrapPage NewPage);
-	void ClosePage() { OpenPage(EScrapPage::None); }
+	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : EScrapPage::None); }
 	EScrapPage GetPage() const { return Page; }
 
 	/** Finds a button on the current screen by its label, so tests can click it. */
@@ -44,7 +44,12 @@ private:
 	TSharedRef<SWidget> BuildHowToPlay();
 	TSharedRef<SWidget> BuildPause();
 	TSharedRef<SWidget> BuildCheats();
+	TSharedRef<SWidget> BuildCheatWarning();
+	/** Also the Give items cheat, which is the same list with a button on each card. */
 	TSharedRef<SWidget> BuildHelp();
+	void Give(const FScrapOffer& Offer, const FString& Name);
+	void SetGiveTier(int32 Tier);
+	bool OnGivePadKey(const FKey& Key, bool bRepeat);
 	/** Goes to the next or previous kind of thing on the Help page. */
 	void TurnHelpTab(int32 By);
 	void ScrollHelp(float By);
@@ -76,6 +81,10 @@ private:
 	EScrapPage Page = EScrapPage::None;
 	FName Picked;
 	int32 HelpTab = 0;
+	int32 GiveTier = 1;
+	bool bKeepScroll = false;
+	FString GiveNotice;
+	TArray<FString> GiveNames; // the buttons in reading order, for a controller
 	TSharedPtr<SScrollBox> HelpList;
 	FString Notice;
 	mutable TMap<FString, TWeakPtr<SWidget>> Buttons;

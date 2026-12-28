@@ -44,6 +44,7 @@ private:
 	void Shot(const FString& Name);
 	void Check(bool bOk, const FString& What);
 	void ReleaseAll();
+	void TabClick(const FString& Tab);
 	void Finish(const FString& Why);
 
 	void TickMenus();
@@ -88,6 +89,9 @@ private:
 	int32 PadStep = 0;
 	FVector PadFrom = FVector::ZeroVector;
 	int32 CheatBolts = 0;
+	int32 ShotsBefore = 0;
+	float FireFrom = 0.f;
+	TArray<FScrapOwnedWeapon> GunsBefore;
 	bool bSurvive = false; // unarmed, to test outlasting the boss
 	int32 Failures = 0;
 	int32 MovedInRound = 0;

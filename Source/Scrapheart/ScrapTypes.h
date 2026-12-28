@@ -101,6 +101,10 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") int32 Tier = 1;
 	UPROPERTY(EditAnywhere, Category = "Item") int32 MaxOwned = 0;
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> Mods;
+	/** Lucky items: cards that raise this stat turn up this many percent more often. */
+	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat LuckStat = EScrapStat::Count;
+	UPROPERTY(EditAnywhere, Category = "Item") float LuckAmount = 0.f;
+	bool IsLucky() const { return LuckAmount > 0.f && LuckStat != EScrapStat::Count; }
 };
 
 /** A power that charges as you deal damage. A run can own one. */

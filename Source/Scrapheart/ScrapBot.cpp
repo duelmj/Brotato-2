@@ -103,6 +103,8 @@ void AScrapBot::MoveMouse(float X)
 	PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), EKeys::MouseX, IE_Axis, X, false, FPlatformTime::Cycles64()));
 }
 
+void AScrapBot::TabClick(const FString& Tab) { Check(Click(Tab), Tab + TEXT(" can be given")); }
+
 void AScrapBot::ReleaseAll()
 {
 	for (const FKey& Key : Held.Array()) Hold(Key, false);
@@ -262,6 +264,20 @@ void AScrapBot::Tick(float Dt)
 			}
 		}
 		if (bDie) Check(Phase == EScrapPhase::GameOver && Run->HP <= 0.f, TEXT("standing still loses the run"));
+		if (bDie)
+		{
+			UScrapSave& Save = UScrapSave::Get();
+			if (Game->CountsForStats())
+			{
+				Check(Save.BestRound.Contains(Run->CharacterId), TEXT("an honest loss is recorded"));
+				Save.BestRound.Remove(Run->CharacterId);
+				const int32 Round = Game->GetRound();
+				Tap(EKeys::C);
+				Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round && Run->HP == Run->GetMaxHP() && !Game->CountsForStats(), TEXT("continuing restarts the level"));
+				break;
+			}
+			Check(!Save.BestRound.Contains(Run->CharacterId), TEXT("a continued run is not recorded"));
+		}
 		if (bTour && Phase == EScrapPhase::Victory)
 		{
 			bTourWon = true;
@@ -282,7 +298,7 @@ void AScrapBot::Tick(float Dt)
 			if (bTour) Check(SpecialsUsed >= 4, FString::Printf(TEXT("specials charge and fire (%d times)"), SpecialsUsed));
 			if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
 			if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
-			else { Tap(EKeys::Enter); Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("a new run starts clean")); }
+			else { Tap(EKeys::Enter); Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0 && Game->CountsForStats(), TEXT("a new run starts clean")); }
 			Finish(Why);
 		}
 		break;
@@ -502,7 +518,7 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 /** Opens and uses the pause menu once. True while it is busy doing so. */
 bool AScrapBot::PlayPauseMenu()
 {
-	if (PauseStep >= 100 || bDie || (PauseStep == 0 && PhaseTime < 4.f)) return false;
+	if (PauseStep >= (bTour ? 160 : 100) || bDie || (PauseStep == 0 && PhaseTime < 4.f)) return false;
 	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
 	switch (PauseStep++)
 	{
@@ -519,7 +535,11 @@ bool AScrapBot::PlayPauseMenu()
 	case 38: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
 	case 40: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
 	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
-	case 60: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::Cheats, TEXT("Cheats opens from the pause menu")); break;
+	case 57: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::CheatWarning, TEXT("Cheats asks first")); break;
+	case 58: if (bTour) Shot(TEXT("08_cheat_warning")); break;
+	case 59: if (bTour) Check(Click(TEXT("Cancel")) && UI->GetPage() == EScrapPage::None && Game->CountsForStats(), TEXT("saying no keeps the run normal")); break;
+	case 60: if (bTour) Check(Click(TEXT("Cheats")), TEXT("Cheats asks again")); break;
+	case 61: if (bTour) Check(Click(TEXT("Enable cheats")) && UI->GetPage() == EScrapPage::Cheats && !Game->CountsForStats(), TEXT("enabling cheats opens them and stops the run counting")); break;
 	case 62: if (bTour) { CheatBolts = Run->Bolts; Check(Click(TEXT("Unlimited money")) && Run->Bolts > 100000, TEXT("unlimited money fills your pocket")); } break;
 	case 64:
 		if (!bTour) break;
@@ -551,8 +571,46 @@ bool AScrapBot::PlayPauseMenu()
 		Check(Run->GetStat(EScrapStat::Armor) == 77.f, FString::Printf(TEXT("a stat can be typed in (armor is %.0f)"), Run->GetStat(EScrapStat::Armor)));
 		Game->UndoStatCheats();
 		break;
-	case 74: if (bTour) Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Cheats closes")); break;
-	case 75: if (!bTour) Tap(EKeys::Escape); else Check(Click(TEXT("Resume")), TEXT("Resume can be clicked")); break;
+	case 74: if (bTour) Check(Click(TEXT("Infinite ammo")) && Game->HasRapidFire(), TEXT("rapid fire turns on")); break;
+	case 75: if (bTour) Check(Click(TEXT("Give items")) && UI->GetPage() == EScrapPage::Give, TEXT("Give items opens")); else Tap(EKeys::Escape); break;
+	case 76: if (bTour) { TabClick(TEXT("Weapons")); GunsBefore = Run->Weapons; } break;
+	case 77: if (bTour) Check(Click(TEXT("Tier IV")), TEXT("a tier can be picked")); break;
+	case 78:
+	{
+		if (!bTour) break;
+		const int32 Had = Run->Bolts;
+		Check(Click(TEXT("Get Rail Spike")) && Run->Weapons.Contains(FScrapOwnedWeapon{ "RailSpike", 4 }) && Run->Bolts == Had, TEXT("a weapon is given for free"));
+		break;
+	}
+	case 79: if (bTour) Shot(TEXT("08_give")); break;
+	case 80: if (bTour) TabClick(TEXT("Items")); break;
+	case 81: if (bTour) Check(Click(TEXT("Get Ferrous Heart")) && Run->Items.FindRef("FerrousHeart") == 1, TEXT("an item is given")); break;
+	case 82: if (bTour) { Tap(EKeys::Gamepad_DPad_Down); Tap(EKeys::Gamepad_DPad_Down); Tap(EKeys::Gamepad_DPad_Down); Tap(EKeys::Gamepad_DPad_Down); Tap(EKeys::Gamepad_DPad_Down); } break;
+	case 88:
+		if (!bTour) break;
+		Shot(TEXT("08_give_controller"));
+		Check(!UI->GetSelected().IsEmpty() && UI->GetSelected() != TEXT("Get Ferrous Heart"), TEXT("a controller moves through the list"));
+		break;
+	case 89: if (bTour) TabClick(TEXT("Specials")); break;
+	case 90: if (bTour) Check(Click(TEXT("Get Scrap Nuke")) && Run->Special == "ScrapNuke", TEXT("a special is given")); break;
+	case 91: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::Cheats, TEXT("Escape goes back to Cheats")); } break;
+	case 92:
+		if (!bTour) break;
+		Check(Click(TEXT("Level 5")) && Game->GetRound() == 5 && Game->GetPhase() == EScrapPhase::Combat && !PC->IsPauseMenuOpen() && !Game->CountsForStats(), TEXT("jumping to a level starts it"));
+		Run->Weapons = GunsBefore;
+		Run->Special = NAME_None;
+		Game->JumpToRound(1); // the tour goes on from here
+		break;
+	case 96: if (bTour) { ShotsBefore = Game->GetSwarm()->TimesFired; FireFrom = GetWorld()->GetTimeSeconds(); Hold(EKeys::LeftMouseButton, true); } break;
+	case 156:
+	{
+		if (!bTour) break;
+		Hold(EKeys::LeftMouseButton, false);
+		const float Rate = (Game->GetSwarm()->TimesFired - ShotsBefore) / FMath::Max(0.1f, GetWorld()->GetTimeSeconds() - FireFrom);
+		Check(Rate > 4.f, FString::Printf(TEXT("infinite ammo fires fast (%.1f shots a second over %.1f s, normally about 1)"), Rate, GetWorld()->GetTimeSeconds() - FireFrom));
+		Game->SetRapidFire(false);
+		break;
+	}
 	case 95: Check(!PC->IsPauseMenuOpen() && !PC->IsPaused(), TEXT("the game resumes")); break;
 	default: break;
 	}

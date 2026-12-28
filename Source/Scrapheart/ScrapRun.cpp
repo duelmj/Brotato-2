@@ -232,7 +232,7 @@ void UScrapRun::RollOffers()
 	{
 		FScrapOffer Offer;
 		// One special a run, and never two on the same shelf.
-		if (Special.IsNone() && !B.Specials.IsEmpty() && !Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }) && Rng.FRand() < B.ShopSpecialChance)
+		if (Special.IsNone() && ShopRound >= B.ShopSpecialMinRound && !B.Specials.IsEmpty() && !Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }) && Rng.FRand() < B.ShopSpecialChance)
 		{
 			const FScrapSpecialDef& S = B.Specials[Rng.RandHelper(B.Specials.Num())];
 			Offer.Kind = EScrapOfferKind::Special;
@@ -273,7 +273,13 @@ void UScrapRun::RollOffers()
 				Pool.Add(&I);
 			}
 			if (Pool.IsEmpty()) continue;
-			const FScrapItemDef& I = *Pool[Rng.RandHelper(Pool.Num())];
+			// Lucky items tilt the odds towards the stat they like.
+			float Total = 0.f;
+			for (const FScrapItemDef* P : Pool) Total += CardWeight(*P);
+			float Pick = Rng.FRand() * Total;
+			int32 Chosen = 0;
+			while (Chosen < Pool.Num() - 1 && (Pick -= CardWeight(*Pool[Chosen])) > 0.f) ++Chosen;
+			const FScrapItemDef& I = *Pool[Chosen];
 			Offer.Kind = bUpgrade ? EScrapOfferKind::Upgrade : EScrapOfferKind::Item;
 			Offer.Id = I.Id;
 			Offer.Price = ScalePrice(I.Price * UpgradeScale(I, Offer.Tier));
@@ -296,42 +302,65 @@ int32 UScrapRun::FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) cons
 
 EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 {
-	const UScrapBalance& B = UScrapBalance::Get();
 	if (!Offers.IsValidIndex(OfferIndex) || Offers[OfferIndex].bSold) return EScrapBuyResult::Unavailable;
 	FScrapOffer& Offer = Offers[OfferIndex];
 	if (Bolts < Offer.Price) return EScrapBuyResult::NotEnoughBolts;
-
-	EScrapBuyResult Result = EScrapBuyResult::Bought;
-	if (Offer.Kind == EScrapOfferKind::Weapon)
-	{
-		const FScrapOwnedWeapon New{ Offer.Id, Offer.Tier };
-		if (Weapons.Num() < GetMaxWeapons()) Weapons.Add(New);
-		else
-		{
-			// No free slot, but a matching weapon can absorb it.
-			const int32 Partner = New.Tier < MaxTier ? FindPartner(New, INDEX_NONE) : INDEX_NONE;
-			if (Partner == INDEX_NONE) return EScrapBuyResult::WeaponsFull;
-			++Weapons[Partner].Tier;
-			Result = EScrapBuyResult::Combined;
-		}
-	}
-	else if (Offer.Kind == EScrapOfferKind::Special)
-	{
-		if (!Special.IsNone() || !B.FindSpecial(Offer.Id)) return EScrapBuyResult::Unavailable;
-		Special = Offer.Id;
-	}
-	else
-	{
-		const FScrapItemDef* Item = B.FindItem(Offer.Id);
-		if (!Item) return EScrapBuyResult::Unavailable;
-		const float Scale = UpgradeScale(*Item, Offer.Tier);
-		for (const FScrapStatMod& M : Item->Mods) AddStat(M.Stat, FMath::RoundToFloat(M.Amount * Scale));
-		Items.FindOrAdd(Offer.Id)++;
-	}
+	const EScrapBuyResult Result = Grant(Offer);
+	if (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined) return Result;
 	Bolts -= Offer.Price;
 	Offer.bSold = true;
 	Offer.bLocked = false;
 	return Result;
+}
+
+EScrapBuyResult UScrapRun::Grant(const FScrapOffer& Offer, bool bForce)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	if (Offer.Kind == EScrapOfferKind::Weapon)
+	{
+		if (!B.FindWeapon(Offer.Id)) return EScrapBuyResult::Unavailable;
+		const FScrapOwnedWeapon New{ Offer.Id, Offer.Tier };
+		if (Weapons.Num() < GetMaxWeapons()) { Weapons.Add(New); return EScrapBuyResult::Bought; }
+		// No free slot, but a matching weapon can absorb it.
+		const int32 Partner = New.Tier < MaxTier ? FindPartner(New, INDEX_NONE) : INDEX_NONE;
+		if (Partner != INDEX_NONE) { ++Weapons[Partner].Tier; return EScrapBuyResult::Combined; }
+		if (!bForce || Weapons.IsEmpty()) return EScrapBuyResult::WeaponsFull;
+		int32 Weakest = 0;
+		for (int32 i = 1; i < Weapons.Num(); ++i) if (Weapons[i].Tier < Weapons[Weakest].Tier) Weakest = i;
+		// The new one goes last, so asking again swaps out a different one.
+		Weapons.RemoveAt(Weakest);
+		Weapons.Add(New);
+		return EScrapBuyResult::Bought;
+	}
+	if (Offer.Kind == EScrapOfferKind::Special)
+	{
+		if ((!Special.IsNone() && !bForce) || !B.FindSpecial(Offer.Id)) return EScrapBuyResult::Unavailable;
+		Special = Offer.Id;
+		Charge = SpecialLeft = 0.f;
+		return EScrapBuyResult::Bought;
+	}
+	const FScrapItemDef* Item = B.FindItem(Offer.Id);
+	if (!Item) return EScrapBuyResult::Unavailable;
+	const float Scale = UpgradeScale(*Item, Offer.Tier);
+	for (const FScrapStatMod& M : Item->Mods) AddStat(M.Stat, FMath::RoundToFloat(M.Amount * Scale));
+	Items.FindOrAdd(Offer.Id)++;
+	return EScrapBuyResult::Bought;
+}
+
+float UScrapRun::GetFavor(EScrapStat Stat) const
+{
+	float Sum = 0.f;
+	for (const TPair<FName, int32>& Owned : Items)
+		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Owned.Key); I && I->IsLucky() && I->LuckStat == Stat) Sum += I->LuckAmount * Owned.Value;
+	return Sum;
+}
+
+float UScrapRun::CardWeight(const FScrapItemDef& Item) const
+{
+	if (Item.IsLucky()) return UScrapBalance::Get().LuckyItemWeight;
+	float Favor = 0.f;
+	for (const FScrapStatMod& M : Item.Mods) if (M.Amount > 0.f) Favor += GetFavor(M.Stat);
+	return 1.f + Favor / 100.f;
 }
 
 bool UScrapRun::CanCombine(int32 Index) const
@@ -399,4 +428,13 @@ FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale)
 			Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name);
 	}
 	return Out;
+}
+
+FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
+{
+	FString Out = DescribeMods(Item.Mods, UpgradeScale(Item, Tier));
+	if (!Item.IsLucky()) return Out;
+	FString Name = StatName(Item.LuckStat);
+	Name.RemoveFromStart(TEXT("% "));
+	return Out + FString::Printf(TEXT("%sShop offers %s\n%.0f%% more often"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), *Name, Item.LuckAmount);
 }

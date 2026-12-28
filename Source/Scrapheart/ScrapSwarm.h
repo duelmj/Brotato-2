@@ -172,6 +172,7 @@ public:
 	void DropBomb(const FVector& Pos);
 	/** How many of one kind are here or on their way. */
 	int32 CountType(int32 Type) const;
+	int32 TimesFired = 0; // for tests
 	/** Hurts one enemy back once it is safe to do so. */
 	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
 
