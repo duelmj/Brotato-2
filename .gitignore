@@ -1,6 +1,7 @@
 Binaries/
 Build/*
 !Build/Windows/
+Build/Windows/FileOpenOrder/
 DerivedDataCache/
 Intermediate/
 Saved/
