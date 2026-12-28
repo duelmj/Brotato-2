@@ -5,7 +5,7 @@ $ue = "$env:USERPROFILE\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd
 $proj = "`"$root\Scrapheart.uproject`""
 $common = '-unattended -nosplash -nosound'
 $runs = [ordered]@{
-	bot_win  = "$proj -game -RenderOffscreen -windowed -ResX=3840 -ResY=2160 -ScrapBot -ScrapBotSpeed=3 -ModelContextProtocolPort=8011 -ExecCmds=`"DisableAllScreenMessages`" $common"
+	bot_win  = "$proj -game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotSpeed=3 -ModelContextProtocolPort=8011 -ExecCmds=`"DisableAllScreenMessages`" $common"
 	bot_rich = "$proj -game -nullrhi -windowed -ResX=1280 -ResY=720 -ScrapBot -ScrapBotRich -ScrapBotSpeed=4 -ModelContextProtocolPort=8014 $common"
 	bot_lose = "$proj -game -nullrhi -windowed -ResX=1280 -ResY=720 -ScrapBot -ScrapBotDie -ScrapBotSpeed=4 -ModelContextProtocolPort=8012 $common"
 	tests    = "$proj -ExecCmds=`"Automation RunTests Scrapheart; Quit`" -nullrhi -ModelContextProtocolPort=8013 $common"

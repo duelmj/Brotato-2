@@ -1,15 +1,19 @@
 #include "ScrapController.h"
+#include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/GameUserSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
@@ -75,6 +79,15 @@ void AScrapController::SetupInputComponent()
 void AScrapController::BeginPlay()
 {
 	Super::BeginPlay();
+	// Always fill the screen at its own resolution, unless a size was asked for (as tests do).
+	int32 AskedWidth = 0;
+	UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+	if (Settings && !GIsEditor && !FParse::Value(FCommandLine::Get(), TEXT("ResX="), AskedWidth))
+	{
+		Settings->SetFullscreenMode(EWindowMode::WindowedFullscreen);
+		Settings->SetScreenResolution(Settings->GetDesktopResolution());
+		Settings->ApplyResolutionSettings(false);
+	}
 	if (GetWorld()->GetGameViewport())
 	{
 		SAssignNew(Root, SScrapRoot).Controller(this);
@@ -96,7 +109,7 @@ void AScrapController::PlayerTick(float DeltaTime)
 	UpdateRenderScale();
 }
 
-/** Draw at a fixed height and scale up, so a 4K screen does not swamp a small graphics chip. */
+/** Draw at a fixed height and scale up, so a large screen does not swamp a small graphics chip. */
 void AScrapController::UpdateRenderScale()
 {
 	int32 X = 0, Y = 0;
