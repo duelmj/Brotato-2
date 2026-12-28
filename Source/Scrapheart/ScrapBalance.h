@@ -1,0 +1,58 @@
+#pragma once
+
+#include "Engine/DeveloperSettings.h"
+#include "ScrapTypes.h"
+#include "ScrapBalance.generated.h"
+
+/** Every tunable number. Values live in Config/DefaultGame.ini. */
+UCLASS(config = Game, defaultconfig, meta = (DisplayName = "Scrapheart Balance"))
+class SCRAPHEART_API UScrapBalance : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	static const UScrapBalance& Get() { return *GetDefault<UScrapBalance>(); }
+
+	const FScrapWeaponDef* FindWeapon(FName Id) const;
+	const FScrapItemDef* FindItem(FName Id) const;
+	int32 FindEnemyIndex(FName Id) const;
+
+	/** Problems that would break a run; empty when the data is sound. */
+	TArray<FString> Validate() const;
+
+	UPROPERTY(config, EditAnywhere, Category = "Player") float BaseMaxHP = 20.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float BaseMoveSpeed = 620.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float JumpSpeed = 520.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float PickupRadius = 260.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float InvulnerableSeconds = 0.45f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float ArmorHalfPoint = 15.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 60.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") int32 StartingBolts = 0;
+	UPROPERTY(config, EditAnywhere, Category = "Player") FName StartingWeapon;
+	UPROPERTY(config, EditAnywhere, Category = "Player") int32 MaxWeapons = 6;
+
+	UPROPERTY(config, EditAnywhere, Category = "View") float ArenaHalfSize = 2200.f;
+	UPROPERTY(config, EditAnywhere, Category = "View") float TopDownDistance = 1900.f;
+	UPROPERTY(config, EditAnywhere, Category = "View") float TopDownPitch = -62.f;
+	UPROPERTY(config, EditAnywhere, Category = "View") float FirstPersonFOV = 95.f;
+	UPROPERTY(config, EditAnywhere, Category = "View") float MouseSensitivity = 1.f;
+	UPROPERTY(config, EditAnywhere, Category = "View") float FirstPersonRangeMultiplier = 1.8f;
+	UPROPERTY(config, EditAnywhere, Category = "View") int32 TargetRenderHeight = 1080;
+
+	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 ShopSlots = 5;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 RerollBaseCost = 2;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 RerollCostStep = 2;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float PriceGrowthPerRound = 0.12f;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float WeaponSellFraction = 0.4f;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopWeaponChance = 0.25f;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopUpgradeChance = 0.35f;
+
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnWarningSeconds = 0.9f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnMinPlayerDistance = 650.f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyAttackCooldown = 0.8f;
+
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapWeaponDef> Weapons;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapItemDef> Items;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapEnemyDef> Enemies;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapRoundDef> Rounds;
+};

@@ -1,0 +1,42 @@
+#include "ScrapBalance.h"
+
+const FScrapWeaponDef* UScrapBalance::FindWeapon(FName Id) const
+{
+	return Weapons.FindByPredicate([Id](const FScrapWeaponDef& D) { return D.Id == Id; });
+}
+
+const FScrapItemDef* UScrapBalance::FindItem(FName Id) const
+{
+	return Items.FindByPredicate([Id](const FScrapItemDef& D) { return D.Id == Id; });
+}
+
+int32 UScrapBalance::FindEnemyIndex(FName Id) const
+{
+	return Enemies.IndexOfByPredicate([Id](const FScrapEnemyDef& D) { return D.Id == Id; });
+}
+
+TArray<FString> UScrapBalance::Validate() const
+{
+	TArray<FString> Problems;
+	if (!FindWeapon(StartingWeapon)) Problems.Add(FString::Printf(TEXT("StartingWeapon '%s' is not in the Weapons list"), *StartingWeapon.ToString()));
+	if (Rounds.IsEmpty()) Problems.Add(TEXT("There are no Rounds"));
+	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return D.bUpgrade; })) Problems.Add(TEXT("There are no upgrades"));
+	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return !D.bUpgrade; })) Problems.Add(TEXT("There are no items"));
+	for (const FScrapWeaponDef& W : Weapons)
+	{
+		if (W.Damage <= 0 || W.Cooldown <= 0 || W.Range <= 0 || W.ProjectileSpeed <= 0 || W.Pellets < 1)
+			Problems.Add(FString::Printf(TEXT("Weapon '%s' has a zero or negative number"), *W.Id.ToString()));
+	}
+	for (const FScrapItemDef& I : Items)
+	{
+		if (I.Mods.IsEmpty()) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
+	}
+	for (int32 R = 0; R < Rounds.Num(); ++R)
+	{
+		if (Rounds[R].Enemies.IsEmpty() || Rounds[R].Duration <= 0 || Rounds[R].SpawnInterval <= 0)
+			Problems.Add(FString::Printf(TEXT("Round %d is incomplete"), R + 1));
+		for (const FName& E : Rounds[R].Enemies)
+			if (FindEnemyIndex(E) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Round %d uses unknown enemy '%s'"), R + 1, *E.ToString()));
+	}
+	return Problems;
+}

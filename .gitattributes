@@ -1,0 +1,9 @@
+* text=auto
+*.uasset binary
+*.umap binary
+*.blend binary
+*.fbx binary
+*.glb binary
+*.wav binary
+*.png binary
+*.bat text eol=crlf

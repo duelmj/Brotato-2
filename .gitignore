@@ -1,0 +1,13 @@
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Dist/
+.vs/
+.vscode/
+*.sln
+*.slnx
+*.suo
+*.blend1
+__pycache__/
