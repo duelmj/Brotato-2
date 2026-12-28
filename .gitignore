@@ -1,5 +1,6 @@
 Binaries/
-Build/
+Build/*
+!Build/Windows/
 DerivedDataCache/
 Intermediate/
 Saved/
