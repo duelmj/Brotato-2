@@ -9,7 +9,7 @@ class SBox;
 class SScrollBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys, ContinueWarning };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys, ContinueWarning, Maps };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -22,7 +22,7 @@ public:
 	void Construct(const FArguments& Args);
 	void Rebuild();
 	void OpenPage(EScrapPage NewPage);
-	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : EScrapPage::None); }
+	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); }
 	EScrapPage GetPage() const { return Page; }
 	void SetRarity(int32 Tier);
 	void ScrollHelp(float By);
@@ -43,6 +43,11 @@ private:
 	AScrapGameMode* GetGame() const;
 	TSharedRef<SWidget> BuildMainMenu();
 	TSharedRef<SWidget> BuildCharacters();
+	/** One big card for each map. */
+	TSharedRef<SWidget> BuildMaps();
+	void SetMap(int32 Index);
+	/** Buttons to choose which map a list is about. */
+	TSharedRef<SWidget> MapTabs(int32& Index, const TCHAR* TestPrefix);
 	TSharedRef<SWidget> BuildSettings();
 	TSharedRef<SWidget> BuildHowToPlay();
 	TSharedRef<SWidget> BuildPause();
@@ -109,6 +114,8 @@ private:
 	int32 Rarity = 0; // 0 shows every item
 	int32 RecordView = 0; // both, first person, overhead
 	int32 RecordDifficulty = 0;
+	int32 RecordMap = 0;
+	int32 HelpMap = 0;
 	EScrapMode RecordMode = EScrapMode::Rounds;
 	FName KeyAction; // waiting for a key for this one
 	int32 KeySlot = 0;

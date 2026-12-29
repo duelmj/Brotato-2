@@ -429,6 +429,7 @@ const FScrapItemDef* UScrapRun::PickItem(bool bUpgrade, int32 Tier, bool bSkipSh
 		if (I.bUpgrade != bUpgrade || (!bUpgrade && I.Tier != Tier)) continue;
 		if (bSkipShelf && Offers.ContainsByPredicate([&I](const FScrapOffer& O) { return O.Id == I.Id; })) continue;
 		if (I.bNeedsChicken && GetPerk(EScrapPerk::Chicken) < 1.f) continue;
+		if (!I.Map.IsNone() && I.Map != MapId) continue;
 		if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
 		Pool.Add(&I);
 		Total += CardWeight(I);
@@ -480,6 +481,7 @@ void UScrapRun::RollOffers()
 	const UScrapBalance& B = UScrapBalance::Get();
 	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([this](const FScrapOffer& O) { return O.bLocked && !O.bSold && (O.Kind != EScrapOfferKind::Special || Special.IsNone()); });
 	Offers = MoveTemp(Kept);
+	const FScrapMapDef& Map = B.FindMap(MapId);
 
 	for (int32 Guard = 0; Offers.Num() < B.ShopSlots && Guard < 100; ++Guard)
 	{
@@ -509,17 +511,25 @@ void UScrapRun::RollOffers()
 			else
 			{
 				// Or something from a set already started.
-				TArray<FName> Pool;
+				TArray<TPair<FName, float>> Pool;
+				float Total = 0.f;
 				for (const FScrapWeaponDef& W : B.Weapons)
 				{
 					if (W.MinRound > ShopRound || (GetCharacter().bMeleeOnly && !W.IsMelee())) continue;
 					if (Lean < 0.55f && Like && !W.Sets.ContainsByPredicate([Like](FName S) { return Like->Sets.Contains(S); })) continue;
-					Pool.Add(W.Id);
+					if (!W.Map.IsNone() && W.Map != MapId) continue;
+					Pool.Emplace(W.Id, W.Weight * (W.Sets.ContainsByPredicate([&Map](FName S) { return Map.Favors.Contains(S); }) ? Map.FavorScale : 1.f));
+					Total += Pool.Last().Value;
 				}
 				if (Pool.IsEmpty()) continue;
-				Id = Pool[Rng.RandHelper(Pool.Num())];
+				float Pick = Rng.FRand() * Total;
+				int32 Chosen = 0;
+				while (Chosen < Pool.Num() - 1 && (Pick -= Pool[Chosen].Value) > 0.f) ++Chosen;
+				Id = Pool[Chosen].Key;
 			}
 			const FScrapWeaponDef* W = B.FindWeapon(Id);
+			if (W && W->MaxOwned > 0 && Offers.FilterByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }).Num() + Weapons.FilterByPredicate([Id](const FScrapOwnedWeapon& O) { return O.Id == Id; }).Num() >= W->MaxOwned) continue;
+			if (W) Offer.Tier = FMath::Max(Offer.Tier, W->MinTier);
 			// Two of the same are handy to combine, more would be a dull shelf.
 			if (!W || Offers.FilterByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }).Num() >= 2) continue;
 			Offer.Kind = EScrapOfferKind::Weapon;
@@ -575,8 +585,9 @@ EScrapBuyResult UScrapRun::Grant(const FScrapOffer& Offer, bool bForce)
 	const UScrapBalance& B = UScrapBalance::Get();
 	if (Offer.Kind == EScrapOfferKind::Weapon)
 	{
-		if (!B.FindWeapon(Offer.Id)) return EScrapBuyResult::Unavailable;
-		const FScrapOwnedWeapon New{ Offer.Id, Offer.Tier };
+		const FScrapWeaponDef* Def = B.FindWeapon(Offer.Id);
+		if (!Def) return EScrapBuyResult::Unavailable;
+		const FScrapOwnedWeapon New{ Offer.Id, FMath::Max(Offer.Tier, Def->MinTier) };
 		if (Weapons.Num() < GetMaxWeapons()) { Weapons.Add(New); return EScrapBuyResult::Bought; }
 		// No free slot, but a matching weapon can absorb it.
 		const int32 Partner = New.Tier < MaxTier ? FindPartner(New, INDEX_NONE) : INDEX_NONE;
@@ -619,7 +630,9 @@ float UScrapRun::GetFavor(EScrapStat Stat) const
 float UScrapRun::CardWeight(const FScrapItemDef& Item) const
 {
 	if (Item.IsLucky()) return UScrapBalance::Get().LuckyItemWeight;
-	const float Own = Item.Weight * (Item.bNeedsChicken || Item.Perk == EScrapPerk::Chicken ? GetCharacter().ChickenFavor : 1.f);
+	const FScrapMapDef& Map = UScrapBalance::Get().FindMap(MapId);
+	const bool bLiked = Item.Perk != EScrapPerk::None && Map.Favors.Contains(FName(StaticEnum<EScrapPerk>()->GetNameStringByValue(static_cast<int64>(Item.Perk))));
+	const float Own = Item.Weight * (bLiked ? Map.FavorScale : 1.f) * (Item.bNeedsChicken || Item.Perk == EScrapPerk::Chicken ? GetCharacter().ChickenFavor : 1.f);
 	float Favor = 0.f;
 	for (const FScrapStatMod& M : Item.Mods) if (IsGood(M.Stat, M.Amount)) Favor += GetFavor(M.Stat);
 	// Build items lean towards those who can use them.
@@ -756,6 +769,11 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
 	case EScrapPerk::CritBlast: Perk = FString::Printf(TEXT("Critical hits have a %d%%\nchance to explode"), N); break;
 	case EScrapPerk::RerollPower: Perk = FString::Printf(TEXT("Each paid reroll: +%d%% Damage\nnext round (max 60%%)"), N); break;
 	case EScrapPerk::Airstrike: Perk = FString::Printf(TEXT("Shells an enemy\nevery %.0f seconds"), UScrapBalance::Get().AirstrikeSeconds / FMath::Max(1, N)); break;
+	case EScrapPerk::HazardProof: Perk = FString::Printf(TEXT("%d%% less damage from traps\nand burning or toxic ground"), N); break;
+	case EScrapPerk::BurnPower: Perk = FString::Printf(TEXT("Your fires burn\n%d%% hotter"), N); break;
+	case EScrapPerk::TrapPower: Perk = FString::Printf(TEXT("Traps hurt enemies\n%d%% more"), N); break;
+	case EScrapPerk::Glow: Perk = N == 1 ? FString(TEXT("You glow, which burns\nenemies near you")) : FString::Printf(TEXT("You glow %d times\nas bright, which burns enemies"), N); break;
+	case EScrapPerk::BlastPower: Perk = FString::Printf(TEXT("Your explosions deal +%d%%\nand reach further"), N); break;
 	case EScrapPerk::Aura: Perk = FString::Printf(TEXT("Enemies near you are\n%d%% slower"), N); break;
 	default: break;
 	}

@@ -123,6 +123,8 @@ public:
 	static float UpgradeScale(const FScrapItemDef& Item, int32 Tier);
 
 	FName CharacterId;
+	/** Decides which map-only things are for sale. */
+	FName MapId;
 	float HP = 0.f;
 	int32 Bolts = 0;
 	int32 Kills = 0;

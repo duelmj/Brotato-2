@@ -47,6 +47,9 @@ struct FScrapEnemy
 	bool bAngered = false;
 	bool bElite = false;
 	bool bSpent = false; // removed itself, with no reward
+	float TrickIn = 0.f; // until its trick can be used again
+	bool bRevived = false;
+	bool bHalf = false; // one of the two pieces of something bigger
 };
 
 struct FScrapShot
@@ -65,6 +68,7 @@ struct FScrapShot
 	int32 BouncesLeft = 0;
 	float Slow = 0.f;
 	float Speed = 0.f; // kept, so a bounce can turn it
+	float GroundFire = 0.f; // seconds its explosion keeps burning
 	bool bCrit = false;
 	EScrapGunShape Shape = EScrapGunShape::Rifle;
 	FLinearColor Color = FLinearColor::White;
@@ -79,7 +83,20 @@ struct FScrapHostileShot
 	float Damage = 1.f;
 	float Radius = 20.f;
 	int32 Source = INDEX_NONE; // the kind of enemy it came from
+	float Homing = 0.f; // degrees a second
+	int32 Bounces = 0;
 };
+
+/** Things that hurt you without being an enemy. Used as a source in place of a kind of enemy. */
+namespace ScrapHazard
+{
+	constexpr int32 Scrapfall = -1, FireVent = -2, Lava = -3, Geyser = -4, Fallout = -5;
+	FName Id(int32 Source);
+	FString Name(FName Id);
+}
+
+/** What lies on the floor. */
+enum class EScrapPool : uint8 { None, Oil, Fire, Toxic };
 
 /** An explosion that is about to happen. Hostile ones show a marker on the ground first. */
 struct FScrapBlast
@@ -92,7 +109,9 @@ struct FScrapBlast
 	float Age = 0.f;
 	bool bHostile = false;
 	bool bLobbed = false;
-	bool bOil = false; // leaves a puddle
+	EScrapPool Pool = EScrapPool::None; // left behind on the floor
+	float PoolSeconds = 0.f; // yours only
+	bool bNuke = false;
 	bool bChicken = false; // an egg
 	int32 Source = INDEX_NONE;
 };
@@ -167,8 +186,39 @@ struct FScrapChicken
 	uint32 Target = 0;
 };
 struct FScrapEgg { FVector Pos; float Age = 0.f; };
-/** Oil on the floor. It slows you, never the machines. */
-struct FScrapPuddle { FVector Pos; float Radius = 120.f; float Age = 0.f; float Turn = 0.f; };
+/** Oil slows you, fire burns you and toxic waste does a bit of both. The machines do not mind, except for what your own weapons leave. */
+struct FScrapPuddle
+{
+	FVector Pos = FVector::ZeroVector;
+	float Radius = 120.f;
+	float Age = 0.f;
+	float Turn = 0.f;
+	EScrapPool Kind = EScrapPool::Oil;
+	float Seconds = 7.f;
+	float Damage = 0.f;
+	int32 Source = INDEX_NONE;
+	bool bMine = false; // hurts enemies, never you
+	float Tick = 0.f;
+};
+
+/** Pops out of the floor, warns, goes off and sinks away again. */
+struct FScrapTrap
+{
+	FVector Pos = FVector::ZeroVector;
+	float Age = 0.f;
+	float Radius = 120.f;
+	float Damage = 1.f;
+	float Turn = 0.f;
+	float Tick = 0.f;
+	bool bToxic = false;
+	bool bWent = false;
+	static constexpr float Warn = 1.6f, FireSeconds = 1.5f, SteamSeconds = 0.6f, Sink = 0.5f;
+	float Lasts() const { return bToxic ? SteamSeconds : FireSeconds; }
+	bool IsOn() const { return Age > Warn && Age < Warn + Lasts(); }
+};
+
+/** The cloud of a very large explosion. Only for show. */
+struct FScrapMushroom { FVector Pos; float Age = 0.f; float Size = 1.f; };
 
 struct FScrapMarker
 {
@@ -225,8 +275,16 @@ public:
 	void Pop(const FVector& Pos, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 	/** A bomb falls here, then scraps every enemy on screen except elites and the boss. */
 	void DropBomb(const FVector& Pos);
-	/** Junk falls from above, near the player. Circles on the floor show where. */
-	void DropScrap(float Damage);
+	/** Junk falls from above, near the player. Circles on the floor show where. On other maps it is lava or fuel rods, and stays hot. */
+	void DropScrap(float Damage, int32 Count = 4, float Spread = 1.f);
+	/** Opens traps: one near the player, the rest anywhere. */
+	void AddTraps(int32 Count);
+	void AddPool(const FVector& Pos, float Radius, EScrapPool Kind, float Damage, int32 Source, float Seconds, bool bMine = false);
+	/** Changes every machine to the versions made for a map. */
+	void SetTheme(const FString& Prefix);
+	const TArray<FScrapPuddle>& GetPuddles() const { return Puddles; }
+	const TArray<FScrapTrap>& GetTraps() const { return Traps; }
+	int32 TrapsOpened = 0, PoolsMade = 0, TricksDone = 0; // for tests
 	/** Pink elites and named mini bosses. */
 	bool IsBig(const FScrapEnemy& E) const { return E.bElite || DefOf(E).bMiniBoss; }
 	/** How many of one kind are here or on their way. */
@@ -292,7 +350,19 @@ private:
 	/** A fan or circle of shots from the edge of a boss. */
 	void BossShots(const FScrapEnemy& E, int32 Count, float FirstYaw, float Step, float Speed, float DamageScale);
 	void BossHelpers(const FScrapEnemy& E, std::initializer_list<const TCHAR*> Names);
-	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread);
+	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread, float Yaw = 0.f, float DamageScale = 1.f);
+	/** What it does besides its brain. True when the trick has taken over its movement. */
+	bool DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	/** The burning or toxic ground of this map, or None. */
+	EScrapPool MapPool() const;
+	void TickPools(float Dt);
+	void TickTraps(float Dt);
+	/** A hit from the floor or the sky. Some items soften these. */
+	void HazardHit(float Damage, const FVector& From, int32 Source);
+	void DrawHazards();
+	FString Theme; // in front of the names of models made for this map
+	void DrawWeather();
+	void DrawFlame(const FVector& Pos, float Wide, float Tall, float Strength, float Seed, bool bToxic = false);
 	void AddHostileShot(const FVector& Pos, const FVector& Vel, float Damage, float Radius);
 	void AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom = nullptr);
 	void AddRing(const FVector& Pos, float Damage, float Speed);
@@ -350,15 +420,20 @@ private:
 	TArray<FScrapSentry> Sentries;
 	TArray<FScrapMine> Mines;
 	TArray<FScrapPuddle> Puddles;
+	TArray<FScrapTrap> Traps;
+	TArray<FScrapMushroom> Mushrooms;
+	TArray<FScrapEnemy> Halves; // waiting to join, like SpawnQueue
+	float PoolHitIn = 0.f;
+	float GlowIn = 0.f;
 	TArray<FScrapChicken> Chickens;
 	TArray<FScrapEgg> Eggs;
 	bool bByChicken = false; // a chicken is dealing the damage right now
 	float AirstrikeIn = 2.f;
 	float MineIn = 0.f;
 	float OrbitTurn = 0.f;
-	static constexpr float PuddleSeconds = 7.f;
 	static constexpr float OrbitRadius = 185.f;
 	static constexpr float AuraRadius = 430.f;
+	static constexpr float GlowRadius = 300.f;
 	FVector CameraPos = FVector::ZeroVector;
 	int32 BoltStreak = 0;
 	float BoltStreakTime = 0.f;

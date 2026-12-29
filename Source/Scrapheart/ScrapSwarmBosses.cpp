@@ -35,7 +35,7 @@ void AScrapSwarm::BossHelpers(const FScrapEnemy& E, std::initializer_list<const 
 	int32 i = 0;
 	for (const TCHAR* Name : Names)
 	{
-		const int32 Type = UScrapBalance::Get().FindEnemyIndex(Name);
+		const int32 Type = Game->Local(Name);
 		if (Type != INDEX_NONE) SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + Turned(360.f * i / Names.size()) * (RadiusOf(E) + 90.f));
 		++i;
 	}
@@ -178,7 +178,7 @@ void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 			const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
 			const FVector Off = Turned(FMath::FRandRange(0.f, 360.f)) * (E.Count % 3 == 0 ? 0.f : FMath::FRandRange(200.f, 600.f));
 			AddBlast(Player->GetActorLocation() + Off, D.BlastRadius * 0.85f, E.Damage * 0.8f, 1.25f, true, &From);
-			if (!Blasts.IsEmpty()) Blasts.Last().bOil = true;
+			if (!Blasts.IsEmpty()) Blasts.Last().Pool = MapPool() == EScrapPool::None ? EScrapPool::Oil : MapPool();
 		}
 		E.StateTime = 0.f;
 		if (++E.Count >= (bAngry ? 13 : 8)) Go(E, Walk);

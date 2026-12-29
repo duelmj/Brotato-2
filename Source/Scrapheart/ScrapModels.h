@@ -15,9 +15,10 @@
 	X(Gun_Revolver) X(Gun_Minigun) X(Gun_Laser) X(Gun_Cooler) X(Gun_Bow) X(Gun_Hubcap) X(Gun_Rocket) \
 	X(Gun_Wrench) X(Gun_Blade) X(Gun_Snips) X(Gun_Sledge) X(Gun_Chainsaw) X(Gun_Prod) X(Gun_Poker) X(Gun_Pan) X(Gun_Flail) X(Gun_Mallet) X(Gun_Drill) \
 	X(BanditBody) X(SlinkerBody) X(RiotBody) X(RiotShield) X(OilerBody) X(LongshotBody) X(HatchBody) X(PinballBody) X(SentryBase) X(SentryHead) X(Mine) X(Hubcap) \
-	X(SawBlade) X(FistHead) X(Shell) X(BoltDrop) X(RepairKit) X(ChunkGear) X(ChunkPlate) X(ChunkSpring) X(DataCenterBody) X(MysteryBox)
+	X(SawBlade) X(FistHead) X(Shell) X(BoltDrop) X(RepairKit) X(ChunkGear) X(ChunkPlate) X(ChunkSpring) X(DataCenterBody) X(MysteryBox) \
+	X(Gun_Eruptor) X(Gun_Ladle) X(Gun_Nuke) X(Gun_Gamma) X(Gun_FuelRod) X(NukeShell) X(Vent)
 
-enum class EScrapModel : uint8
+enum class EScrapModel : uint16
 {
 #define SCRAP_ENTRY(Name) Name,
 	SCRAP_MODELS(SCRAP_ENTRY)
@@ -38,7 +39,7 @@ struct FScrapPaint
 };
 
 /** Flat pictures drawn by M_ScrapLight and M_ScrapMark. The numbers match Content/Python/make_materials.py. */
-enum class EScrapSprite : uint8 { Glow, Ring, Star, Scorch, Danger, Target };
+enum class EScrapSprite : uint8 { Glow, Ring, Star, Scorch, Danger, Target, Flame, Smoke };
 
 namespace ScrapModels
 {
@@ -46,4 +47,6 @@ namespace ScrapModels
 	/** The model called Prefix + Id, or None. */
 	EScrapModel Find(const FString& Name);
 	class UStaticMesh* Load(const TCHAR* Name);
+	/** The version made for a map, such as SM_Fire_CrabBody, or the normal one when there is none. */
+	class UStaticMesh* LoadFor(const FString& Prefix, const TCHAR* Name);
 }

@@ -51,6 +51,8 @@ void AScrapBot::BeginPlay()
 	bNever = FParse::Param(Cmd, TEXT("ScrapBotNever"));
 	int32 Level = 0;
 	if (FParse::Value(Cmd, TEXT("ScrapBotLevel="), Level)) UScrapSave::Get().PickedDifficulty = UScrapBalance::Get().DifficultyLevels[FMath::Clamp(Level, 1, UScrapBalance::Get().DifficultyLevels.Num()) - 1].Id;
+	FString Map;
+	if (FParse::Value(Cmd, TEXT("ScrapBotMap="), Map)) { StartMap = UScrapBalance::Get().FindMapIndex(FName(*Map)); UScrapSave::Get().PickedMap = UScrapBalance::Get().Maps[StartMap].Id; }
 	if (bNever) UScrapSave::Get().Mode = EScrapMode::NeverEnding;
 	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
 	if (!bTour) UScrapSave::Get().bStartFirstPerson = View != TEXT("top");
@@ -287,7 +289,7 @@ void AScrapBot::Tick(float Dt)
 			}
 			if (bEndless || bNever)
 			{
-				const FScrapRecord R = UScrapSave::Get().GetRecord(Game->GetMode(), "Normal");
+				const FScrapRecord R = UScrapSave::Get().GetRecord(Game->GetMode(), UScrapSave::LevelKey("Normal", Game->GetMap().Id));
 				Check(Game->IsEndless() && R.Longest == Game->GetEndlessTime() && R.Longest > 5.f && R.Runs == 1 && R.Wins == (bEndless ? 1 : 0), FString::Printf(TEXT("the time survived is recorded once (%s, threat %.1f)"), *UScrapRun::FormatTime(R.Longest), Game->GetThreat()));
 				Check(R.Top.Num() == 1 && R.Top[0].Score == Game->GetScore() && R.HighScore > 0, FString::Printf(TEXT("the score is recorded (%d)"), R.HighScore));
 				Check(LevelsPicked > 0 && Run->Level >= LevelsPicked, FString::Printf(TEXT("levels were gained and picked (%d)"), LevelsPicked));
@@ -296,6 +298,11 @@ void AScrapBot::Tick(float Dt)
 				Finish(bNever ? TEXT("NEVER ENDING DONE") : TEXT("ENDLESS DONE"));
 				return;
 			}
+			if (Game->GetMapIndex() > 0 && Game->GetRound() >= 6 && !bQueue)
+			{
+				const AScrapSwarm* W = Game->GetSwarm();
+				Check(W->TrapsOpened > 0 && W->PoolsMade > 0 && W->TricksDone > 0, FString::Printf(TEXT("this map fights back (%d traps, %d burning or toxic pools, %d tricks)"), W->TrapsOpened, W->PoolsMade, W->TricksDone));
+			}
 			if (Game->GetRound() >= 6 && FirstRound == 1 && !bQueue) Check(UScrapSave::Get().GetTotal("DataCenters") > 0, FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"), UScrapSave::Get().GetTotal("Boxes")));
 			FString Owned;
 			for (const FScrapOwnedWeapon& W : Run->Weapons) Owned += FString::Printf(TEXT(" #%s:%d"), *W.Id.ToString(), W.Tier);
@@ -303,8 +310,8 @@ void AScrapBot::Tick(float Dt)
 			FString Hurt;
 			for (const TPair<FName, float>& H : Game->HurtBy) Hurt += FString::Printf(TEXT(" %s:%.0f"), *H.Key.ToString(), H.Value);
 			UE_LOG(LogScrap, Display, TEXT("BOT HURT by=%s |%s"), Phase == EScrapPhase::GameOver ? *Game->GetKilledBy().Replace(TEXT(" "), TEXT("_")) : TEXT("-"), *Hurt);
-			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d level=%s view=%s tag=%s alive=%.0f dealt=%.0f earned=%d |%s"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0,
-				*UScrapSave::Get().PickedDifficulty.ToString(), Player->IsFirstPerson() ? TEXT("first") : TEXT("top"), QueueTag.IsEmpty() ? TEXT("-") : *QueueTag, Survived, Run->DamageDealt, Run->BoltsEarned, *Owned);
+			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d level=%s map=%s view=%s tag=%s alive=%.0f dealt=%.0f earned=%d |%s"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0,
+				*UScrapSave::Get().PickedDifficulty.ToString(), *Game->GetMap().Id.ToString(), Player->IsFirstPerson() ? TEXT("first") : TEXT("top"), QueueTag.IsEmpty() ? TEXT("-") : *QueueTag, Survived, Run->DamageDealt, Run->BoltsEarned, *Owned);
 			if (bQueue)
 			{
 				if (!NextInQueue()) { ReportShops(); Finish(TEXT("QUEUE DONE")); }
@@ -402,6 +409,8 @@ void AScrapBot::TickMenus()
 		if (bQueue) { if (!NextInQueue()) Finish(TEXT("QUEUE EMPTY")); return; }
 		if (!Character.IsNone() || FirstRound > 1) { Game->StartRunAt(FirstRound, Character); return; }
 		Tap(EKeys::Enter);
+		Check(UI->GetPage() == EScrapPage::Maps, TEXT("Enter opens the maps"));
+		Tap(EKeys::Enter);
 		Check(UI->GetPage() == EScrapPage::Characters, TEXT("Enter opens character select"));
 		Tap(EKeys::Enter);
 		Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
@@ -412,7 +421,7 @@ void AScrapBot::TickMenus()
 	{
 		switch (Step++)
 		{
-		case 0: Check(Click(TEXT("Achievements")) && Save.GetRecord(EScrapMode::Rounds, Save.PickedDifficulty).Top.Num() > 0, TEXT("the finished run is on the achievements screen")); break;
+		case 0: Check(Click(TEXT("Achievements")) && Save.GetRecord(EScrapMode::Rounds, UScrapSave::LevelKey(Save.PickedDifficulty, Save.PickedMap)).Top.Num() > 0, TEXT("the finished run is on the achievements screen")); break;
 		case 1: Shot(TEXT("16_awards")); break;
 		case 2: Check(Save.GetTotal("Kills") > 0 && Save.GetTotal("Rounds") > 0 && Save.GetTotal("Deaths") > 0 && Save.IsCompleted("FirstScrap"), TEXT("the run was added to the lifetime stats and achievements")); break;
 		case 3: Check(Click(TEXT("Tab Lifetime stats")), TEXT("the stats tab opens")); break;
@@ -499,7 +508,20 @@ void AScrapBot::TickMenus()
 	case 33: Check(Click(TEXT("Reset controls")) && ScrapKeys::Get("Jump", 0) == EKeys::SpaceBar && ScrapKeys::Get("Jump", 2) == EKeys::Gamepad_FaceButton_Bottom, TEXT("controls reset")); break;
 	case 34: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::Settings, TEXT("Controls goes back to Settings")); break;
 	case 35: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes again")); break;
-	case 36: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
+	case 36:
+		if (MapsSeen == 0) { ++MapsSeen; --Step; Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Maps, TEXT("Play opens the maps")); break; }
+		if (const TArray<FScrapMapDef>& Maps = UScrapBalance::Get().Maps; MapsSeen <= Maps.Num() * 2)
+		{
+			// Every map has its picture taken, from the menu and the last one back to the first.
+			const int32 i = (MapsSeen - 1) / 2;
+			if (MapsSeen++ % 2 == 1) { Tap(i == 0 ? EKeys::One : i == 1 ? EKeys::Two : EKeys::Three); Check(Save.PickedMap == Maps[i].Id && Game->GetMapIndex() == i, Maps[i].DisplayName + TEXT(" can be chosen")); }
+			else Shot(FString::Printf(TEXT("03_map%d"), i + 1));
+			--Step;
+			break;
+		}
+		if (StartMap >= 0) Tap(StartMap == 0 ? EKeys::One : StartMap == 1 ? EKeys::Two : EKeys::Three); else Tap(EKeys::One);
+		Check(Click(TEXT("Choose map")) && UI->GetPage() == EScrapPage::Characters, TEXT("choosing a map opens character select"));
+		break;
 	case 37: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
 	case 38: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
 	case 39: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
@@ -633,8 +655,12 @@ bool AScrapBot::NextInQueue()
 		if (Part.Num() < 7) continue;
 		const UScrapBalance& B = UScrapBalance::Get();
 		QueueTag = Part[0];
+		// The level can name a map too, such as 3@Hellforge.
+		FString Where;
+		if (FString Number; Part[2].Split(TEXT("@"), &Number, &Where)) Part[2] = Number;
 		UScrapSave& Save = UScrapSave::Get();
 		Save.PickedDifficulty = B.DifficultyLevels[FMath::Clamp(FCString::Atoi(*Part[2]), 1, B.DifficultyLevels.Num()) - 1].Id;
+		Save.PickedMap = B.FindMap(FName(*Where)).Id;
 		Save.bStartFirstPerson = Part[3] == TEXT("first");
 		bTrial = Part[5] == TEXT("trial");
 		NextSeed = FMath::Max(1, FCString::Atoi(*Part[6]));
@@ -880,6 +906,11 @@ FVector AScrapBot::ChooseDirection() const
 				if (FVector::Dist2D(At, S.Pos + S.Vel * T) < S.Radius + Body + 45.f) Cost += 14.f * Weight;
 			for (const FScrapBlast& S : Swarm.GetBlasts())
 				if (S.bHostile && FVector::Dist2D(At, S.Pos) < S.Radius + Body + 20.f) Cost += 12.f * (S.Delay - S.Age < 0.9f ? 1.f : 0.4f);
+			// The floor can be the enemy as well.
+			for (const FScrapPuddle& P : Swarm.GetPuddles())
+				if (!P.bMine && P.Kind != EScrapPool::Oil && P.Age + T < P.Seconds && FVector::Dist2D(At, P.Pos) < P.Radius + 25.f) Cost += 7.f * Weight;
+			for (const FScrapTrap& P : Swarm.GetTraps())
+				if (P.Age + T > P.Warn - 0.35f && P.Age + T < P.Warn + P.Lasts() + 0.1f && FVector::Dist2D(At, P.Pos) < P.Radius + Body + 20.f) Cost += 12.f * Weight;
 			if (Prey) Cost += Weight * FMath::Max(0.f, FVector::Dist2D(At, Prey->Pos) - Swarm.RadiusOf(*Prey) - Reach) * 0.012f;
 			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
 			if (Edge < 420.f) Cost += (420.f - Edge) / 420.f * 5.f * Weight;

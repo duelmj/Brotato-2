@@ -54,6 +54,14 @@ public:
 	/** The level this run is played on. Never Ending always uses the first. */
 	const FScrapLevelDef& GetLevel() const;
 	int32 GetLevelIndex() const { return RunLevel; }
+	/** Where this run is played, or the map picked on the menu. */
+	const FScrapMapDef& GetMap() const;
+	int32 GetMapIndex() const { return RunMap; }
+	/** The kind of enemy that does this one's job on this map. */
+	int32 Local(FName Enemy) const;
+	/** Shows this map behind the menus. */
+	void PreviewMap();
+	class AScrapArena* GetArena() const { return Arena; }
 
 	/** Fights the round you just lost again, with everything you own. The rest of the run sets no records. */
 	void ContinueRun();
@@ -115,6 +123,7 @@ private:
 	void PlanDataCenters();
 	void SpawnDataCenter();
 	void FitArena();
+	void PlanMap();
 	/** Level ups first, then mystery boxes, then the shop or the fight. */
 	void NextStep();
 	bool StartLoot();
@@ -152,6 +161,10 @@ private:
 	float PhaseTime = 0.f;
 	float SpawnTimer = 0.f;
 	int32 RunLevel = 0;
+	int32 RunMap = 0;
+	float TrapIn = 0.f;
+	float EventIn = -1.f; // seconds until the sky falls, or below 0 when it will not
+	void TickMap(float Dt);
 	TArray<FName> MiniBosses; // still to come this round
 	int32 MiniBossesSent = 0;
 	float ScrapfallIn = 0.f;

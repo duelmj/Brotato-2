@@ -4,7 +4,7 @@
     python Tools/Playtest.py queue  lines.txt --out Saved/Playtest/x.json
     python Tools/Playtest.py show   Saved/Playtest/full.json
 
-A queue line is: tag character level view round full|trial seed gifts...
+A queue line is: tag character level[@map] view round full|trial seed gifts...
 Gifts are Item*2, @Stat=5 or #Weapon:Tier*6. A trial has no shops or level ups, so it shows what the gifts do.
 """
 import argparse, collections, json, os, random, re, subprocess, sys, time
@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UE = os.path.join(os.environ["USERPROFILE"], "Epic Games", "UE_5.9", "Engine", "Binaries", "Win64", "UnrealEditor-Cmd.exe")
 WORK = os.path.join(ROOT, "Saved", "Playtest")
 LEVELS = ["Normal", "Loose", "Rust", "Meltdown", "Total"]
-FINAL = re.compile(r"BOT FINAL character=(\w+) round=(\d+) won=(\d) level=(\w+) view=(\w+) tag=(\S+) alive=(\d+) dealt=(\d+) earned=(\d+) \|(.*)")
+FINAL = re.compile(r"BOT FINAL character=(\w+) round=(\d+) won=(\d) level=(\w+) map=(\w+) view=(\w+) tag=(\S+) alive=(\d+) dealt=(\d+) earned=(\d+) \|(.*)")
 HURT = re.compile(r"BOT HURT by=(\S+) \|(.*)")
 SHOP = re.compile(r"BOT SHOP (\S+) seen=(\d+) bought=(\d+) worth=(-?[\d.]+) rate=(-?[\d.]+)")
 ROUND = re.compile(r"BOT ROUND (\d+): (\d+) s, lowest HP (-?\d+)%, took (\d+) of (\d+)")
@@ -52,7 +52,7 @@ def play(lines, copies, minutes, name):
                 s[0] += n; s[1] += int(m[3]); s[2] += n * float(m[4]); s[3] += n * float(m[5])
             elif m := FINAL.search(line):
                 g = m.groups()
-                runs.append(dict(who=g[0], round=int(g[1]), won=int(g[2]), level=LEVELS.index(g[3]) + 1, view=g[4], tag=g[5], alive=int(g[6]), dealt=int(g[7]), earned=int(g[8]), kit=g[9].split(), rounds=rounds, by=by, hurt=hurt))
+                runs.append(dict(who=g[0], round=int(g[1]), won=int(g[2]), level=LEVELS.index(g[3]) + 1, map=g[4], view=g[5], tag=g[6], alive=int(g[7]), dealt=int(g[8]), earned=int(g[9]), kit=g[10].split(), rounds=rounds, by=by, hurt=hurt))
                 rounds = []
             elif re.search(r"BOT FAIL|TIMEOUT|Fatal error|Ensure condition", line): bad[line.split("Display:")[-1].strip()[:140]] += 1
     print(f"{len(runs)} of {len(lines)} runs finished")
@@ -81,15 +81,19 @@ def show(runs):
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("mode", choices=["full", "queue", "show"]); a.add_argument("file", nargs="?")
-    a.add_argument("--plays", type=int, default=20); a.add_argument("--levels", default="1,2,3,4,5"); a.add_argument("--who", default="")
+    a.add_argument("--plays", type=int, default=20); a.add_argument("--levels", default="1,2,3,4,5"); a.add_argument("--who", default=""); a.add_argument("--maps", default="Yard")
     a.add_argument("--copies", type=int, default=10); a.add_argument("--minutes", type=float, default=120); a.add_argument("--seed", type=int, default=1000); a.add_argument("--out", default="")
     o = a.parse_args()
-    if o.mode == "show": show(json.load(open(o.file))); sys.exit()
+    if o.mode == "show":
+        all_runs = json.load(open(o.file))
+        for m in sorted({r.get("map", "Yard") for r in all_runs}): print("\n=== " + m); show([r for r in all_runs if r.get("map", "Yard") == m])
+        sys.exit()
     if o.mode == "queue": lines = [l.strip() for l in open(o.file) if l.strip()]
-    else: lines = [f"full {w} {l} {'first' if n % 5 == 4 else 'top'} 1 full {o.seed + n}" for w in (o.who.split(",") if o.who else characters()) for l in o.levels.split(",") for n in range(o.plays)]
+    else: lines = [f"full {w} {l}@{m} {'first' if n % 5 == 4 else 'top'} 1 full {o.seed + n}" for w in (o.who.split(",") if o.who else characters()) for l in o.levels.split(",") for m in o.maps.split(",") for n in range(o.plays)]
     start = time.time()
     name = os.path.splitext(os.path.basename(o.out or "run"))[0]
     runs = play(lines, o.copies, o.minutes, name)
     json.dump(runs, open(o.out or os.path.join(WORK, "run.json"), "w"))
     print(f"took {(time.time() - start) / 60:.1f} minutes")
-    if o.mode == "full": show(runs)
+    if o.mode == "full":
+        for m in o.maps.split(","): print("\n=== " + m); show([r for r in runs if r["map"] == m])

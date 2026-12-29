@@ -46,6 +46,9 @@ namespace
 		case EScrapPerk::CritBlast: return 0.22f;
 		case EScrapPerk::Airstrike: return 13.f;
 		case EScrapPerk::Aura: return 0.47f;
+		case EScrapPerk::HazardProof: return 0.12f;
+		case EScrapPerk::TrapPower: return 0.06f;
+		case EScrapPerk::Glow: return 8.f;
 		case EScrapPerk::ServerTurret: return 12.f;
 		default: return 0.f;
 		}
@@ -58,7 +61,7 @@ namespace
 	float InPractice(FName Id)
 	{
 		static const TMap<FName, float> Known = { { "HubcapTosser", 1.5f }, { "BarcodeZapper", 1.45f }, { "ArcWelder", 1.45f }, { "LoudNeighbour", 1.4f }, { "NeedleChoir", 1.3f }, { "BadNeighbour", 1.3f }, { "MeatLocker", 1.2f },
-			{ "SawSlinger", 1.2f }, { "RailSpike", 1.1f }, { "Cleaver", 0.75f }, { "RedHotPoker", 0.85f }, { "WreckingYoyo", 0.9f }, { "BigWrench", 0.9f }, { "PneumaticFist", 0.9f } };
+			{ "SawSlinger", 1.2f }, { "RailSpike", 1.1f }, { "Cleaver", 0.75f }, { "RedHotPoker", 0.85f }, { "WreckingYoyo", 0.9f }, { "BigWrench", 0.9f }, { "PneumaticFist", 0.9f }, { "NukeLauncher", 2.2f }, { "Eruptor", 1.2f } };
 		const float* F = Known.Find(Id);
 		return F ? *F : 1.f;
 	}
@@ -148,6 +151,16 @@ float AScrapBot::WorthOfItem(const UScrapRun& Run, const FScrapItemDef& I, float
 	case EScrapPerk::Gadget: Worth += Tune * N * Gadgets; break;
 	case EScrapPerk::Loner: Worth += 0.35f * N * Run.GetEmptySlots(); break;
 	case EScrapPerk::Hoard: Worth += 0.3f * N; break;
+	case EScrapPerk::BurnPower:
+	case EScrapPerk::BlastPower:
+	{
+		// Only as good as the weapons that use it.
+		float Share = I.Perk == EScrapPerk::BurnPower ? FMath::Min(0.35f, Run.GetPerk(EScrapPerk::Ignite) * 0.006f) : FMath::Min(0.3f, Run.GetStat(EScrapStat::Volatile) * 0.006f);
+		for (const FScrapOwnedWeapon& W : Run.Weapons)
+			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Share += (I.Perk == EScrapPerk::BurnPower ? D->BurnPerSecond > 0.f : D->ExplosionRadius > 0.f) ? 0.6f / Run.Weapons.Num() : 0.f;
+		Worth += 0.8f * N * Share;
+		break;
+	}
 	case EScrapPerk::RerollPower: Worth += 1.1f * N; break;
 	default: Worth += Tune * N / (1.f + 0.25f * (N > 0.f ? Have / N : 0.f)) * (I.bNeedsChicken ? FMath::Min(3.f, Hens) : 1.f); break;
 	}

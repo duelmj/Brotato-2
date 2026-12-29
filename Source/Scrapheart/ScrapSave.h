@@ -55,6 +55,8 @@ public:
 	static FString SlotName();
 	/** Returns true when this beats the character's old best. */
 	bool RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBestRun& Run, FName RunDifficulty = "Normal");
+	/** Records of other maps than the first are kept under names such as "Normal@Hellforge". */
+	static FName LevelKey(FName RunDifficulty, FName Map);
 	static FString RecordKey(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson);
 	FScrapRecord GetRecord(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson) const { return Records.FindRef(RecordKey(RunMode, RunDifficulty, bFirstPerson)); }
 	/** One view, or both views together, which also covers runs from before records were kept apart. */
@@ -105,6 +107,9 @@ public:
 	/** There is only one for now. */
 	/** The level picked for the 20 round mode. */
 	UPROPERTY() FName PickedDifficulty = "Normal";
+	UPROPERTY() FName PickedMap = "Yard";
+	/** Maps that have been looked at, so the others can say they are new. */
+	UPROPERTY() TArray<FName> SeenMaps;
 	/** Only the ones that were changed. See ScrapKeys. */
 	UPROPERTY() TMap<FName, FKey> Keys;
 

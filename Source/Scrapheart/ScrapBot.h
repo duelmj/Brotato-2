@@ -70,6 +70,7 @@ private:
 	bool NextInQueue();
 
 	/** Lines of "tag character level view round full|trial gifts". A trial has no shops or level ups, so it shows what the gifts do. */
+	int32 MapsSeen = 0, StartMap = -1;
 	TArray<FString> Queue;
 	int32 QueueAt = 0;
 	bool bQueue = false, bTrial = false;
