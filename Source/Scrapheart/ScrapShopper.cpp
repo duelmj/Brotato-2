@@ -13,7 +13,7 @@ namespace
 
 	// How much each stat helps, measured by playing the same fights with and without it (Tools/Playtest.py).
 	// Order: damage and attack speed, crit, max HP, armor, dodge, enemy damage, regen, life steal, speed, range, pierce, volatile, thorns, extra life.
-	const float ShopTune[] = { 0.8f, 0.75f, 0.85f, 0.75f, 0.95f, 0.9f, 0.36f, 0.3f, 0.35f, 0.5f, 8.f, 0.6f, 0.4f, 32.f };
+	const float ShopTune[] = { 1.f, 0.9f, 0.75f, 0.75f, 0.95f, 0.9f, 0.36f, 0.3f, 0.35f, 0.5f, 8.f, 0.6f, 0.4f, 32.f };
 
 	/** The same for effects, for each point of the effect. */
 	float PerkTune(EScrapPerk Perk)
@@ -22,7 +22,7 @@ namespace
 		{
 		case EScrapPerk::Sentry: return 9.f;
 		case EScrapPerk::Mines: return 10.f;
-		case EScrapPerk::Orbit: return 2.f;
+		case EScrapPerk::Orbit: return 6.f;
 		case EScrapPerk::Rage: return 0.2f;
 		case EScrapPerk::Steady: return 0.06f;
 		case EScrapPerk::Bubble: return 4.5f;
@@ -135,7 +135,7 @@ float AScrapBot::WorthOfItem(const UScrapRun& Run, const FScrapItemDef& I, float
 	case EScrapPerk::ChickenBolts: Worth += Hens > 0.f ? N / 100.f * 0.3f * 50.f * Later * Bolt : 0.f; break;
 	case EScrapPerk::Learning: Worth += N / 100.f * 1.4f * RoundsLeft * 4.f; break;
 	case EScrapPerk::KillHP: Worth += WorthOfStat(Run, EScrapStat::MaxHP, N * 6.f * RoundsLeft * 0.5f, RoundsLeft); break;
-	case EScrapPerk::StartHurt: Worth -= 9.f; break; // one careful round
+	case EScrapPerk::StartHurt: Worth -= 5.f; break; // one careful round
 	case EScrapPerk::Gadget: Worth += Tune * N * Gadgets; break;
 	case EScrapPerk::Loner: Worth += 0.35f * N * Run.GetEmptySlots(); break;
 	case EScrapPerk::Hoard: Worth += 0.3f * N; break;

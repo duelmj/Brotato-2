@@ -94,6 +94,12 @@ void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool b
 	const bool bBoss = D.Brain == EScrapBrain::Boss; // its numbers are final as written
 	E.MaxHP = E.HP = (D.HP + D.HPPerRound * (Round - 1)) * (bBoss ? 1.f : FMath::Pow(1.f + B.EnemyHPGrowth, Round - 1.f)) * (bElite ? B.EliteHPMultiplier : 1.f);
 	E.Damage = (D.Damage + D.DamagePerRound * (Round - 1)) * (bBoss ? 1.f : FMath::Pow(1.f + B.EnemyDamageGrowth, Round - 1.f)) * (bElite ? B.EliteDamageMultiplier : 1.f);
+	if (!bBoss)
+	{
+		const float Late = FMath::Clamp(Round - B.LateFromRound, 0.f, FMath::Max(0.f, static_cast<float>(B.Rounds.Num() - B.LateFromRound)));
+		E.MaxHP = E.HP = E.MaxHP * FMath::Pow(1.f + B.LateHPGrowth, Late);
+		E.Damage *= FMath::Pow(1.f + B.LateDamageGrowth, Late);
+	}
 	E.Speed = D.Speed * FMath::FRandRange(0.9f, 1.1f);
 	const FScrapDifficulty& Hard = Game->GetDifficulty();
 	E.MaxHP = E.HP = E.MaxHP * Hard.EnemyHP;

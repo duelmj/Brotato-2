@@ -81,6 +81,10 @@ public:
 	/** Compounding growth per round, on top of each enemy's own per-round numbers. */
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyHPGrowth = 0.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyDamageGrowth = 0.f;
+	/** Extra growth for every round after this one, up to the last, so a strong build is still tested late on. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") int32 LateFromRound = 10;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float LateHPGrowth = 0.f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float LateDamageGrowth = 0.f;
 	/** Later crowds are bigger, so each enemy pays out less often. */
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceLostPerRound = 0.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceMin = 1.f;
