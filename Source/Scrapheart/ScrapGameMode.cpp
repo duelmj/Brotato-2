@@ -76,6 +76,7 @@ void AScrapGameMode::StartRun(FName Character)
 	RecordAbandoned();
 	UScrapSave& Save = UScrapSave::Get();
 	Mode = Save.Mode;
+	RunLevel = Mode == EScrapMode::Rounds ? UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) : 0;
 	bEndless = bWonRun = false;
 	EndlessTime = 0.f;
 	RunId = FDateTime::UtcNow().GetTicks();
@@ -112,7 +113,7 @@ const FScrapRoundDef& AScrapGameMode::GetWave() const { return bEndless ? Endles
 int32 AScrapGameMode::GetScore() const
 {
 	const int32 Cleared = Mode == EScrapMode::NeverEnding ? 0 : bWonRun ? GetRoundCount() : Round - 1;
-	return Run->Kills * 10 + Cleared * 1000 + FMath::FloorToInt(EndlessTime) * 25;
+	return FMath::RoundToInt((Run->Kills * 10 + Cleared * 1000 + FMath::FloorToInt(EndlessTime) * 25) * GetLevel().Score);
 }
 
 /** Borrows the normal rounds as it climbs, then keeps going past the last one. */
@@ -287,7 +288,7 @@ bool AScrapGameMode::Record(bool bWon)
 	Entry.Level = Run->Level;
 	Entry.Damage = Run->DamageDealt;
 	Entry.Score = GetScore();
-	return UScrapSave::Get().RecordRun(Mode, bRunFirstPerson, Entry);
+	return UScrapSave::Get().RecordRun(Mode, bRunFirstPerson, Entry, GetLevel().Id);
 }
 
 bool AScrapGameMode::IsBossRound() const
@@ -305,7 +306,12 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
 	TimeLeft = R.Duration;
 	SpawnTimer = IsBossRound() ? 6.f : 0.4f;
-	ElitesLeft = R.Elites;
+	const FScrapLevelDef& L = GetLevel();
+	ElitesTotal = ElitesLeft = R.Elites + (R.Elites > 0 && Round >= L.ExtraElitesFromRound ? L.ExtraElites : 0);
+	MiniBosses.Reset();
+	MiniBossesSent = 0;
+	for (const FScrapMiniBoss& M : L.MiniBosses) if (M.Round == Round) MiniBosses.Add(M.Enemy);
+	ScrapfallIn = L.ScrapfallSeconds;
 	bBossSent = bBossKilled = false;
 	SalvagePaid = 0;
 	LastTick = 0;
@@ -336,10 +342,26 @@ void AScrapGameMode::GoToMainMenu()
 	SetPhase(EScrapPhase::MainMenu);
 }
 
-const FScrapDifficulty& AScrapGameMode::GetDifficulty() const
+const FScrapLevelDef& AScrapGameMode::GetLevel() const
+{
+	const TArray<FScrapLevelDef>& All = UScrapBalance::Get().DifficultyLevels;
+	static const FScrapLevelDef Plain;
+	return All.IsValidIndex(RunLevel) ? All[RunLevel] : Plain;
+}
+
+FScrapDifficulty AScrapGameMode::GetDifficulty() const
 {
 	const AScrapPlayer* P = GetScrapPlayer();
-	return P && P->IsFirstPerson() ? UScrapBalance::Get().FirstPersonDifficulty : UScrapBalance::Get().OverheadDifficulty;
+	FScrapDifficulty D = P && P->IsFirstPerson() ? UScrapBalance::Get().FirstPersonDifficulty : UScrapBalance::Get().OverheadDifficulty;
+	const FScrapDifficulty& L = GetLevel().Enemies;
+	// Harder levels build up, so there is time to buy something first.
+	const UScrapBalance& B = UScrapBalance::Get();
+	const float Ease = FMath::Lerp(B.DifficultyEaseStart, 1.f, FMath::Clamp((Round - 1.f) / (B.DifficultyFullRound - 1.f), 0.f, 1.f));
+	D.EnemyHP *= FMath::Lerp(1.f, L.EnemyHP, Ease);
+	D.EnemyDamage *= FMath::Lerp(1.f, L.EnemyDamage, Ease);
+	D.EnemySpeed *= FMath::Lerp(1.f, L.EnemySpeed, Ease);
+	D.EnemyCount *= FMath::Lerp(1.f, L.EnemyCount, Ease);
+	return D;
 }
 
 void AScrapGameMode::UseSpecial()
@@ -468,6 +490,12 @@ void AScrapGameMode::SpawnBoss()
 	if (Type != INDEX_NONE) Swarm->WarnThenSpawn(Type, FVector(1250, 0, 0));
 }
 
+void AScrapGameMode::SpawnMiniBoss(FName Id)
+{
+	const int32 Type = UScrapBalance::Get().FindEnemyIndex(Id);
+	if (Type != INDEX_NONE) Swarm->WarnThenSpawn(Type, PickSpawnPoint(UScrapBalance::Get().SpawnMinPlayerDistance + 350.f));
+}
+
 void AScrapGameMode::OnBossKilled()
 {
 	if (Phase != EScrapPhase::Combat || !IsBossRound()) return;
@@ -504,8 +532,14 @@ void AScrapGameMode::Tick(float Dt)
 		SpawnTimer -= Dt;
 		if (SpawnTimer <= 0.f)
 		{
-			SpawnTimer += R.SpawnInterval / GetDifficulty().EnemyCount;
+			const bool bRush = !bEndless && !IsBossRound() && Round >= GetLevel().RushFromRound && TimeLeft < GetLevel().RushSeconds;
+			SpawnTimer += R.SpawnInterval / GetDifficulty().EnemyCount / (bRush ? GetLevel().RushScale : 1.f);
 			SpawnGroup();
+		}
+		if (const FScrapLevelDef& L = GetLevel(); L.ScrapfallSeconds > 0.f && Round >= L.ScrapfallFromRound && (ScrapfallIn -= Dt) <= 0.f)
+		{
+			ScrapfallIn = L.ScrapfallSeconds * FMath::FRandRange(0.8f, 1.2f);
+			Swarm->DropScrap((4.f + 0.5f * Round) * GetDifficulty().EnemyDamage);
 		}
 		if (bEndless)
 		{
@@ -519,8 +553,10 @@ void AScrapGameMode::Tick(float Dt)
 			return;
 		}
 		if (IsBossRound() && !bBossSent && PhaseTime > 1.5f) { bBossSent = true; SpawnBoss(); }
+		// Mini bosses come early, so there is time to beat them.
+		if (MiniBosses.IsValidIndex(MiniBossesSent) && PhaseTime > R.Duration * (0.15f + 0.3f * MiniBossesSent)) SpawnMiniBoss(MiniBosses[MiniBossesSent++]);
 		// Elites are spread through the middle of the round.
-		if (ElitesLeft > 0 && PhaseTime > R.Duration * 0.7f * (R.Elites - ElitesLeft + 1) / (R.Elites + 1))
+		if (ElitesLeft > 0 && PhaseTime > R.Duration * 0.7f * (ElitesTotal - ElitesLeft + 1) / (ElitesTotal + 1))
 		{
 			--ElitesLeft;
 			SpawnElite();

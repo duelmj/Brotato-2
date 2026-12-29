@@ -157,14 +157,14 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 	if (D.Look == EScrapLook::Boss) { DrawBoss(E, FTransform(FRotator(0, E.Yaw, 0), E.Pos, FVector(D.Radius / 190.f))); return; }
 
 	// The size each model was built at, so changing Radius in the settings file still scales the picture.
-	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190 };
+	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190, 110, 110, 90, 120 };
 	// Machines unfold with a little overshoot when they arrive.
 	const float In = FMath::Clamp(E.Age / 0.32f, 0.f, 1.f);
 	const float Grow = (In < 1.f ? 1.f + 1.9f * FMath::Cube(In - 1.f) + 0.9f * FMath::Square(In - 1.f) : 1.f) * E.Scale * D.Radius / BuiltRadius[static_cast<int32>(D.Look)];
 	const float Pace = E.Age * (4.f + E.Speed * 0.027f) + E.Uid;
 	const float Moving = E.Vel.IsNearlyZero(30.f) ? 0.f : 1.f;
 	const float W = E.Charge;
-	const bool bWheels = D.Look == EScrapLook::Ram || D.Look == EScrapLook::Mortar;
+	const bool bWheels = D.Look == EScrapLook::Ram || D.Look == EScrapLook::Mortar || D.Look == EScrapLook::Magnet || D.Look == EScrapLook::Saw;
 	const float Bob = D.Hover > 0.f || bWheels ? 0.f : FMath::Abs(FMath::Sin(Pace)) * 5.f * Moving;
 	const float Roll = bWheels ? 0.f : FMath::Sin(Pace) * 4.f * Moving;
 	const float Lean = D.Hover > 0.f ? -10.f * Moving : D.Look == EScrapLook::Ram ? 5.f * W : 0.f;
@@ -272,6 +272,42 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 		P.Part(EScrapModel::NestBody, FVector::ZeroVector, NoTurn, FVector(1.f, 1.f, 1.f + 0.03f * FMath::Sin(E.Age * 5.f)));
 		Legs(EScrapModel::CrabLeg, 3, 36, 42, 30, 0.92f, 32);
 		break;
+	case EScrapLook::Magnet:
+	{
+		P.Part(EScrapModel::MagnetBody);
+		P.Part(EScrapModel::MagnetHead, FVector(6, 0, 184.f + 14.f * W - 60.f * E.Lunge), FRotator(0, (1.f - W) * 24.f * FMath::Sin(E.Age * 1.3f), 0));
+		const float Spin = -E.Age * E.Vel.Size2D() * 1.4f;
+		for (const float X : { 62.f, -66.f }) for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::Wheel, FVector(X, S * 82, 40), FRotator(Spin, 0, 0), FVector(1.6f));
+		const FLinearColor Pull(0.25f, 0.85f, 1.f);
+		if (W > 0.f) for (const float S : { -1.f, 1.f }) Spot(FVector(145, S * 74, 210), 220.f * W, Pull, 0.7f);
+		if (E.State == 2)
+			for (int32 i = 0; i < 4; ++i) // rings that close in show which way it pulls
+			{
+				const float A = FMath::Frac(E.Age * 0.9f + i * 0.25f);
+				DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 6), FMath::Lerp(3000.f, 260.f, A), Pull, 0.35f * FMath::Sin(A * PI), 0.f, true);
+			}
+		break;
+	}
+	case EScrapLook::Saw:
+		P.Part(EScrapModel::SawYoke, FVector(-14.f * W, 0, E.State == 3 ? 0.f : 3.f * FMath::Sin(E.Age * 40.f) * FMath::Max(W, E.State == 2 ? 1.f : 0.f)));
+		P.Part(EScrapModel::SawWheel, FVector(0, 0, 108), FRotator(E.State == 3 ? 20.f : -E.Age * (E.State == 0 ? 160.f : 1300.f), 0, 0));
+		if (W > 0.f || E.State == 2) Spot(FVector(70, 0, 20), 200, Hot, 0.7f);
+		break;
+	case EScrapLook::Siren:
+		P.Part(EScrapModel::SirenBody, FVector::ZeroVector, NoTurn, FVector(1.f + 0.08f * E.Lunge));
+		P.Part(EScrapModel::SirenLamp, FVector(0, 0, 256), FRotator(0, E.Age * (150.f + 600.f * W), 0));
+		Legs(EScrapModel::CrabLeg, 3, 44, 50, 56, 1.7f, 40);
+		Spot(FVector(0, 0, 275), 170.f + 260.f * W, Danger, 0.35f + 0.5f * W);
+		break;
+	case EScrapLook::Boiler:
+	{
+		const float Swing = FMath::Sin(Pace) * Moving;
+		P.Part(EScrapModel::BoilerBody, FVector(0, 0, 8.f * W));
+		P.Part(EScrapModel::BoilerCrown, FVector(0, 0, 212.f + 8.f * W), FRotator(0, E.Pattern * 11.f - E.Yaw, 0));
+		for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::BruteLeg, FVector(-S * Swing * 20.f, S * 58, 55.f + FMath::Max(0.f, S * FMath::Cos(Pace)) * 9.f * Moving - Bob), NoTurn, FVector(1.1f));
+		Spot(FVector(130, 0, 92), 200.f + 200.f * W, Hot, 0.3f + 0.5f * W);
+		break;
+	}
 	default: // Crab
 		P.Part(EScrapModel::CrabBody);
 		Legs(EScrapModel::CrabLeg, 3, 25, 36, 33, 1.f, 34);
@@ -281,6 +317,8 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 		break;
 	}
 	if (E.bElite) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.1f, ElitePink, 0.55f + 0.2f * FMath::Sin(E.Age * 5.f), 0.f, true);
+	if (D.bMiniBoss) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.1f, Hot, 0.55f + 0.2f * FMath::Sin(E.Age * 5.f), 0.f, true);
+	if (E.HasteTime > 0.f) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.f, Danger, 0.7f, 0.f, true);
 	if (E.BurnTime > 0.f) DrawLight(EScrapSprite::Glow, EnemyCenter(E), RadiusOf(E) * 3.2f, Hot, 0.26f + 0.1f * FMath::Sin(E.Age * 40.f));
 }
 

@@ -76,7 +76,7 @@ void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool b
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FScrapEnemyDef& D = B.Enemies[Type];
-	if (Enemies.Num() >= MaxEnemies && D.Brain != EScrapBrain::Boss) return;
+	if (Enemies.Num() >= MaxEnemies && D.Brain != EScrapBrain::Boss && !D.bMiniBoss) return;
 	FScrapEnemy E;
 	E.Uid = NextUid++;
 	E.Type = Type;
@@ -106,6 +106,12 @@ void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool b
 		AScrapAudio::PlayAt(this, "BossRoar", Pos);
 		Shockwave(Pos, 700.f, FireColor);
 		if (Player) Player->AddShake(1.f);
+	}
+	else if (D.bMiniBoss)
+	{
+		AScrapAudio::Play(this, "BossRoar", nullptr, 0.7f, 1.35f);
+		Shockwave(Pos, 520.f, FireColor);
+		if (Player) Player->AddShake(0.6f);
 	}
 	else AScrapAudio::PlayAt(this, "Spawn", Pos, bElite ? 2.2f : 1.f, bElite ? 0.6f : 1.f);
 }
@@ -486,6 +492,21 @@ bool AScrapSwarm::IsOnScreen(const FScrapEnemy& E) const
 	return FMath::Abs(At.Y) < Ahead * Wide + Reach && FMath::Abs(At.Z) < Ahead * Tall + Reach;
 }
 
+void AScrapSwarm::DropScrap(float Damage)
+{
+	const float Limit = UScrapBalance::Get().ArenaHalfSize - 100.f;
+	const FVector Lead = Player->GetActorLocation() + Player->GetVelocity() * 0.5f;
+	const float Turn = FMath::FRandRange(0.f, 360.f);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		// One where you are heading, the rest around it with room to run between.
+		FVector At = i == 0 ? Lead : Lead + FRotator(0, Turn + 120.f * i, 0).Vector() * FMath::FRandRange(420.f, 700.f);
+		At = FVector(FMath::Clamp(At.X, -Limit, Limit), FMath::Clamp(At.Y, -Limit, Limit), 0);
+		const FVector Sky = At + FVector(250, 0, 2600);
+		AddBlast(At, 180.f, Damage, 1.5f + 0.12f * i, true, &Sky);
+	}
+}
+
 void AScrapSwarm::DetonateBomb()
 {
 	const FVector Center = BombPos + FVector(0, 0, 120);
@@ -500,7 +521,7 @@ void AScrapSwarm::DetonateBomb()
 	HostileShots.Reset();
 
 	TArray<uint32> Caught;
-	for (const FScrapEnemy& E : Enemies) if (!E.bElite && DefOf(E).Brain != EScrapBrain::Boss && IsOnScreen(E)) Caught.Add(E.Uid);
+	for (const FScrapEnemy& E : Enemies) if (!IsBig(E) && DefOf(E).Brain != EScrapBrain::Boss && IsOnScreen(E)) Caught.Add(E.Uid);
 	UScrapRun* Run = Game->GetRun();
 	const int32 Waiting = SpawnQueue.Num();
 	for (const uint32 Uid : Caught)
@@ -603,7 +624,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	}
 	if (E.HP <= 0.f)
 	{
-		CountKill(E.bElite);
+		CountKill(IsBig(E));
 		KillEnemy(Index, true);
 	}
 }
@@ -615,17 +636,25 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 	const FScrapEnemyDef& D = DefOf(E);
 	const FVector Center = EnemyCenter(E);
 	Enemies.RemoveAtSwap(Index);
-	Burst(Center, D.Color, E.bElite ? 22 : 6, 420.f * E.Scale);
-	Burst(Center, FireColor, E.bElite ? 14 : 5, 460.f, 2.f);
-	Puff(Center, E.bElite ? 7 : 2, 150.f, RadiusOf(E) * 0.95f);
+	const bool bBig = E.bElite || D.bMiniBoss;
+	Burst(Center, D.Color, bBig ? 22 : 6, 420.f * E.Scale);
+	Burst(Center, FireColor, bBig ? 14 : 5, 460.f, 2.f);
+	Puff(Center, bBig ? 7 : 2, 150.f, RadiusOf(E) * 0.95f);
 	if (E.bElite) { Shockwave(E.Pos, RadiusOf(E) * 4.f, FLinearColor(1.f, 0.1f, 0.7f)); Player->AddShake(0.4f); }
+	if (D.bMiniBoss)
+	{
+		Shockwave(E.Pos, 900.f, FireColor);
+		Player->AddShake(0.8f);
+		AScrapAudio::Play(this, "BigExplode", nullptr, 0.7f, 1.15f);
+		Pop(Center + FVector(0, 0, 120), D.DisplayName.ToUpper() + TEXT(" SCRAPPED!"), FLinearColor(1.f, 0.75f, 0.1f), 1.9f);
+	}
 	static const FName Kills[] = { "Kill1", "Kill2", "Kill3" };
 	AScrapAudio::PlayAt(this, Kills[FMath::RandHelper(3)], Center, E.bElite ? 1.6f : 1.f, FMath::Clamp(60.f / RadiusOf(E), 0.6f, 1.35f));
 	if (!bReward) return;
 
 	UScrapRun* Run = Game->GetRun();
 	const float PayChance = FMath::Max(B.BoltChanceMin, 1.f - B.BoltChanceLostPerRound * (Game->GetRound() - 1));
-	int32 Left = Game->IsEndless() ? 0 : E.bElite ? B.EliteBolts : Run->Rng.FRand() < PayChance ? D.Bolts : 0;
+	int32 Left = Game->IsEndless() ? 0 : E.bElite ? B.EliteBolts : D.bMiniBoss || Run->Rng.FRand() < PayChance ? D.Bolts : 0;
 	// Share big payouts between a few bolts, and fold into existing ones when the floor is full.
 	const int32 Pieces = FMath::Clamp(Left, 0, 8);
 	for (int32 i = 0; i < Pieces; ++i)
@@ -639,7 +668,7 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 		Drop.Value = Value;
 		Drops.Add(Drop);
 	}
-	if (E.bElite || FMath::FRand() < B.RepairKitChance)
+	if (bBig || FMath::FRand() < B.RepairKitChance)
 	{
 		FScrapDrop Kit;
 		Kit.Pos = Center;

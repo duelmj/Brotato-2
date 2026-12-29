@@ -54,7 +54,7 @@ public:
 	void Store();
 	static FString SlotName();
 	/** Returns true when this beats the character's old best. */
-	bool RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBestRun& Run);
+	bool RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBestRun& Run, FName RunDifficulty = "Normal");
 	static FString RecordKey(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson);
 	FScrapRecord GetRecord(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson) const { return Records.FindRef(RecordKey(RunMode, RunDifficulty, bFirstPerson)); }
 	/** One view, or both views together, which also covers runs from before records were kept apart. */
@@ -83,7 +83,8 @@ public:
 	UPROPERTY() TMap<FString, FScrapRecord> Records;
 	UPROPERTY() EScrapMode Mode = EScrapMode::Rounds;
 	/** There is only one for now. */
-	UPROPERTY() FName Difficulty = "Normal";
+	/** The level picked for the 20 round mode. */
+	UPROPERTY() FName PickedDifficulty = "Normal";
 	/** Only the ones that were changed. See ScrapKeys. */
 	UPROPERTY() TMap<FName, FKey> Keys;
 

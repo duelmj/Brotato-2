@@ -45,8 +45,11 @@ public:
 	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0);
 	void OnBossKilled();
 	void UseSpecial();
-	/** The multipliers for the view this run is played in. */
-	const FScrapDifficulty& GetDifficulty() const;
+	/** The multipliers for this run: its view and its level together. */
+	FScrapDifficulty GetDifficulty() const;
+	/** The level this run is played on. Never Ending always uses the first. */
+	const FScrapLevelDef& GetLevel() const;
+	int32 GetLevelIndex() const { return RunLevel; }
 
 	/** Fights the round you just lost again, with everything you own. The rest of the run sets no records. */
 	void ContinueRun();
@@ -94,6 +97,7 @@ private:
 	void SpawnGroup();
 	void SpawnElite();
 	void SpawnBoss();
+	void SpawnMiniBoss(FName Id);
 	void EndRound();
 	void StartEndless();
 	void UpdateEndlessWave();
@@ -122,6 +126,11 @@ private:
 	float TimeLeft = 0.f;
 	float PhaseTime = 0.f;
 	float SpawnTimer = 0.f;
+	int32 RunLevel = 0;
+	TArray<FName> MiniBosses; // still to come this round
+	int32 MiniBossesSent = 0;
+	float ScrapfallIn = 0.f;
+	int32 ElitesTotal = 0;
 	int32 ElitesLeft = 0;
 	int32 SalvagePaid = 0;
 	bool bBossSent = false;

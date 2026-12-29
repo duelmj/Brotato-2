@@ -56,6 +56,8 @@ private:
 	void ScrollHelp(float By);
 	void SetStartView(bool bFirstPerson);
 	void SetMode(EScrapMode Mode);
+	/** Counted from 0. */
+	void SetDifficulty(int32 Index);
 	TSharedRef<SWidget> BuildAchievements();
 	TSharedRef<SWidget> BuildKeys();
 	/** Takes the next key for the button being changed. */

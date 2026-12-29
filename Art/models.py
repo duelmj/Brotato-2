@@ -336,6 +336,133 @@ def BossTread(m):
     m.box((0, 0, 100), (250, 96, 12), PAINT_DARK, bevel=4)
 
 
+# ------------------------------------------------------------------ mini bosses
+
+
+@model()
+def MagnetBody(m):  # radius 110, height 260: a tow cart with a winch on its back
+    m.box((-8, 0, 66), (190, 150, 46), PAINT, taper=(0.86, 0.86), bevel=9)
+    m.box((0, 0, 38), (160, 120, 16), DARK)
+    m.box((88, 0, 62), (18, 130, 34), HAZARD, bevel=5)
+    m.box((-46, 0, 108), (76, 104, 46), PAINT_DARK, taper=(0.8, 0.85), bevel=7)
+    m.cyl((-46, 0, 142), 30, 90, BRASS, "y", seg=16)                       # copper winding
+    for i in range(6):
+        m.ring((-46, -36 + 14.4 * i, 142), 33, 5, 6, RUST, "y", seg=16)
+    m.cyl((6, 0, 126), 17, 96, STEEL)                                      # mast
+    m.ring((6, 0, 100), 25, 8, 14, DARK)
+    for s in SIDES:
+        m.pipe([(-30, s * 48, 142), (-4, s * 44, 168), (6, s * 16, 172)], 5, RUBBER)
+        m.box((54, s * 34, 100), (30, 34, 26), PAINT_LIGHT, bevel=5)
+        m.ball((70, s * 34, 102), 25, EYE)
+        m.box((66, s * 34, 120), (36, 40, 7), PAINT_DARK, rot=(s * 16, 10, 0), bevel=2)
+        m.bolts([(x, s * 72, 74) for x in (-70, -24, 24, 62)], 5, STEEL, "y")
+
+
+@model(ground=False)
+def MagnetHead(m):  # a horseshoe opening forwards, turning on the origin
+    m.cyl((0, 0, 0), 24, 30, STEEL, seg=14)
+    for i in range(9):
+        a = radians(98 + 164 * i / 8)
+        m.box((30 + 74 * cos(a), 74 * sin(a), 26), (46, 32, 46), PAINT, rot=(0, 0, math.degrees(a)), bevel=5)
+    for s in SIDES:
+        m.box((58, s * 74, 26), (74, 46, 46), PAINT, bevel=5)
+        m.box((114, s * 74, 26), (42, 48, 48), PALE, bevel=5)
+        m.box((137, s * 74, 26), (6, 34, 34), CYAN, bevel=1)
+        m.ring((66, s * 74, 26), 34, 5, 12, BRASS, "x", seg=8)
+    m.ball((-28, 0, 54), 30, CYAN, seg=12, rings=8)
+
+
+@model(ground=False)
+def SawWheel(m):  # radius 108, axle along y, centre at the origin
+    m.star((0, 0, 0), 108, 14, PALE, "y", points=18, inner=0.84)
+    m.cyl((0, 0, 0), 78, 20, STEEL, "y", seg=20)
+    m.ring((0, 0, 0), 62, 10, 26, PAINT, "y", seg=20)
+    for i in range(5):
+        a = 2 * pi * i / 5
+        m.cyl((44 * cos(a), 0, 44 * sin(a)), 12, 24, BLACK, "y", seg=10, bevel=0)
+    m.cyl((0, 0, 0), 24, 66, BRASS, "y", seg=8)
+
+
+@model()
+def SawYoke(m):  # radius 110, height 250: rides behind and above the blade
+    for s in SIDES:
+        m.box((-28, s * 48, 128), (120, 20, 34), PAINT, rot=(0, 28, 0), bevel=5)
+        m.cyl((0, s * 48, 108), 27, 26, STEEL, "y", seg=14)
+        m.ring((0, s * 62, 108), 24, 8, 8, HAZARD, "y", seg=14)
+        m.box((-92, s * 40, 60), (26, 22, 116), DARK, rot=(0, 14, 0), bevel=4)
+        m.box((-108, s * 40, 9), (60, 34, 16), STEEL, bevel=4)              # skids
+        m.ball((-20, s * 27, 226), 27, EYE)
+        m.box((-22, s * 28, 245), (40, 36, 8), PAINT_DARK, rot=(s * 20, 14, 0), bevel=2)
+        m.cyl((-118, s * 30, 196), 12, 74, RUST, (0, -20, 0))
+        m.cyl((-131, s * 30, 232), 9, 5, HOT, (0, -20, 0), bevel=0)
+    m.box((-70, 0, 190), (96, 128, 66), PAINT, taper=(0.82, 0.85), bevel=9)
+    m.box((-40, 0, 222), (40, 92, 34), BLACK, bevel=6)
+    m.box((-14, 0, 194), (16, 100, 18), STEEL, bevel=4)
+    m.gear((-122, 0, 170), 34, 12, BRASS, "x", teeth=11)
+
+
+@model()
+def SirenBody(m):  # radius 90, height 290: a pole of loudspeakers with a grin
+    m.lathe((0, 0, 32), [(30, 0), (64, 8), (70, 32), (58, 58), (34, 70)], PAINT, seg=14)
+    m.ring((0, 0, 64), 74, 10, 12, HAZARD, seg=14)
+    m.box((0, 0, 142), (56, 62, 100), PAINT_DARK, taper=(0.8, 0.8), bevel=8)
+    for yaw, z, k in ((0, 172, 1.25), (118, 184, 0.9), (-118, 184, 0.9)):
+        m.push((0, 0, z), (0, 0, yaw))
+        m.lathe((16, 0, 0), [(12, 0), (15, 22), (25, 46), (44 * k, 74), (50 * k, 78), (44 * k, 78), (16, 40)], PAINT_LIGHT, "x", seg=16)
+        m.ring((93, 0, 0), 52 * k, 6, 7, STEEL, "x", seg=16)
+        m.ball((62, 0, 0), 30, HOT, seg=10, rings=7)
+        m.pop()
+    m.cyl((0, 0, 226), 22, 60, STEEL)
+    m.ring((0, 0, 246), 32, 10, 12, DARK)
+    for s in SIDES:
+        m.ball((58, s * 22, 84), 24, EYE)
+        m.box((62, s * 22, 100), (24, 34, 7), PAINT_DARK, rot=(s * -18, 14, 0), bevel=2)
+        m.pipe([(-26, s * 24, 90), (-52, s * 30, 140), (-22, s * 16, 190)], 6, RUBBER)
+    m.box((66, 0, 56), (10, 62, 14), BLACK, bevel=3)
+    for i in range(6):
+        m.box((70, -25 + 10 * i, 56), (6, 7, 10), BONE, bevel=1)
+
+
+@model(ground=False)
+def SirenLamp(m):  # the turning light on top
+    m.dome((0, 0, 0), (54, 54, 34), RED, seg=16)
+    m.ring((0, 0, 0), 32, 8, 8, STEEL)
+    for s in SIDES:
+        m.box((s * 14, 0, 14), (5, 46, 26), DARK, bevel=1)
+
+
+@model()
+def BoilerBody(m):  # radius 120, height 260: a furnace that forgot to stop
+    m.lathe((0, 0, 46), [(60, 0), (102, 12), (114, 44), (114, 108), (98, 146), (58, 164)], PAINT, seg=20)
+    for z, r in ((74, 116), (148, 118), (186, 104)):
+        m.ring((0, 0, z), r, 9, 12, STEEL, seg=20)
+        m.bolts([(r * cos(2 * pi * i / 12), r * sin(2 * pi * i / 12), z + 8) for i in range(12)], 4.5, BRASS)
+    m.box((104, 0, 92), (34, 116, 50), BLACK, bevel=8)
+    m.box((112, 0, 92), (26, 96, 34), HOT, bevel=5)                         # furnace grin
+    for i in range(6):
+        m.box((124, -40 + 16 * i, 92), (7, 5, 44), DARK, bevel=1)
+    for s in SIDES:
+        m.cyl((96, s * 36, 152), 25, 24, BRASS, "x", seg=16)                # gauges for eyes
+        m.ball((106, s * 36, 152), 38, EYE, seg=14, rings=9)
+        m.box((100, s * 38, 178), (40, 54, 9), PAINT_DARK, rot=(s * 18, 12, 0), bevel=3)
+        m.pipe([(20, s * 108, 90), (20, s * 136, 120), (10, s * 128, 172), (0, s * 84, 196)], 12, BRASS)
+        m.cyl((-84, s * 58, 208), 19, 90, RUST)
+        m.cyl((-84, s * 58, 254), 15, 6, HOT, bevel=0)
+        m.box((-108, s * 44, 104), (26, 50, 70), PAINT_DARK, bevel=6)
+
+
+@model(ground=False)
+def BoilerCrown(m):  # four nozzles that turn on top
+    m.cyl((0, 0, 8), 46, 24, STEEL, seg=16)
+    m.dome((0, 0, 18), (70, 70, 26), PAINT_DARK)
+    for i in range(4):
+        m.push((0, 0, 14), (0, 0, 90 * i))
+        m.cyl((58, 0, 0), 14, 60, DARK, "x")
+        m.ring((86, 0, 0), 20, 7, 14, BRASS, "x")
+        m.cyl((90, 0, 0), 12, 6, HOT, "x", bevel=0)
+        m.pop()
+
+
 # ------------------------------------------------------------------ the player: 160 tall
 
 

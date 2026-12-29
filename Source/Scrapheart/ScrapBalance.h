@@ -18,6 +18,8 @@ public:
 	const FScrapCharacterDef* FindCharacter(FName Id) const;
 	const FScrapSpecialDef* FindSpecial(FName Id) const;
 	int32 FindEnemyIndex(FName Id) const;
+	/** The easiest level when the name is unknown. */
+	int32 FindLevelIndex(FName Id) const;
 	/** Reads a per-tier list, repeating the last value if it is short. */
 	static float ForTier(const TArray<float>& Values, int32 Tier);
 
@@ -89,7 +91,10 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Levels") float EliteXP = 10.f;
 
 	/** Records are kept apart for each of these. */
-	UPROPERTY(config, EditAnywhere, Category = "Endless") TArray<FName> DifficultyLevels;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") TArray<FScrapLevelDef> DifficultyLevels;
+	/** Share of a level's extra strength felt in round 1, and the round where all of it is. */
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float DifficultyEaseStart = 0.2f;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") int32 DifficultyFullRound = 12;
 	/** After round 20: seconds until enemies are one round stronger. */
 	UPROPERTY(config, EditAnywhere, Category = "Endless") float EndlessSecondsPerRound = 30.f;
 	UPROPERTY(config, EditAnywhere, Category = "Endless") int32 NeverEndingBolts = 1000;

@@ -40,6 +40,7 @@ struct FScrapEnemy
 	float BurnPerSecond = 0.f;
 	float BurnTick = 0.f;
 	float BeepIn = 0.f;
+	float HasteTime = 0.f; // hurried along by a Foreman
 	bool bAngered = false;
 	bool bElite = false;
 	bool bSpent = false; // removed itself, with no reward
@@ -170,6 +171,10 @@ public:
 	void Pop(const FVector& Pos, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 	/** A bomb falls here, then scraps every enemy on screen except elites and the boss. */
 	void DropBomb(const FVector& Pos);
+	/** Junk falls from above, near the player. Circles on the floor show where. */
+	void DropScrap(float Damage);
+	/** Pink elites and named mini bosses. */
+	bool IsBig(const FScrapEnemy& E) const { return E.bElite || DefOf(E).bMiniBoss; }
 	/** How many of one kind are here or on their way. */
 	int32 CountType(int32 Type) const;
 	int32 TimesFired = 0; // for tests
@@ -220,6 +225,7 @@ private:
 	// Behaviour
 	void TickEnemies(float Dt);
 	void Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt);
+	void ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread);
 	void AddHostileShot(const FVector& Pos, const FVector& Vel, float Damage, float Radius);

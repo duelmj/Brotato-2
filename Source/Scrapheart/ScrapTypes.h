@@ -50,10 +50,10 @@ UENUM()
 enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welder, Saw, Flame, Fist, Needle };
 
 UENUM()
-enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss };
+enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler };
 
 UENUM()
-enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss };
+enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler };
 
 USTRUCT()
 struct FScrapStatMod
@@ -150,6 +150,41 @@ struct FScrapDifficulty
 };
 
 USTRUCT()
+struct FScrapMiniBoss
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 Round = 10;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FName Enemy;
+};
+
+/** One of the levels you pick before a 20 round run. */
+USTRUCT()
+struct FScrapLevelDef
+{
+	GENERATED_BODY()
+	/** Records are saved under this, so never rename it. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FName Id;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FString Description;
+	/** On top of the numbers for each view. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FScrapDifficulty Enemies;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float Score = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") TArray<FScrapMiniBoss> MiniBosses;
+	/** Added to later rounds that already have pink elites. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 ExtraElites = 0;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 ExtraElitesFromRound = 9;
+	/** Seconds between showers of falling scrap. 0 = none. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float ScrapfallSeconds = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 ScrapfallFromRound = 5;
+	/** In the last seconds of a round, enemies arrive this many times faster. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float RushSeconds = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float RushScale = 2.f;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 RushFromRound = 7;
+	/** The boss fights as if it were already below half health. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") bool bAngryBoss = false;
+};
+
+USTRUCT()
 struct FScrapCharacterDef
 {
 	GENERATED_BODY()
@@ -181,6 +216,8 @@ struct FScrapEnemyDef
 	UPROPERTY(EditAnywhere, Category = "Enemy") FName Id;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FString DisplayName;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FString Description;
+	/** Has its own name, health bar and reward, and only comes on harder difficulties. */
+	UPROPERTY(EditAnywhere, Category = "Enemy") bool bMiniBoss = false;
 	/** Below 1, another enemy from the round often comes instead. */
 	UPROPERTY(EditAnywhere, Category = "Enemy") float SpawnChance = 1.f;
 	/** Most of this kind in the arena at once. 0 = no limit. */

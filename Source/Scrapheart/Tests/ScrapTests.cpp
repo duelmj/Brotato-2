@@ -330,6 +330,35 @@ bool FScrapRecordTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapDifficultyTest, "Scrapheart.Difficulty.Levels", ScrapFlags)
+bool FScrapDifficultyTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	const TArray<FScrapLevelDef>& All = B.DifficultyLevels;
+	if (!TestEqual("Five levels", All.Num(), 5)) return false;
+	TestTrue("The first is the original game", All[0].Id == "Normal" && All[0].MiniBosses.IsEmpty() && All[0].Enemies.EnemyHP == 1.f && All[0].Enemies.EnemyDamage == 1.f && All[0].Score == 1.f);
+	for (int32 i = 1; i < All.Num(); ++i)
+	{
+		const FScrapLevelDef& L = All[i];
+		TestTrue(L.DisplayName + TEXT(" is harder than the one before"), L.Enemies.EnemyHP > All[i - 1].Enemies.EnemyHP && L.Enemies.EnemyDamage > All[i - 1].Enemies.EnemyDamage && L.Score > All[i - 1].Score && L.MiniBosses.Num() > All[i - 1].MiniBosses.Num());
+		for (const FScrapMiniBoss& M : L.MiniBosses)
+		{
+			const int32 Type = B.FindEnemyIndex(M.Enemy);
+			TestTrue(M.Enemy.ToString() + TEXT(" is a mini boss in a real round"), Type != INDEX_NONE && B.Enemies[Type].bMiniBoss && B.Rounds.IsValidIndex(M.Round - 1));
+		}
+	}
+	for (const FScrapEnemyDef& E : B.Enemies) if (E.bMiniBoss) TestTrue(E.DisplayName + TEXT(" is met by the hardest level"), All.Last().MiniBosses.ContainsByPredicate([&E](const FScrapMiniBoss& M) { return M.Enemy == E.Id; }));
+	for (const FScrapRoundDef& R : B.Rounds) for (const FName& Id : R.Enemies) TestFalse("Mini bosses never come as normal enemies", B.Enemies[B.FindEnemyIndex(Id)].bMiniBoss);
+
+	UScrapSave* Save = NewObject<UScrapSave>(); // never written to disk
+	FScrapBestRun Run;
+	Run.RunId = 1; Run.Character = "Pip"; Run.bWon = true; Run.Round = 20; Run.Score = 100;
+	TestTrue("A first run on a level is a best", Save->RecordRun(EScrapMode::Rounds, true, Run, All[2].Id));
+	TestTrue("It is saved under its own level", Save->GetRecord(EScrapMode::Rounds, All[2].Id).WinsBy.FindRef("Pip") == 1);
+	TestTrue("Other levels are untouched", Save->GetRecord(EScrapMode::Rounds, All[0].Id).Wins == 0 && Save->GetRecord(EScrapMode::Rounds, All[0].Id).BestRound == 0 && Save->GetRecord(EScrapMode::Rounds, All[3].Id).Runs == 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapArtTest, "Scrapheart.Art.NothingMissing", ScrapFlags)
 bool FScrapArtTest::RunTest(const FString&)
 {

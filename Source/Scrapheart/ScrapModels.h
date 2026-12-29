@@ -6,6 +6,7 @@
 #define SCRAP_MODELS(X) \
 	X(CrabBody) X(CrabLeg) X(Claw) X(MiteBody) X(MiteLeg) X(BruteBody) X(BruteArm) X(BruteLeg) X(TurretBody) X(RamBody) X(Wheel) \
 	X(BombBody) X(DroneBody) X(Rotor) X(MedicBody) X(MortarBody) X(MortarBarrel) X(NestBody) X(BossBody) X(BossJaw) X(BossArm) X(BossTread) \
+	X(MagnetBody) X(MagnetHead) X(SawWheel) X(SawYoke) X(SirenBody) X(SirenLamp) X(BoilerBody) X(BoilerCrown) \
 	X(BotBody) X(BotFoot) X(Char_Pip) X(Char_Bulwark) X(Char_Zipper) X(Char_Tallow) X(Char_Hoarder) X(Char_Fuse) X(Char_LoneGear) X(Char_Magpie) \
 	X(Gun_Rifle) X(Gun_Smg) X(Gun_Shotgun) X(Gun_Sniper) X(Gun_Launcher) X(Gun_Welder) X(Gun_Saw) X(Gun_Flame) X(Gun_Fist) X(Gun_Needle) \
 	X(SawBlade) X(FistHead) X(Shell) X(BoltDrop) X(RepairKit) X(ChunkGear) X(ChunkPlate) X(ChunkSpring)
