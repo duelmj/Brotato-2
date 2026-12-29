@@ -46,6 +46,8 @@ private:
 	void UpdateInputMode();
 	void UpdateRenderScale();
 	bool CanAct() const;
+	/** False while a bot plays. */
+	bool CanPlay() const;
 	AScrapPlayer* GetScrapPlayer() const;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;

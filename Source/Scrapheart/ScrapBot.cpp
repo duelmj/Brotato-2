@@ -49,9 +49,18 @@ void AScrapBot::BeginPlay()
 	bPictures = FParse::Param(Cmd, TEXT("ScrapBotPictures"));
 	FParse::Value(Cmd, TEXT("ScrapBotPostcard="), PostcardYaw);
 	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
+	if (FString File; FParse::Value(Cmd, TEXT("ScrapBotCatalog="), File))
+	{
+		// What everything does, in the words of the shop. The strategy guide is made from it.
+		FString Out;
+		for (const FScrapItemDef& I : UScrapBalance::Get().Items) Out += I.Id.ToString() + TEXT("\t") + SScrapRoot::PictureOfItem(I) + TEXT("\t") + UScrapRun::DescribeItem(I).Replace(TEXT("\n"), TEXT(" / ")) + TEXT("\n");
+		FFileHelper::SaveStringToFile(Out, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		FPlatformMisc::RequestExit(false);
+	}
 	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
 	bEndless = FParse::Param(Cmd, TEXT("ScrapBotEndless"));
 	bNever = FParse::Param(Cmd, TEXT("ScrapBotNever"));
+	bWatch = FParse::Param(Cmd, TEXT("ScrapBotWatch"));
 	int32 Level = 0;
 	if (FParse::Value(Cmd, TEXT("ScrapBotLevel="), Level)) UScrapSave::Get().PickedDifficulty = UScrapBalance::Get().DifficultyLevels[FMath::Clamp(Level, 1, UScrapBalance::Get().DifficultyLevels.Num()) - 1].Id;
 	FString Map;
@@ -183,6 +192,16 @@ void AScrapBot::ReportRound()
 		Game->GetRound(), PhaseTime, LowestHP * 100.f, DamageTaken, Run->GetMaxHP(), Run->Kills - KillsBefore, Run->BoltsEarned - EarnedBefore, Run->DamageDealt - DealtBefore,
 		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0,
 		GameSum / FMath::Max(1, Frames), RenderSum / FMath::Max(1, Frames), GpuSum / FMath::Max(1, Frames), *Guns);
+	// How strong it was at this point, so the strategy guide can say what a winning run looks like.
+	if (bQueue && !bTrial)
+	{
+		int32 Tiers = 0;
+		for (const FScrapOwnedWeapon& W : Run->Weapons) Tiers += W.Tier;
+		FString Bench = FString::Printf(TEXT("%d Weapons:%d Tiers:%d Level:%d"), Game->GetRound(), Run->Weapons.Num(), Tiers, Run->Level);
+		for (const EScrapStat Stat : { EScrapStat::Damage, EScrapStat::AttackSpeed, EScrapStat::CritChance, EScrapStat::MaxHP, EScrapStat::Armor, EScrapStat::Dodge, EScrapStat::Regen, EScrapStat::LifeSteal, EScrapStat::Speed, EScrapStat::Luck, EScrapStat::EnemyDamage })
+			Bench += FString::Printf(TEXT(" %s:%.0f"), *StaticEnum<EScrapStat>()->GetNameStringByValue(static_cast<int64>(Stat)), Run->GetStat(Stat));
+		UE_LOG(LogScrap, Display, TEXT("BOT BENCH %s"), *Bench);
+	}
 }
 
 void AScrapBot::Tick(float Dt)
@@ -245,6 +264,7 @@ void AScrapBot::Tick(float Dt)
 	}
 	PhaseTime += Dt;
 	StepTime += Dt;
+	if (bWatch) { TickWatch(Phase); return; }
 	if (Phase == EScrapPhase::Combat && StopAfter > 0.f && (Played += Dt) > StopAfter)
 	{
 		ReportRound();
@@ -329,6 +349,7 @@ void AScrapBot::Tick(float Dt)
 			if (Game->GetRound() >= 6 && FirstRound == 1 && !bQueue) Check(UScrapSave::Get().GetTotal("DataCenters") > 0, FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"), UScrapSave::Get().GetTotal("Boxes")));
 			FString Owned;
 			for (const FScrapOwnedWeapon& W : Run->Weapons) Owned += FString::Printf(TEXT(" #%s:%d"), *W.Id.ToString(), W.Tier);
+			if (!Run->Special.IsNone()) Owned += TEXT(" $") + Run->Special.ToString();
 			for (const TPair<FName, int32>& I : Run->Items) Owned += FString::Printf(TEXT(" %s*%d"), *I.Key.ToString(), I.Value);
 			FString Hurt;
 			for (const TPair<FName, float>& H : Game->HurtBy) Hurt += FString::Printf(TEXT(" %s:%.0f"), *H.Key.ToString(), H.Value);
@@ -595,10 +616,13 @@ void AScrapBot::TickLoot()
 	const int32 Pending = Run->PendingBoxes, Bolts = Run->Bolts, Value = Run->GetRecycleValue();
 	const FName Item = Run->LootItem;
 	const int32 Have = Run->Items.FindRef(Item);
-	const bool bKeep = BoxesOpened % 2 == 0;
+	bool bKeep = BoxesOpened % 2 == 0;
+	if (Has(Boxes))
+		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Item))
+			bKeep = WorthOfItem(*Run, *I, 1.f, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())) * (1.f + UScrapBalance::Get().PriceGrowthPerRound * (Run->ShopRound - 1)) > 0.45f * Value;
 	if (bTour) Click(bKeep ? TEXT("Take it") : TEXT("Recycle")); else Tap(bKeep ? EKeys::One : EKeys::Two);
 	if (Run->PendingBoxes == Pending) return; // the screen ignores input for a moment
-	if (BoxesOpened++ < 2) Check(bKeep ? Run->Items.FindRef(Item) == Have + 1 : Run->Bolts == Bolts + Value && Value > 0, bKeep ? TEXT("the item in a mystery box can be kept") : TEXT("or recycled for bolts"));
+	if (BoxesOpened++ < 2) Check(bKeep ? Run->Items.FindRef(Item) >= Have + 1 : Run->Bolts == Bolts + Value && Value > 0, bKeep ? TEXT("the item in a mystery box can be kept") : TEXT("or recycled for bolts"));
 }
 
 /** Uses every shop button once, then jumps to the next stop. */
@@ -686,6 +710,12 @@ bool AScrapBot::NextInQueue()
 		Save.PickedMap = B.FindMap(FName(*Where)).Id;
 		Save.bStartFirstPerson = Part[3] == TEXT("first");
 		bTrial = Part[5] == TEXT("trial");
+		// expert has every good habit; s5 and so on try them one by one.
+		Skill = Part[5] == TEXT("expert") ? AllHabits : Part[5].StartsWith(TEXT("s")) ? FCString::Atoi(*Part[5].RightChop(1)) : 0;
+		Care = 1.f;
+		// A plan can follow, such as expert:tank.
+		Style = NAME_None;
+		if (FString Mode, Plan; Part[5].Split(TEXT(":"), &Mode, &Plan)) { Part[5] = Mode; Style = FName(*Plan); if (Mode == TEXT("expert")) Skill = AllHabits; }
 		NextSeed = FMath::Max(1, FCString::Atoi(*Part[6]));
 		FMath::RandInit(NextSeed);
 		FMath::SRandInit(NextSeed);
@@ -738,6 +768,9 @@ void AScrapBot::TickPlainShop()
 	StepTime = 0.f;
 	if (Step++ == 0)
 	{
+		// Hurt badly last round: buy safety. Hardly touched: buy damage.
+		if (Has(Adapts)) Care = LowestHP < 0.3f ? 1.4f : LowestHP > 0.7f ? 0.8f : 1.f;
+		Saver = Has(Saves) ? 1.4f : 1.f;
 		if (!bTrial) SpendWisely(*Run);
 		return;
 	}
@@ -938,9 +971,130 @@ FVector AScrapBot::ChooseDirection() const
 			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
 			if (Edge < 420.f) Cost += (420.f - Edge) / 420.f * 5.f * Weight;
 		}
+		if (Has(Plans))
+		{
+			// Where would this lead? Away from the thick of it, and never into a dead end.
+			const FVector Far = Me + Dir * Speed * 1.4f;
+			for (const FScrapEnemy& E : Swarm.GetEnemies())
+			{
+				if (Swarm.IsProp(E)) continue;
+				const float Gap = FVector::Dist2D(Far, E.Pos + E.Vel * 0.7f) - Swarm.RadiusOf(E);
+				if (Gap < (bBrawl ? 260.f : 620.f)) Cost += bBrawl ? 0.25f : 0.9f * (1.f - Gap / 620.f);
+			}
+			const float X = FMath::Max(0.f, FMath::Abs(Far.X) - Wall + 520.f), Y = FMath::Max(0.f, FMath::Abs(Far.Y) - Wall + 520.f);
+			Cost += X * Y / (520.f * 520.f) * 5.f;
+		}
 		if (Cost < BestCost) { BestCost = Cost; Best = Dir; }
 	}
 	return Best;
+}
+
+/** Plays the part of someone who watches the in-game bot. */
+void AScrapBot::TickWatch(EScrapPhase Phase)
+{
+	auto Next = [this]() { ++WatchStep; StepTime = 0.f; };
+	switch (WatchStep)
+	{
+	case 0:
+		if (PhaseTime < 6.f) return;
+		Tap(EKeys::Enter);
+		Tap(EKeys::Enter);
+		Tap(EKeys::B);
+		Check(Game->NextPilot == 1, TEXT("B picks the good bot"));
+		Tap(EKeys::B);
+		Check(Game->NextPilot == 2, TEXT("B again picks the expert bot"));
+		return Next();
+	case 1:
+		if (StepTime < 1.f) return;
+		Shot(TEXT("40_watch_menu"));
+		return Next();
+	case 2:
+		if (StepTime < 1.f) return;
+		Tap(EKeys::Enter);
+		Check(Phase != Game->GetPhase() && Game->IsWatching() && Game->IsExpertPilot() && !Game->CountsForStats(), TEXT("the bot's run starts and does not count"));
+		WatchFrom = Player->GetActorLocation();
+		return Next();
+	case 3:
+		if (StepTime < 8.f) return;
+		Shot(TEXT("41_watch_fight"));
+		Check(Run->Kills > 0 && FVector::Dist2D(WatchFrom, Player->GetActorLocation()) > 50.f, FString::Printf(TEXT("the bot moves and fights (%d kills)"), Run->Kills));
+		return Next();
+	case 4:
+		if (StepTime < 1.f) return;
+		Tap(EKeys::F);
+		Check(Game->GetWatchSpeed() == 2.f && UGameplayStatics::GetGlobalTimeDilation(this) == 2.f, TEXT("F doubles the speed"));
+		Tap(EKeys::Escape);
+		return Next();
+	case 5:
+		if (StepTime < 0.5f) return;
+		Check(PC->IsPauseMenuOpen(), TEXT("you can pause the bot"));
+		WatchFrom = Player->GetActorLocation();
+		return Next();
+	case 6:
+		if (StepTime < 2.f) return;
+		Shot(TEXT("42_watch_pause"));
+		Check(FVector::Dist2D(WatchFrom, Player->GetActorLocation()) < 1.f, TEXT("the bot waits while paused"));
+		return Next();
+	case 7:
+		if (StepTime < 1.f) return;
+		Tap(EKeys::Enter);
+		Check(!PC->IsPauseMenuOpen(), TEXT("the bot carries on after a pause"));
+		return Next();
+	case 8:
+		if (Phase != EScrapPhase::Shop || PhaseTime < 1.2f) return;
+		Tap(EKeys::Enter);
+		Check(Game->GetPhase() == EScrapPhase::Shop, TEXT("your keys do not shop for the bot"));
+		Shot(TEXT("43_watch_shop"));
+		return Next();
+	case 9:
+		if (StepTime < 0.5f) return;
+		if (Phase == EScrapPhase::Shop)
+		{
+			Tap(EKeys::Escape);
+			Check(PC->IsPauseMenuOpen(), TEXT("you can pause the bot in the shop"));
+			Tap(EKeys::Enter);
+			Check(!PC->IsPauseMenuOpen() && Game->GetPhase() == EScrapPhase::Shop, TEXT("the shop is still there after a pause"));
+		}
+		return Next();
+	case 10:
+		if (Phase == EScrapPhase::GameOver) { Check(false, TEXT("the bot survives three rounds")); return Finish(TEXT("WATCH ENDED")); }
+		if (Phase != EScrapPhase::Combat || Game->GetRound() < 4) return;
+		Check(Run->Weapons.Num() + Run->Items.Num() > 2, FString::Printf(TEXT("the bot shops (%d weapons, %d items)"), Run->Weapons.Num(), Run->Items.Num()));
+		Game->GoToMainMenu();
+		Check(!Game->IsWatching() && UGameplayStatics::GetGlobalTimeDilation(this) == 1.f, TEXT("leaving hands the controls back"));
+		Check(UScrapSave::Get().GetTotal("Kills") == 0.f && UScrapSave::Get().BestRound.IsEmpty(), TEXT("the bot's run left no records"));
+		Game->NextPilot = 0;
+		Game->StartRun();
+		Check(!Game->IsWatching() && Game->CountsForStats(), TEXT("your own runs still count"));
+		return Finish(TEXT("WATCH DONE"));
+	default:
+		return;
+	}
+}
+
+bool AScrapBot::WantsSpecial(float Dt)
+{
+	if (!Run->IsSpecialReady()) { ReadyFor = 0.f; return false; }
+	if (!Has(Patient)) return true;
+	const AScrapSwarm* Swarm = Game->GetSwarm();
+	int32 Near = 0;
+	for (const FScrapEnemy& E : Swarm->GetEnemies()) Near += !Swarm->IsProp(E) && FVector::Dist2D(E.Pos, Player->GetActorLocation()) < 520.f;
+	return Near >= 6 || Run->HP < Run->GetMaxHP() * 0.6f || Swarm->FindBoss() || (ReadyFor += Dt) > 6.f;
+}
+
+bool AScrapBot::WantsLoot() const
+{
+	const FScrapItemDef* I = UScrapBalance::Get().FindItem(Run->LootItem);
+	if (!I) return true;
+	const float Dear = 1.f + UScrapBalance::Get().PriceGrowthPerRound * (Run->ShopRound - 1);
+	return WorthOfItem(*Run, *I, 1.f, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())) * Dear > 0.45f * Run->GetRecycleValue();
+}
+
+bool AScrapBot::ShouldJump() const
+{
+	for (const FScrapRing& R : Game->GetSwarm()->GetRings())
+		if (const float Eta = (FVector::Dist2D(R.Pos, Player->GetActorLocation()) - R.Radius) / R.Speed; !R.bHit && Eta > 0.f && Eta < 0.22f) return true;
+	return false;
 }
 
 void AScrapBot::Play(float Dt)
@@ -1031,7 +1185,9 @@ void AScrapBot::Play(float Dt)
 
 	// Use the special the moment it is charged, and see that the charge starts over.
 	if (SpecialShotIn > 0.f && (SpecialShotIn -= Dt) <= 0.f) Shot(TEXT("special_") + Run->Special.ToString());
-	if (Run->IsSpecialReady())
+	const bool bUseIt = WantsSpecial(Dt);
+	if (Run->IsSpecialReady() && !bUseIt) {}
+	else if (Run->IsSpecialReady())
 	{
 		if (SpecialTaps++ % 10 == 0) Tap(SpecialsUsed % 2 ? EKeys::Gamepad_RightShoulder : EKeys::Q);
 		if (SpecialTaps == 60) Check(false, TEXT("a charged special can be used"));
@@ -1045,14 +1201,7 @@ void AScrapBot::Play(float Dt)
 		UE_LOG(LogScrap, Display, TEXT("BOT note: used %s in round %d at %.0f s"), *Run->Special.ToString(), Game->GetRound(), PhaseTime);
 	}
 
-	// Jump just before a shockwave arrives.
-	bool bJump = false;
-	for (const FScrapRing& R : Swarm->GetRings())
-	{
-		const float Eta = (FVector::Dist2D(R.Pos, Me) - R.Radius) / R.Speed;
-		bJump |= !R.bHit && Eta > 0.f && Eta < 0.22f;
-	}
-	Hold(EKeys::SpaceBar, bJump);
+	Hold(EKeys::SpaceBar, ShouldJump());
 
 	const FScrapEnemy* Target = Swarm->FindNearest(Me, 2600.f);
 	if (bFirst && Target)
@@ -1063,7 +1212,7 @@ void AScrapBot::Play(float Dt)
 	Hold(EKeys::LeftMouseButton, bFirst && Target && !UScrapSave::Get().bAutoFire);
 
 	// People do not change course thirty times a second.
-	if ((ReactIn -= Dt) <= 0.f) { ReactIn = 0.22f; Chosen = ChooseDirection(); }
+	if ((ReactIn -= Dt) <= 0.f) { ReactIn = Has(Quick) ? 0.12f : 0.22f; Chosen = ChooseDirection(); }
 	FVector Want = Chosen;
 	if (bFirst) Want = FRotator(0, -PC->GetControlRotation().Yaw, 0).RotateVector(Want);
 	const float Dead = 0.38f;

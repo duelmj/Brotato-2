@@ -157,13 +157,15 @@ bool AScrapController::CanAct() const
 	return Game && !bPauseMenu && GetScrapPlayer() && (Game->GetPhase() == EScrapPhase::Combat || Game->GetPhase() == EScrapPhase::RoundClear);
 }
 
-void AScrapController::OnMove(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Move(Value.Get<FVector2D>()); }
-void AScrapController::OnLook(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->Look(Value.Get<FVector2D>()); }
-void AScrapController::OnLookStick(const FInputActionValue& Value) { if (CanAct()) GetScrapPlayer()->LookStick(Value.Get<FVector2D>()); }
+bool AScrapController::CanPlay() const { return CanAct() && !GetWorld()->GetAuthGameMode<AScrapGameMode>()->IsWatching(); }
+
+void AScrapController::OnMove(const FInputActionValue& Value) { if (CanPlay()) GetScrapPlayer()->Move(Value.Get<FVector2D>()); }
+void AScrapController::OnLook(const FInputActionValue& Value) { if (CanPlay()) GetScrapPlayer()->Look(Value.Get<FVector2D>()); }
+void AScrapController::OnLookStick(const FInputActionValue& Value) { if (CanPlay()) GetScrapPlayer()->LookStick(Value.Get<FVector2D>()); }
 
 void AScrapController::OnToggleAutoFire()
 {
-	if (!CanAct() || !GetScrapPlayer()->IsFirstPerson()) return; // from above, guns always fire themselves
+	if (!CanPlay() || !GetScrapPlayer()->IsFirstPerson()) return; // from above, guns always fire themselves
 	UScrapSave& Save = UScrapSave::Get();
 	Save.bAutoFire = !Save.bAutoFire;
 	Save.Store();
@@ -174,6 +176,7 @@ bool AScrapController::InputKey(const FInputKeyEventArgs& Params)
 {
 	// A resting stick still sends tiny movements.
 	if (!Params.Key.IsAnalog() || FMath::Abs(Params.AmountDepressed) > 0.35f) SetUsingPad(Params.Key.IsGamepadKey());
+	if (AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>(); Game && Game->IsWatching() && CanAct() && Params.Event == IE_Pressed && (Params.Key == EKeys::F || Params.Key == EKeys::Gamepad_FaceButton_Top)) Game->CycleWatchSpeed();
 	return Super::InputKey(Params);
 }
 
@@ -184,16 +187,18 @@ void AScrapController::SetUsingPad(bool bPad)
 	if (Root && !CanAct()) Root->Rebuild(); // button hints change
 }
 
-void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanAct() && Value.Get<bool>()); }
-void AScrapController::OnJumpPressed() { if (CanAct()) GetScrapPlayer()->Jump(); }
-void AScrapController::OnUseSpecial() { if (CanAct()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->UseSpecial(); }
+void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanPlay() && Value.Get<bool>()); }
+void AScrapController::OnJumpPressed() { if (CanPlay()) GetScrapPlayer()->Jump(); }
+void AScrapController::OnUseSpecial() { if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->UseSpecial(); }
 void AScrapController::OnPausePressed() { if (CanAct()) SetPauseMenu(true); }
 
 void AScrapController::SetPauseMenu(bool bOpen)
 {
 	if (bPauseMenu == bOpen) return;
 	bPauseMenu = bOpen;
-	SetPause(bOpen);
+	// Level ups and mystery boxes stop the world by themselves.
+	const EScrapPhase Phase = GetWorld()->GetAuthGameMode<AScrapGameMode>()->GetPhase();
+	SetPause(bOpen || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot);
 	AScrapAudio::Play(this, "Click", nullptr, 1.f, bOpen ? 0.8f : 1.1f);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();

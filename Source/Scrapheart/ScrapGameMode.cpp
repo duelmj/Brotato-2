@@ -7,6 +7,7 @@
 #include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapBot.h"
+#include "ScrapPilot.h"
 #include "ScrapController.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
@@ -97,6 +98,10 @@ void AScrapGameMode::StartRun(FName Character)
 	FitArena();
 	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
 	bNewBest = false;
+	WatchSkill = NextPilot;
+	if (WatchSkill > 0 && !Pilot) Pilot = GetWorld()->SpawnActor<AScrapPilot>();
+	if (Pilot) Pilot->Begin(WatchSkill);
+	ApplyWatchSpeed();
 	ClearCheats();
 	Run->Count("RunsStarted");
 	Run->Count(FName(TEXT("As:") + Run->CharacterId.ToString()));
@@ -508,10 +513,25 @@ void AScrapGameMode::LeaveShop()
 	if (Mode == EScrapMode::NeverEnding) StartEndless(); else StartRound(Round + 1);
 }
 
+void AScrapGameMode::CycleWatchSpeed()
+{
+	WatchSpeed = WatchSpeed >= 4.f ? 1.f : WatchSpeed * 2.f;
+	ApplyWatchSpeed();
+	AScrapAudio::Play(this, "Lock", nullptr, 1.f, 0.8f + 0.2f * WatchSpeed);
+}
+
+void AScrapGameMode::ApplyWatchSpeed()
+{
+	// The test bot sets its own speed.
+	if (Pilot) UGameplayStatics::SetGlobalTimeDilation(this, WatchSkill > 0 ? WatchSpeed : 1.f);
+}
+
 void AScrapGameMode::GoToMainMenu()
 {
 	RecordAbandoned();
 	Bank(false);
+	WatchSkill = 0;
+	ApplyWatchSpeed();
 	bEndless = false;
 	EndlessTime = 0.f;
 	Mode = EScrapMode::Rounds;

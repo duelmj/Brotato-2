@@ -4,7 +4,7 @@
     python Tools/Playtest.py queue  lines.txt --out Saved/Playtest/x.json
     python Tools/Playtest.py show   Saved/Playtest/full.json
 
-A queue line is: tag character level[@map] view round full|trial seed gifts...
+A queue line is: tag character level[@map] view round full|expert|trial seed gifts...
 Gifts are Item*2, @Stat=5 or #Weapon:Tier*6. A trial has no shops or level ups, so it shows what the gifts do.
 """
 import argparse, collections, json, os, random, re, subprocess, sys, time
@@ -16,6 +16,7 @@ LEVELS = ["Normal", "Loose", "Rust", "Meltdown", "Total"]
 FINAL = re.compile(r"BOT FINAL character=(\w+) round=(\d+) won=(\d) level=(\w+) map=(\w+) view=(\w+) tag=(\S+) alive=(\d+) dealt=(\d+) earned=(\d+) \|(.*)")
 HURT = re.compile(r"BOT HURT by=(\S+) \|(.*)")
 SHOP = re.compile(r"BOT SHOP (\S+) seen=(\d+) bought=(\d+) worth=(-?[\d.]+) rate=(-?[\d.]+)")
+BENCH = re.compile(r"BOT BENCH (\d+) (.*)")
 ROUND = re.compile(r"BOT ROUND (\d+): (\d+) s, lowest HP (-?\d+)%, took (\d+) of (\d+)")
 
 
@@ -43,17 +44,18 @@ def play(lines, copies, minutes, name):
         except subprocess.TimeoutExpired: p.kill(); print("stopped at the time limit:", os.path.basename(log))
     runs, bad, shop = [], collections.Counter(), {}
     for log, _ in jobs:
-        rounds, by, hurt = [], "-", {}
+        rounds, bench, by, hurt = [], {}, "-", {}
         for line in open(log, encoding="utf-8", errors="replace"):
             if m := ROUND.search(line): rounds.append([int(x) for x in m.groups()])
+            elif m := BENCH.search(line): bench[int(m[1])] = {k: int(v) for k, v in (x.split(":") for x in m[2].split())}
             elif m := HURT.search(line): by, hurt = m[1], {k: int(v) for k, v in (x.split(":") for x in m[2].split())}
             elif m := SHOP.search(line):
                 s = shop.setdefault(m[1], [0, 0, 0.0, 0.0]); n = int(m[2])
                 s[0] += n; s[1] += int(m[3]); s[2] += n * float(m[4]); s[3] += n * float(m[5])
             elif m := FINAL.search(line):
                 g = m.groups()
-                runs.append(dict(who=g[0], round=int(g[1]), won=int(g[2]), level=LEVELS.index(g[3]) + 1, map=g[4], view=g[5], tag=g[6], alive=int(g[7]), dealt=int(g[8]), earned=int(g[9]), kit=g[10].split(), rounds=rounds, by=by, hurt=hurt))
-                rounds = []
+                runs.append(dict(who=g[0], round=int(g[1]), won=int(g[2]), level=LEVELS.index(g[3]) + 1, map=g[4], view=g[5], tag=g[6], alive=int(g[7]), dealt=int(g[8]), earned=int(g[9]), kit=g[10].split(), rounds=rounds, by=by, hurt=hurt, bench=bench))
+                rounds, bench = [], {}
             elif re.search(r"BOT FAIL|TIMEOUT|Fatal error|Ensure condition", line): bad[line.split("Display:")[-1].strip()[:140]] += 1
     print(f"{len(runs)} of {len(lines)} runs finished")
     for what, times in bad.most_common(8): print(f"  PROBLEM x{times}: {what}")
@@ -82,6 +84,7 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("mode", choices=["full", "queue", "show"]); a.add_argument("file", nargs="?")
     a.add_argument("--plays", type=int, default=20); a.add_argument("--levels", default="1,2,3,4,5"); a.add_argument("--who", default=""); a.add_argument("--maps", default="Yard")
+    a.add_argument("--expert", type=int, default=3, help="from this level on, a very experienced player takes over")
     a.add_argument("--copies", type=int, default=10); a.add_argument("--minutes", type=float, default=120); a.add_argument("--seed", type=int, default=1000); a.add_argument("--out", default="")
     o = a.parse_args()
     if o.mode == "show":
@@ -89,7 +92,7 @@ if __name__ == "__main__":
         for m in sorted({r.get("map", "Yard") for r in all_runs}): print("\n=== " + m); show([r for r in all_runs if r.get("map", "Yard") == m])
         sys.exit()
     if o.mode == "queue": lines = [l.strip() for l in open(o.file) if l.strip()]
-    else: lines = [f"full {w} {l}@{m} {'first' if n % 5 == 4 else 'top'} 1 full {o.seed + n}" for w in (o.who.split(",") if o.who else characters()) for l in o.levels.split(",") for m in o.maps.split(",") for n in range(o.plays)]
+    else: lines = [f"full {w} {l}@{m} {'first' if n % 5 == 4 else 'top'} 1 {'expert' if int(l) >= o.expert else 'full'} {o.seed + n}" for w in (o.who.split(",") if o.who else characters()) for l in o.levels.split(",") for m in o.maps.split(",") for n in range(o.plays)]
     start = time.time()
     name = os.path.splitext(os.path.basename(o.out or "run"))[0]
     runs = play(lines, o.copies, o.minutes, name)

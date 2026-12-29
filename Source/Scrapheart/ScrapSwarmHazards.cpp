@@ -164,7 +164,7 @@ bool AScrapSwarm::DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, con
 	case EScrapTrick::Pounce:
 		if (E.State == Wait)
 		{
-			if (E.TrickIn > 0.f || E.bHidden || E.Age < 0.8f || Dist < 210.f || Dist > 540.f) return false;
+			if (E.TrickIn > 0.f || E.bHidden || E.Age < 1.5f || Dist < 210.f || Dist > 540.f) return false;
 			E.State = Ready;
 			E.StateTime = 0.f;
 			return true;
@@ -172,9 +172,11 @@ bool AScrapSwarm::DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, con
 		E.Vel = FVector::ZeroVector;
 		if (E.State == Ready) // crouches and glows, pointing where it will land
 		{
-			E.Charge = FMath::Min(1.f, E.StateTime / 0.45f);
-			if (E.StateTime < 0.35f) E.Aim = Dir;
-			if (E.StateTime < 0.45f) return true;
+			// The first rounds give you more time to step aside.
+			const float Crouch = Game->GetThreat() < 4.f ? 0.7f : 0.45f;
+			E.Charge = FMath::Min(1.f, E.StateTime / Crouch);
+			if (E.StateTime < Crouch - 0.12f) E.Aim = Dir;
+			if (E.StateTime < Crouch) return true;
 			E.State = Act;
 			E.StateTime = 0.f;
 			E.Charge = 0.f;

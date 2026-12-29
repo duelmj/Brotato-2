@@ -389,7 +389,7 @@ void AScrapSwarm::TickGadgets(float Dt)
 	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > 95.f && Me.Z - Player->GetHalfHeight() < 25.f)
 	{
 		LastStep = Me;
-		AddPool(Me, 66.f, EScrapPool::Fire, GadgetDamage(1.2f, 0.5f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+		AddPool(Me, 66.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
 	}
 
 	int32 Close = 0;
@@ -405,7 +405,7 @@ void AScrapSwarm::TickGadgets(float Dt)
 		for (const uint32 Uid : Lit)
 		{
 			const int32 Index = FindByUid(Uid);
-			if (Index != INDEX_NONE) HurtEnemy(Index, GadgetDamage(1.f, 0.55f) * Glow, false, FVector::ZeroVector, FLinearColor(0.45f, 1.f, 0.1f), true);
+			if (Index != INDEX_NONE) HurtEnemy(Index, GadgetDamage(1.4f, 0.65f) * Glow, false, FVector::ZeroVector, FLinearColor(0.45f, 1.f, 0.1f), true);
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}
 	}

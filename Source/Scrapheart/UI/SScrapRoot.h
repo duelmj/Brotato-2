@@ -22,8 +22,11 @@ public:
 	void Construct(const FArguments& Args);
 	void Rebuild();
 	void OpenPage(EScrapPage NewPage);
+	/** Shows a line of text at the top of the shop. */
+	void ShowNotice(const FString& Text);
 	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); }
 	EScrapPage GetPage() const { return Page; }
+	static FString PictureOfItem(const FScrapItemDef& Item);
 	void SetRarity(int32 Tier);
 	void ScrollHelp(float By);
 
@@ -107,6 +110,9 @@ private:
 
 	TWeakObjectPtr<AScrapController> Controller;
 	TSharedPtr<SBox> Screen;
+	/** Handles the few keys that work while a bot plays. True when the key was taken care of. */
+	bool OnWatchKey(const FKey& Key);
+	void SetPilot(int32 Which);
 	EScrapPage Page = EScrapPage::None;
 	FName Picked;
 	int32 HelpTab = 0;

@@ -66,7 +66,15 @@ public:
 	/** Fights the round you just lost again, with everything you own. The rest of the run sets no records. */
 	void ContinueRun();
 	/** False once cheats were enabled or a lost round was tried again. Only a new run counts again. */
-	bool CountsForStats() const { return !bCheats && !bContinued; }
+	bool CountsForStats() const { return !bCheats && !bContinued && WatchSkill == 0; }
+	/** Who plays the next run: 0 is you, 1 a good bot, 2 an expert bot. */
+	int32 NextPilot = 0;
+	/** True while a bot plays and you watch. */
+	bool IsWatching() const { return WatchSkill > 0 && Phase != EScrapPhase::MainMenu; }
+	bool IsExpertPilot() const { return WatchSkill > 1; }
+	float GetWatchSpeed() const { return WatchSpeed; }
+	/** 1, 2 or 4 times normal speed. */
+	void CycleWatchSpeed();
 	bool HasContinued() const { return bContinued; }
 	/** Moves what the run has counted to the lifetime stats, or throws it away if the run does not count. */
 	void Bank(bool bStore);
@@ -186,6 +194,10 @@ private:
 	FString KilledBy;
 	bool bNewBadge = false;
 	bool bContinued = false;
+	int32 WatchSkill = 0;
+	float WatchSpeed = 1.f;
+	UPROPERTY() TObjectPtr<class AScrapPilot> Pilot;
+	void ApplyWatchSpeed();
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
 	TArray<float> BanditTimes; // seconds into the round
 	TArray<float> DataCenterTimes;
