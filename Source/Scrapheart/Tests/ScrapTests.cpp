@@ -4,6 +4,7 @@
 #include "ScrapBalance.h"
 #include "ScrapModels.h"
 #include "ScrapRun.h"
+#include "ScrapSave.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -273,6 +274,59 @@ bool FScrapLuckyTest::RunTest(const FString&)
 		TestTrue("Any special can be given", Run->Grant(O, true) == EScrapBuyResult::Bought && Run->Special == S.Id);
 	}
 	TestEqual("Gifts are free", Run->Bolts, Bolts);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapLevelTest, "Scrapheart.Run.Levels", ScrapFlags)
+bool FScrapLevelTest::RunTest(const FString&)
+{
+	UScrapRun* Run = NewObject<UScrapRun>();
+	Run->StartRun(5, UScrapBalance::Get().Characters[0].Id);
+	const int32 First = FMath::CeilToInt(Run->GetXPNeeded());
+	for (int32 i = 1; i < First; ++i) TestFalse("Not yet", Run->AddKill(false));
+	TestTrue("The last kill levels up", Run->AddKill(false));
+	TestTrue("One level waits", Run->Level == 1 && Run->PendingLevels == 1 && Run->GetXPNeeded() > First);
+	for (int32 i = 0; i < 60; ++i)
+	{
+		Run->RollLevelChoices(i % 2 == 1);
+		TestEqual("Three choices", Run->LevelChoices.Num(), 3);
+		TSet<EScrapStat> Seen;
+		for (const FScrapLevelChoice& C : Run->LevelChoices)
+		{
+			Seen.Add(C.Mod.Stat);
+			TestTrue("Always a gain", C.Mod.Amount >= 1.f);
+			TestFalse("No bolts on offer in endless", i % 2 == 1 && C.Mod.Stat == EScrapStat::Salvage);
+		}
+		TestEqual("All different", Seen.Num(), 3);
+	}
+	const FScrapStatMod Mod = Run->LevelChoices[1].Mod;
+	const float Before = Run->GetStat(Mod.Stat);
+	TestTrue("It can be picked", Run->PickLevelChoice(1));
+	TestEqual("The stat goes up", Run->GetStat(Mod.Stat), Before + Mod.Amount);
+	TestFalse("Only once", Run->PickLevelChoice(1));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapRecordTest, "Scrapheart.Save.Records", ScrapFlags)
+bool FScrapRecordTest::RunTest(const FString&)
+{
+	UScrapSave* Save = NewObject<UScrapSave>(); // never written to disk
+	Save->BestRound.Add("Pip", 20);
+	Save->Wins.Add("Pip", 2);
+	TestTrue("Old records still show", Save->GetRecord(EScrapMode::Rounds, "Normal").Wins == 2 && Save->GetRecord(EScrapMode::Rounds, "Normal").BestRound == 20);
+	FScrapBestRun Run;
+	Run.RunId = 1; Run.Character = "Pip"; Run.bWon = true; Run.Round = 20; Run.Score = 100;
+	Save->RecordRun(EScrapMode::Rounds, true, Run);
+	Run.Time = 75.f; Run.Score = 300;
+	TestTrue("A first endless time is a best", Save->RecordRun(EScrapMode::Rounds, true, Run));
+	const FScrapRecord R = Save->GetRecord(EScrapMode::Rounds, "Normal", true);
+	TestTrue("One run that went on is one win", R.Runs == 1 && R.Wins == 1 && R.Top.Num() == 1 && R.Top[0].Score == 300 && R.Longest == 75.f);
+	TestEqual("Wins add up", Save->GetRecord(EScrapMode::Rounds, "Normal").Wins, 3);
+	for (int32 i = 2; i < 10; ++i) { Run.RunId = i; Run.Score = i; Run.bWon = false; Run.Time = 10.f * i; Save->RecordRun(EScrapMode::NeverEnding, false, Run); }
+	const FScrapRecord N = Save->GetRecord(EScrapMode::NeverEnding, "Normal");
+	TestTrue("The best five are kept in order", N.Top.Num() == 5 && N.Top[0].Score == 9 && N.Top[4].Score == 5 && N.Runs == 8 && N.Longest == 90.f && N.Wins == 0);
+	TestEqual("Views are kept apart", Save->GetRecord(EScrapMode::NeverEnding, "Normal", true).Runs, 0);
+	TestEqual("Difficulties are kept apart", Save->GetRecord(EScrapMode::NeverEnding, "Hard").Runs, 0);
 	return true;
 }
 

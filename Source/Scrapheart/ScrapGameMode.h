@@ -20,6 +20,7 @@ public:
 	AScrapGameMode();
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
 
@@ -28,6 +29,18 @@ public:
 	/** Test helper: begins at a later round with gear a normal run would have by then. */
 	void StartRunAt(int32 FirstRound, FName Character);
 	void LeaveShop();
+	/** From the victory screen: one last wave that only ends when you do. */
+	void ContinueToEndless();
+	void PickLevelUp(int32 Index);
+	EScrapMode GetMode() const { return Mode; }
+	bool IsEndless() const { return bEndless; }
+	/** Seconds survived since the clock started counting up. */
+	float GetEndlessTime() const { return EndlessTime; }
+	/** How strong enemies are, as a round number. */
+	float GetThreat() const;
+	/** The spawning rules in force right now. */
+	const FScrapRoundDef& GetWave() const;
+	int32 GetScore() const;
 	void GoToMainMenu();
 	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0);
 	void OnBossKilled();
@@ -82,6 +95,12 @@ private:
 	void SpawnElite();
 	void SpawnBoss();
 	void EndRound();
+	void StartEndless();
+	void UpdateEndlessWave();
+	void StartLevelUps();
+	void OpenRoundShop();
+	/** Saves an endless run that is being abandoned. */
+	void RecordAbandoned();
 	bool Record(bool bWon);
 	FVector PickSpawnPoint(float MinDistance) const;
 	AScrapPlayer* GetScrapPlayer() const;
@@ -90,6 +109,15 @@ private:
 	UPROPERTY() TObjectPtr<AScrapSwarm> Swarm;
 	UPROPERTY() TObjectPtr<AScrapAudio> Audio;
 	EScrapPhase Phase = EScrapPhase::MainMenu;
+	EScrapMode Mode = EScrapMode::Rounds;
+	bool bEndless = false;
+	bool bWonRun = false;
+	bool bRunFirstPerson = true;
+	int64 RunId = 0;
+	float EndlessTime = 0.f;
+	float EliteIn = 0.f;
+	float TimeBeforeLevelUp = 0.f;
+	FScrapRoundDef EndlessWave;
 	int32 Round = 1;
 	float TimeLeft = 0.f;
 	float PhaseTime = 0.f;

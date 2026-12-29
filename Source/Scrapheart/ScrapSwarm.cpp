@@ -72,7 +72,7 @@ void AScrapSwarm::WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite)
 	Markers.Add(M);
 }
 
-void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, int32 Round, bool bElite)
+void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool bElite)
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FScrapEnemyDef& D = B.Enemies[Type];
@@ -91,6 +91,12 @@ void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, int32 Round, bool b
 	E.MaxHP = E.HP = E.MaxHP * Hard.EnemyHP;
 	E.Damage *= Hard.EnemyDamage;
 	E.Speed *= Hard.EnemySpeed;
+	if (const float Over = Round - B.Rounds.Num(); Over > 0.f && !bBoss)
+	{
+		E.MaxHP = E.HP = E.MaxHP * FMath::Pow(1.f + B.EndlessHPGrowth, Over);
+		E.Damage *= FMath::Pow(1.f + B.EndlessDamageGrowth, Over);
+		E.Speed *= FMath::Min(1.4f, 1.f + 0.01f * Over);
+	}
 	E.Timer = D.AttackInterval * FMath::FRandRange(0.5f, 1.f);
 	Enemies.Add(E);
 	Burst(Pos + FVector(0, 0, 20), D.Color, bElite ? 10 : 2, 260.f);
@@ -261,7 +267,7 @@ void AScrapSwarm::Tick(float Dt)
 	Player = Cast<AScrapPlayer>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!Game.IsValid() || !Player || UScrapBalance::Get().Enemies.IsEmpty()) return;
 
-	const int32 Round = Game->GetRound();
+	const float Round = Game->GetThreat();
 	for (int32 i = Markers.Num() - 1; i >= 0; --i)
 	{
 		Markers[i].Age += Dt;
@@ -503,7 +509,7 @@ void AScrapSwarm::DetonateBomb()
 		if (Index == INDEX_NONE) continue;
 		// Counts for the score, but does not charge the next bomb.
 		Run->DamageDealt += Enemies[Index].HP;
-		++Run->Kills;
+		CountKill(Enemies[Index].bElite);
 		KillEnemy(Index, true);
 	}
 	SpawnQueue.SetNum(Waiting); // nothing crawls out of a nest that took a direct hit
@@ -561,6 +567,15 @@ void AScrapSwarm::TickHazards(float Dt)
 	}
 }
 
+void AScrapSwarm::CountKill(bool bElite)
+{
+	if (!Game->GetRun()->AddKill(bElite)) return;
+	const FVector Me = Player->GetActorLocation();
+	Pop(Me + FVector(0, 0, 140), TEXT("LEVEL UP!"), FLinearColor(0.4f, 1.f, 0.35f), 1.7f);
+	Shockwave(Me, 260.f, FLinearColor(0.3f, 1.f, 0.3f));
+	AScrapAudio::Play(this, "Combine");
+}
+
 void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector& Push, const FLinearColor& Color, bool bQuiet)
 {
 	FScrapEnemy& E = Enemies[Index];
@@ -588,7 +603,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	}
 	if (E.HP <= 0.f)
 	{
-		++Run->Kills;
+		CountKill(E.bElite);
 		KillEnemy(Index, true);
 	}
 }
@@ -610,7 +625,7 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 
 	UScrapRun* Run = Game->GetRun();
 	const float PayChance = FMath::Max(B.BoltChanceMin, 1.f - B.BoltChanceLostPerRound * (Game->GetRound() - 1));
-	int32 Left = E.bElite ? B.EliteBolts : Run->Rng.FRand() < PayChance ? D.Bolts : 0;
+	int32 Left = Game->IsEndless() ? 0 : E.bElite ? B.EliteBolts : Run->Rng.FRand() < PayChance ? D.Bolts : 0;
 	// Share big payouts between a few bolts, and fold into existing ones when the floor is full.
 	const int32 Pieces = FMath::Clamp(Left, 0, 8);
 	for (int32 i = 0; i < Pieces; ++i)

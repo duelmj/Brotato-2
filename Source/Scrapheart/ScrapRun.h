@@ -39,9 +39,20 @@ public:
 	int32 EndRound();
 	void EarnBolts(int32 Amount);
 
+	// Levels: kills fill a bar that lasts the whole run.
+	/** Returns true when this kill reached a new level. */
+	bool AddKill(bool bElite);
+	float GetXPNeeded() const;
+	/** Puts three different buffs on offer. */
+	void RollLevelChoices(bool bEndless);
+	bool PickLevelChoice(int32 Index);
+
 	// Special: charges with damage, starts empty each round, and can be used again and again.
 	const FScrapSpecialDef* GetSpecial() const;
 	void BeginRound(int32 Round);
+	/** Makes the special need more damage as endless goes on, without losing the charge. */
+	void SetFightRound(int32 Round) { FightRound = Round; }
+	void GiveGrace(float Now, float Seconds) { InvulnerableUntil = FMath::Max(InvulnerableUntil, Now + Seconds); }
 	/** Damage that fills it this round. */
 	float GetChargeNeeded() const;
 	/** 0 to 1. */
@@ -72,6 +83,7 @@ public:
 	/** Chance that a card is at least this tier. */
 	float GetTierChance(int32 Tier) const;
 
+	static FString FormatTime(float Seconds);
 	static FString StatName(EScrapStat Stat);
 	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f);
 	static FString DescribeItem(const FScrapItemDef& Item, int32 Tier = 1);
@@ -82,6 +94,10 @@ public:
 	float HP = 0.f;
 	int32 Bolts = 0;
 	int32 Kills = 0;
+	int32 Level = 0;
+	float XP = 0.f; // towards the next level
+	int32 PendingLevels = 0;
+	TArray<FScrapLevelChoice> LevelChoices;
 	int32 BoltsEarned = 0;
 	float DamageDealt = 0.f;
 	TArray<FScrapOwnedWeapon> Weapons;

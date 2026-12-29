@@ -53,6 +53,9 @@ TArray<FString> UScrapBalance::Validate() const
 		Unique(D.Id);
 		if (D.ChargeScale <= 0 || D.Price <= 0 || (D.Kind != EScrapSpecial::Bomb && D.Duration <= 0)) Problems.Add(FString::Printf(TEXT("Special '%s' has a zero or negative number"), *D.Id.ToString()));
 	}
+	if (LevelUps.Num() < 5) Problems.Add(TEXT("There are too few LevelUps"));
+	if (DifficultyLevels.IsEmpty()) Problems.Add(TEXT("There are no DifficultyLevels"));
+	if (EndlessSecondsPerRound <= 0 || NeverEndingSecondsPerRound <= 0 || EndlessEliteSeconds <= 0 || Rounds.Num() < 2) Problems.Add(TEXT("The endless numbers are not usable"));
 	if (Specials.IsEmpty()) Problems.Add(TEXT("There are no Specials"));
 	for (const FScrapDifficulty& D : { FirstPersonDifficulty, OverheadDifficulty })
 		if (D.EnemyHP <= 0 || D.EnemyDamage < 0 || D.EnemySpeed <= 0 || D.EnemyCount <= 0) Problems.Add(TEXT("A difficulty has a zero or negative number"));

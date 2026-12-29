@@ -16,6 +16,9 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	HP = GetMaxHP();
 	Bolts = C.StartingBolts;
 	Kills = 0;
+	Level = PendingLevels = 0;
+	XP = 0.f;
+	LevelChoices.Reset();
 	BoltsEarned = 0;
 	DamageDealt = 0.f;
 	Weapons = { { C.StartingWeapon, 1 } };
@@ -64,6 +67,56 @@ float UScrapRun::GetCooldownMultiplier() const
 	return 1.f / (FMath::Max(0.25f, 1.f + GetStat(EScrapStat::AttackSpeed) / 100.f) * Boost);
 }
 
+float UScrapRun::GetXPNeeded() const { return FMath::Square(Level + 1 + UScrapBalance::Get().LevelBase); }
+
+bool UScrapRun::AddKill(bool bElite)
+{
+	++Kills;
+	XP += bElite ? UScrapBalance::Get().EliteXP : 1.f;
+	bool bUp = false;
+	while (XP >= GetXPNeeded())
+	{
+		XP -= GetXPNeeded();
+		++Level;
+		++PendingLevels;
+		bUp = true;
+	}
+	return bUp;
+}
+
+void UScrapRun::RollLevelChoices(bool bEndless)
+{
+	TArray<FScrapStatMod> Pool = UScrapBalance::Get().LevelUps;
+	// Bolts are worthless once there are no more shops.
+	if (bEndless) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Salvage || M.Stat == EScrapStat::Magnet; });
+	LevelChoices.Reset();
+	while (LevelChoices.Num() < 3 && !Pool.IsEmpty())
+	{
+		const int32 Pick = Rng.RandHelper(Pool.Num());
+		FScrapLevelChoice C;
+		C.Mod = Pool[Pick];
+		C.Tier = RollTier();
+		C.Mod.Amount = FMath::Max(1.f, FMath::RoundToFloat(C.Mod.Amount * UScrapBalance::ForTier(UScrapBalance::Get().UpgradeTierScale, C.Tier)));
+		LevelChoices.Add(C);
+		Pool.RemoveAt(Pick);
+	}
+}
+
+bool UScrapRun::PickLevelChoice(int32 Index)
+{
+	if (PendingLevels <= 0 || !LevelChoices.IsValidIndex(Index)) return false;
+	AddStat(LevelChoices[Index].Mod.Stat, LevelChoices[Index].Mod.Amount);
+	--PendingLevels;
+	LevelChoices.Reset();
+	return true;
+}
+
+FString UScrapRun::FormatTime(float Seconds)
+{
+	const int32 S = FMath::FloorToInt(FMath::Max(0.f, Seconds));
+	return S >= 3600 ? FString::Printf(TEXT("%d:%02d:%02d"), S / 3600, S / 60 % 60, S % 60) : FString::Printf(TEXT("%d:%02d"), S / 60, S % 60);
+}
+
 const FScrapSpecialDef* UScrapRun::GetSpecial() const { return Special.IsNone() ? nullptr : UScrapBalance::Get().FindSpecial(Special); }
 
 void UScrapRun::BeginRound(int32 Round)
@@ -77,7 +130,10 @@ float UScrapRun::GetChargeNeeded() const
 {
 	const TArray<FScrapRoundDef>& Rounds = UScrapBalance::Get().Rounds;
 	const FScrapSpecialDef* S = GetSpecial();
-	return FMath::Max(1.f, (Rounds.IsValidIndex(FightRound - 1) ? Rounds[FightRound - 1].SpecialDamage : 1000.f) * (S ? S->ChargeScale : 1.f));
+	if (Rounds.IsEmpty()) return 1.f;
+	// Past the last round it follows the enemies, starting from the last normal round.
+	const float Base = FightRound > Rounds.Num() && Rounds.Num() > 1 ? Rounds[Rounds.Num() - 2].SpecialDamage * FMath::Pow(1.12f, static_cast<float>(FightRound - Rounds.Num())) : Rounds[FMath::Clamp(FightRound, 1, Rounds.Num()) - 1].SpecialDamage;
+	return FMath::Max(1.f, Base * (S ? S->ChargeScale : 1.f));
 }
 
 float UScrapRun::GetChargePart() const { return FMath::Clamp(Charge / GetChargeNeeded(), 0.f, 1.f); }

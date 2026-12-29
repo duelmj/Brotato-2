@@ -82,6 +82,26 @@ public:
 
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapWeaponDef> Weapons;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapItemDef> Items;
+	/** Small buffs offered on a level up. */
+	UPROPERTY(config, EditAnywhere, Category = "Levels") TArray<FScrapStatMod> LevelUps;
+	/** Level N takes (N + LevelBase) squared points. A kill is worth 1. */
+	UPROPERTY(config, EditAnywhere, Category = "Levels") float LevelBase = 2.f;
+	UPROPERTY(config, EditAnywhere, Category = "Levels") float EliteXP = 10.f;
+
+	/** Records are kept apart for each of these. */
+	UPROPERTY(config, EditAnywhere, Category = "Endless") TArray<FName> DifficultyLevels;
+	/** After round 20: seconds until enemies are one round stronger. */
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float EndlessSecondsPerRound = 30.f;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") int32 NeverEndingBolts = 1000;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") int32 NeverEndingShopRound = 10;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float NeverEndingStartRound = 5.f;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float NeverEndingSecondsPerRound = 25.f;
+	/** Extra growth for each round of strength past 20. */
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float EndlessHPGrowth = 0.06f;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float EndlessDamageGrowth = 0.06f;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float EndlessSpawnGrowth = 0.05f;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") int32 EndlessMaxAlive = 130;
+	UPROPERTY(config, EditAnywhere, Category = "Endless") float EndlessEliteSeconds = 30.f;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapSpecialDef> Specials;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapCharacterDef> Characters;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapEnemyDef> Enemies;

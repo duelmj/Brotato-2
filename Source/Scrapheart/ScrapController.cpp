@@ -17,6 +17,7 @@
 #include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
+#include "ScrapKeys.h"
 #include "ScrapPlayer.h"
 #include "ScrapSave.h"
 #include "UI/SScrapRoot.h"
@@ -44,41 +45,6 @@ void AScrapController::SetupInputComponent()
 	UInputAction* SpecialAction = NewAction(TEXT("UseSpecial"), EInputActionValueType::Boolean);
 	UInputAction* PauseAction = NewAction(TEXT("Pause"), EInputActionValueType::Boolean);
 
-	auto MapDirection = [this, MoveAction](FKey Key, bool bVertical, bool bNegative)
-	{
-		FEnhancedActionKeyMapping& M = Mapping->MapKey(MoveAction, Key);
-		if (bVertical) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Mapping));
-		if (bNegative) M.Modifiers.Add(NewObject<UInputModifierNegate>(Mapping));
-	};
-	MapDirection(EKeys::W, true, false);
-	MapDirection(EKeys::Up, true, false);
-	MapDirection(EKeys::S, true, true);
-	MapDirection(EKeys::Down, true, true);
-	MapDirection(EKeys::D, false, false);
-	MapDirection(EKeys::Right, false, false);
-	MapDirection(EKeys::A, false, true);
-	MapDirection(EKeys::Left, false, true);
-	Mapping->MapKey(LookAction, EKeys::Mouse2D);
-	Mapping->MapKey(FireAction, EKeys::LeftMouseButton);
-	Mapping->MapKey(JumpAction, EKeys::SpaceBar);
-	Mapping->MapKey(SpecialAction, EKeys::Q);
-	Mapping->MapKey(SpecialAction, EKeys::RightMouseButton);
-	Mapping->MapKey(PauseAction, EKeys::Escape);
-	Mapping->MapKey(PauseAction, EKeys::P);
-	Mapping->MapKey(AutoAction, EKeys::LeftShift);
-	Mapping->MapKey(AutoAction, EKeys::RightShift);
-
-	// Xbox controller.
-	Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
-	Mapping->MapKey(StickAction, EKeys::Gamepad_Right2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
-	Mapping->MapKey(FireAction, EKeys::Gamepad_RightTrigger);
-	Mapping->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
-	Mapping->MapKey(JumpAction, EKeys::Gamepad_LeftShoulder);
-	Mapping->MapKey(SpecialAction, EKeys::Gamepad_FaceButton_Top);
-	Mapping->MapKey(SpecialAction, EKeys::Gamepad_RightShoulder);
-	Mapping->MapKey(AutoAction, EKeys::Gamepad_FaceButton_Left);
-	Mapping->MapKey(PauseAction, EKeys::Gamepad_Special_Right);
-
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(InputComponent);
 	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AScrapController::OnMove);
 	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AScrapController::OnLook);
@@ -94,6 +60,41 @@ void AScrapController::SetupInputComponent()
 	{
 		S->AddMappingContext(Mapping, 0);
 	}
+	ApplyKeys();
+}
+
+void AScrapController::ApplyKeys()
+{
+	if (!Mapping) return;
+	Mapping->UnmapAll();
+	auto Find = [this](const TCHAR* Name) { for (UInputAction* A : Actions) if (A->GetName() == Name) return A; return static_cast<UInputAction*>(nullptr); };
+	UInputAction* const MoveAction = Find(TEXT("Move"));
+	Mapping->MapKey(Find(TEXT("Look")), EKeys::Mouse2D);
+	Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
+	Mapping->MapKey(Find(TEXT("LookStick")), EKeys::Gamepad_Right2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
+
+	for (int32 Slot = 0; Slot < ScrapKeys::NumSlots; ++Slot)
+	{
+		auto Direction = [&](FName Id, bool bVertical, bool bNegative)
+		{
+			const FKey Key = ScrapKeys::Get(Id, Slot);
+			if (!Key.IsValid()) return;
+			FEnhancedActionKeyMapping& M = Mapping->MapKey(MoveAction, Key);
+			if (bVertical) M.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Mapping));
+			if (bNegative) M.Modifiers.Add(NewObject<UInputModifierNegate>(Mapping));
+		};
+		Direction("MoveUp", true, false);
+		Direction("MoveDown", true, true);
+		Direction("MoveRight", false, false);
+		Direction("MoveLeft", false, true);
+		auto Button = [&](FName Id, const TCHAR* Action) { if (const FKey Key = ScrapKeys::Get(Id, Slot); Key.IsValid()) Mapping->MapKey(Find(Action), Key); };
+		Button("Fire", TEXT("Fire"));
+		Button("Jump", TEXT("Jump"));
+		Button("Special", TEXT("UseSpecial"));
+		Button("AutoFire", TEXT("ToggleAutoFire"));
+		Button("Pause", TEXT("Pause"));
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer())) S->RequestRebuildControlMappings();
 }
 
 void AScrapController::BeginPlay()
@@ -200,11 +201,11 @@ void AScrapController::SetPauseMenu(bool bOpen)
 
 void AScrapController::OnPhaseChanged()
 {
-	if (bPauseMenu)
-	{
-		bPauseMenu = false;
-		SetPause(false);
-	}
+	bPauseMenu = false;
+	// Picking a level up stops the world, which matters when it happens in the middle of a fight.
+	const AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
+	const bool bStop = Game && Game->GetPhase() == EScrapPhase::LevelUp;
+	if (IsPaused() != bStop) SetPause(bStop);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();
 }

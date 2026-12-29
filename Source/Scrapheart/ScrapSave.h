@@ -1,7 +1,46 @@
 #pragma once
 
 #include "GameFramework/SaveGame.h"
+#include "InputCoreTypes.h"
+#include "ScrapTypes.h"
 #include "ScrapSave.generated.h"
+
+/** One finished run, for the best runs list. */
+USTRUCT()
+struct FScrapBestRun
+{
+	GENERATED_BODY()
+	UPROPERTY() int64 RunId = 0;
+	UPROPERTY() FName Character;
+	UPROPERTY() bool bWon = false;
+	UPROPERTY() int32 Round = 0;
+	/** Seconds survived with no end in sight: after round 20, or in the never ending mode. */
+	UPROPERTY() float Time = 0.f;
+	UPROPERTY() int32 Kills = 0;
+	UPROPERTY() int32 Level = 0;
+	UPROPERTY() float Damage = 0.f;
+	UPROPERTY() int32 Score = 0;
+};
+
+/** The records for one mode, difficulty and view. */
+USTRUCT()
+struct FScrapRecord
+{
+	GENERATED_BODY()
+	UPROPERTY() int32 Runs = 0;
+	UPROPERTY() int32 Wins = 0;
+	UPROPERTY() int32 BestRound = 0;
+	UPROPERTY() float Longest = 0.f;
+	UPROPERTY() int32 HighScore = 0;
+	UPROPERTY() int32 MostKills = 0;
+	UPROPERTY() int32 HighestLevel = 0;
+	UPROPERTY() float MostDamage = 0.f;
+	UPROPERTY() TMap<FName, int32> RoundBy;
+	UPROPERTY() TMap<FName, int32> WinsBy;
+	UPROPERTY() TMap<FName, float> LongestBy;
+	/** Highest score first. */
+	UPROPERTY() TArray<FScrapBestRun> Top;
+};
 
 /** Settings and records that outlive a run. */
 UCLASS()
@@ -15,7 +54,11 @@ public:
 	void Store();
 	static FString SlotName();
 	/** Returns true when this beats the character's old best. */
-	bool RecordRun(FName Character, int32 Round, bool bWon);
+	bool RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBestRun& Run);
+	static FString RecordKey(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson);
+	FScrapRecord GetRecord(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson) const { return Records.FindRef(RecordKey(RunMode, RunDifficulty, bFirstPerson)); }
+	/** One view, or both views together, which also covers runs from before records were kept apart. */
+	FScrapRecord GetRecord(EScrapMode RunMode, FName RunDifficulty) const;
 	void ResetSettings();
 
 	UPROPERTY() float MouseSensitivity = 1.f;
@@ -35,4 +78,15 @@ public:
 	UPROPERTY() FName LastCharacter;
 	UPROPERTY() TMap<FName, int32> BestRound;
 	UPROPERTY() TMap<FName, int32> Wins;
+	/** Never ending mode, in seconds. */
+	UPROPERTY() TMap<FName, float> LongestBy;
+	UPROPERTY() TMap<FString, FScrapRecord> Records;
+	UPROPERTY() EScrapMode Mode = EScrapMode::Rounds;
+	/** There is only one for now. */
+	UPROPERTY() FName Difficulty = "Normal";
+	/** Only the ones that were changed. See ScrapKeys. */
+	UPROPERTY() TMap<FName, FKey> Keys;
+
+private:
+	int64 LastRunId = 0;
 };

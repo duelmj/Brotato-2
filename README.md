@@ -8,6 +8,9 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 - 5 specials that charge as you deal damage
 - 8 clankers, 10 weapons with 4 tiers each, 46 items and 12 upgrades
 - 10 kinds of evil clanker, mini bosses and a boss
+- Level ups from kills: pick one of three small upgrades
+- Endless after round 20, and a Never Ending mode with one big shop and one fight
+- An achievements screen with best runs, high scores and longest times for each mode and view
 
 ## Controls
 
@@ -20,6 +23,8 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 | Q or right click | Y or RB | Use your special when it is charged |
 | Space | A or LB | Jump |
 | Esc | Menu | Pause |
+
+These are the normal controls. You can change them all under Settings, Change controls.
 
 In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. In the shop, X rerolls, Y combines and Menu starts the next round.
 

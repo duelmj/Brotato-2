@@ -142,6 +142,7 @@ void AScrapAudio::OnPhaseChanged(EScrapPhase Phase, bool bBoss)
 	case EScrapPhase::Shop: SetMusic("Music_Shop"); break;
 	case EScrapPhase::GameOver: SetMusic(NAME_None); Play(this, "GameOver"); break;
 	case EScrapPhase::Victory: SetMusic("Music_Menu"); Play(this, "Victory"); break;
+	default: break;
 	}
 }
 

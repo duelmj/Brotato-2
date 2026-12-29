@@ -30,6 +30,8 @@ public:
 	bool IsUsingPad() const { return bUsingPad; }
 	void SetUsingPad(bool bPad);
 	void ApplySettings();
+	/** Uses the current key choices. */
+	void ApplyKeys();
 	TSharedPtr<SScrapRoot> GetInterface() const { return Root; }
 
 private:

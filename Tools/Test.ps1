@@ -3,7 +3,10 @@
 #   play  a normal run from round 1, no graphics
 #   lose  stands still, no graphics
 #   boss  goes into round 20 unarmed and outlasts the clock
+#   endless wins round 20 with help, then plays on until it dies
+#   never plays the Never Ending mode until it dies
 #   logic checks the shop, health, tier and character rules
+param([string]$Only = '')  # one or more names, such as -Only "tour,logic"
 . "$PSScriptRoot\Run.ps1"
 $runs = [ordered]@{
 	tour  = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
@@ -11,8 +14,11 @@ $runs = [ordered]@{
 	top   = "$headless -ScrapBot -ScrapBotView=top"
 	lose  = "$headless -ScrapBot -ScrapBotDie"
 	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
+	endless = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotEndless"
+	never = "$headless -ScrapBot -ScrapBotNever"
 	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
 }
+if ($Only) { foreach ($n in @($runs.Keys)) { if ($Only.Split(',') -notcontains $n) { $runs.Remove($n) } } }
 # The tour checks that settings start from their normal values.
 Get-ChildItem "$root\Saved\SaveGames\ScrapheartBot*.sav" -ErrorAction SilentlyContinue | Remove-Item
 $jobs = @(Start-Copies $runs 8011)

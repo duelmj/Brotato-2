@@ -15,6 +15,8 @@ class UScrapRun;
  * It presses real keys and clicks real buttons, so menus, input, combat and the shop are all exercised.
  *   -ScrapBotTour           click through every menu, then visit a spread of rounds without dying, taking screenshots
  *   -ScrapBotDie            stand still and never shoot, to test losing
+ *   -ScrapBotEndless        beat round 20 with help, then play endless until it dies
+ *   -ScrapBotNever          play the never ending mode until it dies
  *   -ScrapBotSpeed=3        run faster than real time
  *   -ScrapBotCharacter=Fuse play this character
  *   -ScrapBotRuns=8         play this many runs, moving on to the next character each time
@@ -50,6 +52,7 @@ private:
 	void TickMenus();
 	void TickTourShop();
 	void TickPlainShop();
+	void TickLevelUp();
 	void Play(float Dt);
 	bool PlayPauseMenu();
 	FVector ChooseDirection() const;
@@ -114,6 +117,12 @@ private:
 
 	bool bTour = false;
 	bool bTourWon = false;
+	bool bTourNew = false;
+	bool bTourEnd = false;
+	bool bEndless = false; // win, then carry on
+	bool bNever = false; // the never ending mode
+	int32 LevelsPicked = 0;
+	float TimeAtLevelUp = 0.f;
 	bool bDie = false;
 	bool bDone = false;
 };

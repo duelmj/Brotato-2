@@ -6,6 +6,7 @@
 #include "ScrapBalance.h"
 #include "ScrapController.h"
 #include "ScrapGameMode.h"
+#include "ScrapKeys.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
@@ -58,7 +59,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const AScrapPlayer* Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
 	if (!Game || !Player || !Game->GetRun() || !Game->GetSwarm()) return Layer;
 	const EScrapPhase Phase = Game->GetPhase();
-	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop) return Layer;
+	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop || Phase == EScrapPhase::LevelUp) return Layer;
 
 	const UScrapRun& Run = *Game->GetRun();
 	const AScrapSwarm& Swarm = *Game->GetSwarm();
@@ -124,18 +125,23 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), Fill > 0.5f ? ScrapStyle::Teal : Fill > 0.3f ? ScrapStyle::Orange : ScrapStyle::Red);
 	++P.Layer;
 	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Run.HP), FMath::RoundToInt(Run.GetMaxHP())), FVector2D(206, 40), 17, ScrapStyle::Cream, 0.5f);
-	P.Text(Game->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 86), 24, ScrapStyle::Gold);
+	// Kills fill the level bar.
+	P.Box(FVector2D(32, 78), FVector2D(348, 12), ScrapStyle::Panel);
+	P.Box(FVector2D(38, 80), FVector2D(336 * FMath::Clamp(Run.XP / Run.GetXPNeeded(), 0.f, 1.f), 8), ScrapStyle::Green);
+	P.Text(Run.PendingLevels > 0 ? FString::Printf(TEXT("Level %d   +%d"), Run.Level, Run.PendingLevels) : FString::Printf(TEXT("Level %d"), Run.Level), FVector2D(376, 96), 17, Run.PendingLevels > 0 ? ScrapStyle::Green : ScrapStyle::Cream, 1.f);
+	const bool bEndless = Game->IsEndless(); // no more shops, so bolts do not matter
+	P.Text(bEndless ? FString::Printf(TEXT("Score %d"), Game->GetScore()) : Game->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 92), 22, ScrapStyle::Gold);
 
 	// Round and timer, top centre.
 	const bool bBoss = Game->IsBossRound();
-	const bool bHurry = Phase == EScrapPhase::Combat && Game->GetTimeLeft() <= 5.f;
-	P.Text(FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
-	P.Text(FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
+	const bool bHurry = Phase == EScrapPhase::Combat && !bEndless && Game->GetTimeLeft() <= 5.f;
+	P.Text(!bEndless ? FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("NEVER ENDING") : TEXT("ENDLESS")), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
+	P.Text(bEndless ? UScrapRun::FormatTime(Game->GetEndlessTime()) : FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
 	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire;
 	FString Hints;
-	if (Player->IsFirstPerson()) Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      "), bPad ? TEXT("X") : TEXT("Shift"), bAuto ? TEXT("ON") : TEXT("OFF"),
-		bAuto ? TEXT("") : bPad ? TEXT(", hold RT to fire") : TEXT(", hold left mouse to fire"));
-	Hints += FString::Printf(TEXT("%s  jump      %s  pause"), bPad ? TEXT("A") : TEXT("Space"), bPad ? TEXT("Menu") : TEXT("Esc"));
+	if (Player->IsFirstPerson()) Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      "), *ScrapKeys::Hint("AutoFire", bPad), bAuto ? TEXT("ON") : TEXT("OFF"),
+		bAuto ? TEXT("") : *FString::Printf(TEXT(", hold %s to fire"), *ScrapKeys::Hint("Fire", bPad)));
+	Hints += FString::Printf(TEXT("%s  jump      %s  pause"), *ScrapKeys::Hint("Jump", bPad), *ScrapKeys::Hint("Pause", bPad));
 
 	// The special: a bar that fills with damage, then empties while the effect runs.
 	if (const FScrapSpecialDef* S = Run.GetSpecial())
@@ -148,7 +154,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		P.Text(bActive ? FString::Printf(TEXT("%s   %.1f"), *S->DisplayName, Run.SpecialLeft) : bReady ? S->DisplayName + TEXT("   READY") : FString::Printf(TEXT("%s   %d%%"), *S->DisplayName, FMath::FloorToInt(Part * 100.f)),
 			FVector2D(36, 168), 17, bReady || bActive ? ScrapStyle::Gold : ScrapStyle::Cream);
 		if (bReady && Phase == EScrapPhase::Combat)
-			P.Text(FString::Printf(TEXT("%s  %s"), bPad ? TEXT("Y") : TEXT("Q"), *S->DisplayName.ToUpper()), FVector2D(Mid.X, Size.Y - 96), 26, FMath::Lerp(ScrapStyle::Gold, FLinearColor::White, Beat * 0.7f), 0.5f);
+			P.Text(FString::Printf(TEXT("%s  %s"), *ScrapKeys::Hint("Special", bPad), *S->DisplayName.ToUpper()), FVector2D(Mid.X, Size.Y - 96), 26, FMath::Lerp(ScrapStyle::Gold, FLinearColor::White, Beat * 0.7f), 0.5f);
 	}
 	P.Text(Hints,
 		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
@@ -157,7 +163,15 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	else if (bBoss && Game->GetPhaseTime() < 3.5f)
 	{
 		P.Text(TEXT("THE COMPACTOR"), FVector2D(Mid.X, Size.Y * 0.28f), 62, ScrapStyle::Orange, 0.5f);
-		P.Text(FString::Printf(TEXT("Destroy it, or survive until the clock runs out. Jump over its shockwaves with %s."), bPad ? TEXT("A") : TEXT("Space")), FVector2D(Mid.X, Size.Y * 0.28f + 92), 22, ScrapStyle::Cream, 0.5f, false);
+		P.Text(FString::Printf(TEXT("Destroy it, or survive until the clock runs out. Jump over its shockwaves with %s."), *ScrapKeys::Hint("Jump", bPad)), FVector2D(Mid.X, Size.Y * 0.28f + 92), 22, ScrapStyle::Cream, 0.5f, false);
+	}
+	else if (bEndless)
+	{
+		if (Game->GetEndlessTime() < 2.5f)
+		{
+			P.Text(TEXT("NO WAY OUT"), FVector2D(Mid.X, Size.Y * 0.28f), 58, ScrapStyle::Orange, 0.5f);
+			P.Text(TEXT("They keep getting stronger. How long can you last?"), FVector2D(Mid.X, Size.Y * 0.28f + 88), 22, ScrapStyle::Cream, 0.5f, false);
+		}
 	}
 	else if (Game->GetPhaseTime() < 1.4f) P.Text(FString::Printf(TEXT("ROUND %d"), Game->GetRound()), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Cream, 0.5f);
 

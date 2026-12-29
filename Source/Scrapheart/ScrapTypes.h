@@ -27,7 +27,11 @@ enum class EScrapStat : uint8
 };
 
 UENUM()
-enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory };
+enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory, LevelUp };
+
+/** Added to the save file, so only add new ones at the end. */
+UENUM()
+enum class EScrapMode : uint8 { Rounds, NeverEnding };
 
 UENUM()
 enum class EScrapOfferKind : uint8 { Weapon, Item, Upgrade, Special };
@@ -105,6 +109,13 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat LuckStat = EScrapStat::Count;
 	UPROPERTY(EditAnywhere, Category = "Item") float LuckAmount = 0.f;
 	bool IsLucky() const { return LuckAmount > 0.f && LuckStat != EScrapStat::Count; }
+};
+
+/** One of the three things on offer after a level up. */
+struct FScrapLevelChoice
+{
+	FScrapStatMod Mod;
+	int32 Tier = 1;
 };
 
 /** A power that charges as you deal damage. A run can own one. */

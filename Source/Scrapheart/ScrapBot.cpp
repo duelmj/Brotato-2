@@ -14,6 +14,7 @@
 #include "ScrapBalance.h"
 #include "ScrapController.h"
 #include "ScrapGameMode.h"
+#include "ScrapKeys.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
@@ -42,6 +43,9 @@ void AScrapBot::BeginPlay()
 	bTour = FParse::Param(Cmd, TEXT("ScrapBotTour"));
 	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
 	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
+	bEndless = FParse::Param(Cmd, TEXT("ScrapBotEndless"));
+	bNever = FParse::Param(Cmd, TEXT("ScrapBotNever"));
+	if (bNever) UScrapSave::Get().Mode = EScrapMode::NeverEnding;
 	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
 	if (!bTour) UScrapSave::Get().bStartFirstPerson = View != TEXT("top");
 	FParse::Value(Cmd, TEXT("ScrapBotRound="), FirstRound);
@@ -201,7 +205,8 @@ void AScrapBot::Tick(float Dt)
 			FrameSum = WorstFrame = GameSum = RenderSum = GpuSum = 0.0;
 			ViewTimer = 0.f;
 			if (bSurvive) Run->Weapons.Reset();
-			if (bTour || bSurvive) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
+			if (Game->IsEndless()) Run->AddStat(EScrapStat::ExtraLives, -Run->GetStat(EScrapStat::ExtraLives));
+			else if (bTour || bSurvive || bEndless) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
 		}
 	}
 	PhaseTime += Dt;
@@ -230,11 +235,21 @@ void AScrapBot::Tick(float Dt)
 				++Frames; FrameSum += Frame; WorstFrame = FMath::Max(WorstFrame, Frame); }
 			DamageTaken += FMath::Max(0.f, LastHP - Run->HP);
 			LowestHP = FMath::Min(LowestHP, Run->HP / Run->GetMaxHP());
-			if ((bTour || bSurvive) && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
+			if ((bTour || bSurvive || (bEndless && !Game->IsEndless())) && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
 			LastHP = Run->HP;
 			MostEnemies = FMath::Max(MostEnemies, Game->GetSwarm()->GetEnemies().Num());
 		}
+		if (Game->IsEndless() && Game->GetEndlessTime() > (bTour ? 14.f : 600.f) && !PC->IsPauseMenuOpen())
+		{
+			Shot(TEXT("11_endless"));
+			if (!bTour || Game->GetEndlessTime() > 16.f) Game->HitPlayer(99999.f, FVector::ZeroVector); // long enough
+			if (Game->GetPhase() != EScrapPhase::Combat) break;
+		}
 		Play(Dt);
+		break;
+
+	case EScrapPhase::LevelUp:
+		TickLevelUp();
 		break;
 
 	case EScrapPhase::Shop:
@@ -247,6 +262,24 @@ void AScrapBot::Tick(float Dt)
 		if (PhaseTime < 4.f) break;
 		if (!bTour && !bDie)
 		{
+			if (bEndless && Phase == EScrapPhase::Victory)
+			{
+				const int32 Wins = UScrapSave::Get().Wins.FindRef(Run->CharacterId);
+				Tap(EKeys::C);
+				Check(Wins == 1 && (Game->GetPhase() == EScrapPhase::LevelUp || Game->IsEndless()), TEXT("the win is saved and endless begins"));
+				break;
+			}
+			if (bEndless || bNever)
+			{
+				const FScrapRecord R = UScrapSave::Get().GetRecord(Game->GetMode(), "Normal");
+				Check(Game->IsEndless() && R.Longest == Game->GetEndlessTime() && R.Longest > 5.f && R.Runs == 1 && R.Wins == (bEndless ? 1 : 0), FString::Printf(TEXT("the time survived is recorded once (%s, threat %.1f)"), *UScrapRun::FormatTime(R.Longest), Game->GetThreat()));
+				Check(R.Top.Num() == 1 && R.Top[0].Score == Game->GetScore() && R.HighScore > 0, FString::Printf(TEXT("the score is recorded (%d)"), R.HighScore));
+				Check(LevelsPicked > 0 && Run->Level >= LevelsPicked, FString::Printf(TEXT("levels were gained and picked (%d)"), LevelsPicked));
+				Tap(EKeys::C);
+				Check(Game->GetPhase() == EScrapPhase::GameOver, TEXT("endless cannot be continued"));
+				Finish(bNever ? TEXT("NEVER ENDING DONE") : TEXT("ENDLESS DONE"));
+				return;
+			}
 			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0);
 			if (bSurvive)
 			{
@@ -282,7 +315,14 @@ void AScrapBot::Tick(float Dt)
 		{
 			bTourWon = true;
 			Check(UScrapSave::Get().Wins.FindRef(Run->CharacterId) > 0, TEXT("the win is recorded"));
-			// Now lose on purpose, to see that screen too.
+			Check(Click(TEXT("Endless")), TEXT("endless can be chosen after a win"));
+			break;
+		}
+		if (bTour && !bTourNew)
+		{
+			bTourNew = true;
+			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, "Normal").Longest > 10.f, TEXT("endless time is recorded"));
+			// Now lose on purpose, to see that screen again.
 			bTour = false;
 			Check(Click(TEXT("New run")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("clicking New run starts clean"));
 			bTour = true;
@@ -298,6 +338,7 @@ void AScrapBot::Tick(float Dt)
 			if (bTour) Check(SpecialsUsed >= 4, FString::Printf(TEXT("specials charge and fire (%d times)"), SpecialsUsed));
 			if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
 			if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
+			if (bTour) { bTourEnd = true; break; } // one last look at the records
 			else { Tap(EKeys::Enter); Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0 && Game->CountsForStats(), TEXT("a new run starts clean")); }
 			Finish(Why);
 		}
@@ -317,12 +358,29 @@ void AScrapBot::TickMenus()
 	UScrapSave& Save = UScrapSave::Get();
 	if (!bTour)
 	{
+		if (bNever)
+		{
+			Game->StartRun(Character);
+			Check(Game->GetPhase() == EScrapPhase::Shop && Run->Bolts >= UScrapBalance::Get().NeverEndingBolts, TEXT("never ending starts in the shop with money"));
+			return;
+		}
 		if (!Character.IsNone() || FirstRound > 1) { Game->StartRunAt(FirstRound, Character); return; }
 		Tap(EKeys::Enter);
 		Check(UI->GetPage() == EScrapPage::Characters, TEXT("Enter opens character select"));
 		Tap(EKeys::Enter);
 		Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
+		return;
+	}
+	if (bTourEnd)
+	{
+		switch (Step++)
+		{
+		case 0: Check(Click(TEXT("Achievements")) && Save.GetRecord(EScrapMode::Rounds, "Normal").Top.Num() > 0, TEXT("the finished run is on the achievements screen")); break;
+		case 1: Shot(TEXT("14_achievements")); break;
+		case 2: Finish(TEXT("TOUR DONE")); break;
+		default: break;
+		}
 		return;
 	}
 	switch (Step++)
@@ -360,30 +418,74 @@ void AScrapBot::TickMenus()
 	case 13:
 		Check(PC->IsUsingPad() && UI->GetSelected() == TEXT("Play"), TEXT("a controller starts on Play"));
 		Tap(EKeys::Gamepad_DPad_Down);
-		Check(UI->GetSelected() == TEXT("How to play"), TEXT("the d-pad moves down"));
+		Check(UI->GetSelected() == TEXT("Achievements"), TEXT("the d-pad moves down"));
 		break;
 	case 14: Shot(TEXT("06_controller_menu")); break;
 	case 15:
 		Tap(EKeys::Gamepad_FaceButton_Bottom);
-		Check(UI->GetPage() == EScrapPage::HowToPlay, TEXT("A presses the button"));
+		Check(UI->GetPage() == EScrapPage::Achievements, TEXT("A presses the button"));
 		break;
-	case 16: Shot(TEXT("07_controller_howto")); break;
+	case 16: Shot(TEXT("07_controller_achievements")); break;
 	case 17:
 		Tap(EKeys::Gamepad_FaceButton_Right);
 		Check(UI->GetPage() == EScrapPage::None, TEXT("B goes back"));
 		break;
-	case 18: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
-	case 19: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
-	case 20: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
-	case 21: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
-	case 22: Shot(TEXT("04_characters")); break;
-	case 23:
+	case 18: Check(Click(TEXT("Achievements")) && UI->GetPage() == EScrapPage::Achievements, TEXT("Achievements opens")); break;
+	case 19: Shot(TEXT("12_achievements_empty")); break;
+	case 20: Check(Click(TEXT("Record Never ending")), TEXT("each mode has its own records")); break;
+	case 21: Check(Click(TEXT("Close")) && UI->GetPage() == EScrapPage::None, TEXT("Achievements closes")); break;
+	case 22: Check(Click(TEXT("Settings")), TEXT("Settings opens again")); break;
+	case 23: Check(Click(TEXT("Change controls")) && UI->GetPage() == EScrapPage::Keys, TEXT("Controls opens")); break;
+	case 24: Check(Click(TEXT("Jump 1")), TEXT("a control can be clicked")); break;
+	case 25: Tap(EKeys::J); Check(ScrapKeys::Get("Jump", 0) == EKeys::J, TEXT("a new key is taken")); break;
+	case 26: Click(TEXT("Fire 1")); break;
+	case 27: Tap(EKeys::Q); Check(ScrapKeys::Get("Fire", 0) == EKeys::Q && ScrapKeys::Get("Special", 0) == EKeys::LeftMouseButton, TEXT("a key in use swaps over")); break;
+	case 28: Click(TEXT("Fire 1")); break;
+	case 29: Click(TEXT("Done")); Check(UI->GetPage() == EScrapPage::Keys && ScrapKeys::Get("Fire", 0) == EKeys::LeftMouseButton && ScrapKeys::Get("Special", 0) == EKeys::Q, TEXT("a mouse button is taken, not clicked")); break;
+	case 30: Click(TEXT("Jump 3")); break;
+	case 31:
+	{
+		Tap(EKeys::Gamepad_FaceButton_Left);
+		const UScrapSave* OnDisk = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(UScrapSave::SlotName(), 0));
+		Check(ScrapKeys::Get("Jump", 2) == EKeys::Gamepad_FaceButton_Left && ScrapKeys::Get("AutoFire", 2) == EKeys::Gamepad_FaceButton_Bottom && OnDisk && OnDisk->Keys.Num() == Save.Keys.Num() && Save.Keys.Num() > 0, TEXT("controller buttons swap and are saved"));
+		break;
+	}
+	case 32: Shot(TEXT("13_controls")); break;
+	case 33: Check(Click(TEXT("Reset controls")) && ScrapKeys::Get("Jump", 0) == EKeys::SpaceBar && ScrapKeys::Get("Jump", 2) == EKeys::Gamepad_FaceButton_Bottom, TEXT("controls reset")); break;
+	case 34: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::Settings, TEXT("Controls goes back to Settings")); break;
+	case 35: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes again")); break;
+	case 36: Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Characters, TEXT("Play opens character select")); break;
+	case 37: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
+	case 38: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
+	case 39: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
+	case 40: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
+	case 41: Shot(TEXT("04_characters")); break;
+	case 42: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
+	case 43:
 		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
 		break;
 	default: break;
 	}
+}
+
+/** Takes the first choice, and checks that the fight really waits. */
+void AScrapBot::TickLevelUp()
+{
+	if (Step == 0) { TimeAtLevelUp = Game->GetEndlessTime(); ++Step; Check(PC->IsPaused() || LevelsPicked > 0, TEXT("a level up stops the clock")); }
+	if (!PC->IsPaused()) Check(false, TEXT("the game stays paused while picking"));
+	if (StepTime < (bTour ? 1.5f : 0.05f)) return;
+	if (bTour && Step == 1) { Shot(Game->IsEndless() ? TEXT("10_levelup_endless") : TEXT("10_levelup")); Step = 2; StepTime = 0.f; return; }
+	StepTime = 0.f;
+	if (Run->LevelChoices.Num() != 3) { Check(false, TEXT("three choices are offered")); return; }
+	const FScrapStatMod Mod = Run->LevelChoices[0].Mod;
+	const float Before = Run->GetStat(Mod.Stat);
+	const int32 Pending = Run->PendingLevels;
+	if (bTour) Click(TEXT("Pick 1")); else Tap(EKeys::One);
+	if (Run->PendingLevels == Pending) return; // the screen ignores input for a moment
+	if (LevelsPicked++ == 0) Check(Run->GetStat(Mod.Stat) == Before + Mod.Amount && Run->PendingLevels == Pending - 1, TEXT("picking a level up raises that stat"));
+	if (Game->GetEndlessTime() != TimeAtLevelUp) Check(false, TEXT("the clock waits"));
 }
 
 /** Uses every shop button once, then jumps to the next stop. */
@@ -463,7 +565,8 @@ void AScrapBot::TickPlainShop()
 	}
 	const int32 Round = Game->GetRound();
 	Tap(EKeys::Enter);
-	if (Game->GetPhase() != EScrapPhase::Combat || Game->GetRound() != Round + 1) Check(false, TEXT("Enter starts the next round"));
+	if (bNever) Check(Game->GetPhase() == EScrapPhase::Combat && Game->IsEndless(), TEXT("leaving the only shop starts the fight"));
+	else if (Game->GetPhase() != EScrapPhase::Combat || Game->GetRound() != Round + 1) Check(false, TEXT("Enter starts the next round"));
 }
 
 void AScrapBot::SpendWisely(UScrapRun& Run)
@@ -671,7 +774,7 @@ void AScrapBot::Play(float Dt)
 	const bool bFirst = Player->IsFirstPerson();
 	ViewTimer += Dt;
 	const FScrapEnemy* Boss = Swarm->FindBoss();
-	const FString Tag = FString::Printf(TEXT("round%02d_%s"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
+	const FString Tag = FString::Printf(TEXT("%s%02d_%s"), Game->IsEndless() ? TEXT("endless") : TEXT("round"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
 	if (Boss) { if (ViewTimer > 1.5f && Boss->Age > 3.f && Boss->StateTime > 0.3f) Shot(FString::Printf(TEXT("%s_boss%d"), *Tag, Boss->State)); }
 	else if (ViewTimer > 4.f && PhaseTime > 12.f && Swarm->GetEnemies().Num() >= 6) Shot(Tag);
 	if (bDie) return;
@@ -691,7 +794,7 @@ void AScrapBot::Play(float Dt)
 	}
 
 	// The same with a controller, and the auto-fire switch.
-	if (bFirst && LookStep >= 6 && PadStep < 12 && ViewTimer > 1.f)
+	if (bFirst && LookStep >= 6 && PadStep < 22 && ViewTimer > 1.f)
 	{
 		auto Stick = [this](const FKey& Axis, float Amount) { PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64())); };
 		const bool bAuto = UScrapSave::Get().bAutoFire;
@@ -712,6 +815,12 @@ void AScrapBot::Play(float Dt)
 		case 11:
 			Check(bFirst, TEXT("the view stays locked during a run"));
 			Check(bAuto && !PC->IsUsingPad(), TEXT("Shift turns auto-fire back on")); break;
+		// Move auto-fire to another key and back.
+		case 12: ScrapKeys::Set("AutoFire", 0, EKeys::K); PC->ApplyKeys(); break;
+		case 15: Tap(EKeys::K); break;
+		case 17: Check(!bAuto, TEXT("a changed key works in the game")); ScrapKeys::Reset(); PC->ApplyKeys(); break;
+		case 19: Tap(EKeys::LeftShift); break;
+		case 21: Check(bAuto, TEXT("the normal key works again after a reset")); break;
 		default: break;
 		}
 		return;

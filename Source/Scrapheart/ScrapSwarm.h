@@ -161,7 +161,7 @@ public:
 
 	void Clear();
 	void WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite = false);
-	void SpawnEnemy(int32 Type, const FVector& Pos, int32 Round, bool bElite);
+	void SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool bElite);
 	void DestroyAllEnemies();
 	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale);
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);
@@ -233,6 +233,7 @@ private:
 	void TickEffects(float Dt);
 	int32 FindByUid(uint32 Uid) const;
 	void Explode(const FScrapBlast& Blast);
+	void CountKill(bool bElite);
 	void DetonateBomb();
 	bool IsOnScreen(const FScrapEnemy& E) const;
 	void Chain(const FScrapShot& Shot, uint32 FirstUid);

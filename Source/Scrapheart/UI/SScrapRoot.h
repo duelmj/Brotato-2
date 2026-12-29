@@ -9,7 +9,7 @@ class SBox;
 class SScrollBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -22,7 +22,7 @@ public:
 	void Construct(const FArguments& Args);
 	void Rebuild();
 	void OpenPage(EScrapPage NewPage);
-	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : EScrapPage::None); }
+	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : EScrapPage::None); }
 	EScrapPage GetPage() const { return Page; }
 
 	/** Finds a button on the current screen by its label, so tests can click it. */
@@ -30,6 +30,7 @@ public:
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual void Tick(const FGeometry& Geometry, const double Time, const float Dt) override;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
@@ -54,6 +55,13 @@ private:
 	void TurnHelpTab(int32 By);
 	void ScrollHelp(float By);
 	void SetStartView(bool bFirstPerson);
+	void SetMode(EScrapMode Mode);
+	TSharedRef<SWidget> BuildAchievements();
+	TSharedRef<SWidget> BuildKeys();
+	/** Takes the next key for the button being changed. */
+	void CaptureKey(const FKey& Key);
+	TSharedRef<SWidget> BuildLevelUp();
+	void PickLevelUp(int32 Index);
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);
 	TSharedRef<SWidget> BuildStats(bool bTwoColumns) const;
@@ -81,6 +89,13 @@ private:
 	EScrapPage Page = EScrapPage::None;
 	FName Picked;
 	int32 HelpTab = 0;
+	int32 RecordView = 0; // both, first person, overhead
+	int32 RecordDifficulty = 0;
+	EScrapMode RecordMode = EScrapMode::Rounds;
+	FName KeyAction; // waiting for a key for this one
+	int32 KeySlot = 0;
+	FString KeyNote;
+	int32 PendingShown = 0;
 	int32 GiveTier = 1;
 	bool bKeepScroll = false;
 	FString GiveNotice;
