@@ -54,12 +54,21 @@ namespace
 	float Log(float After, float Before) { return 100.f * FMath::Loge(FMath::Max(0.05f, After) / FMath::Max(0.05f, Before)); }
 
 	/** Rough damage a second of one weapon, counting how many it hits. */
+	/** Weapons that play better or worse than their numbers suggest, measured in thousands of trial fights. */
+	float InPractice(FName Id)
+	{
+		static const TMap<FName, float> Known = { { "HubcapTosser", 1.5f }, { "BarcodeZapper", 1.45f }, { "ArcWelder", 1.45f }, { "LoudNeighbour", 1.4f }, { "NeedleChoir", 1.3f }, { "BadNeighbour", 1.3f }, { "MeatLocker", 1.2f },
+			{ "SawSlinger", 1.2f }, { "RailSpike", 1.1f }, { "Cleaver", 0.75f }, { "RedHotPoker", 0.85f }, { "WreckingYoyo", 0.9f }, { "BigWrench", 0.9f }, { "PneumaticFist", 0.9f } };
+		const float* F = Known.Find(Id);
+		return F ? *F : 1.f;
+	}
+
 	float GunPower(const FScrapWeaponDef& W, int32 Tier, float Crit)
 	{
 		const float Chance = FMath::Clamp((W.CritChance + Crit) / 100.f, 0.f, 1.f);
 		float Hits = 1.f + 0.12f * FMath::Min(W.Pierce, 8) + 0.25f * W.Chains + 0.25f * W.Bounces + (W.ExplosionRadius > 0.f ? 0.9f + W.ExplosionRadius / 400.f : 0.f);
 		if (W.Melee == EScrapMelee::Swing || W.Melee == EScrapMelee::Slam || W.Melee == EScrapMelee::Spin) Hits = 1.7f;
-		return (W.Damage * W.Pellets * (1.f + Chance * (W.CritMultiplier - 1.f)) / W.Cooldown + W.BurnPerSecond * 1.5f) * Hits * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierDamage, Tier);
+		return (W.Damage * W.Pellets * (1.f + Chance * (W.CritMultiplier - 1.f)) / W.Cooldown + W.BurnPerSecond * 1.5f) * Hits * InPractice(W.Id) * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierDamage, Tier);
 	}
 }
 
