@@ -6,17 +6,19 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 
 - Play each run in first person or overhead
 - 5 specials that charge as you deal damage
-- 14 clankers, 28 weapons with 4 tiers each, 145 items and 12 upgrades
+- 17 clankers, 28 weapons with 4 tiers each, 157 items in four rarities and 12 upgrades
 - Guns and hand weapons in nine sets: hold several from one set and you get its bonus while you do
 - Octave can carry 12 weapons, but each one costs some damage and speed
 - 17 kinds of evil clanker, mini bosses and five final bosses, one for each difficulty: The Compactor, The Carousel, The Dredger, Reactor Rex and The Landlord. Six kinds only join from difficulty 2 on
 - Robot chickens that fight by your side. Cooper brings one along, and others can find one in the shop. Upgrades add exploding eggs, fire, laser eyes and more
+- Mini data centers to break for bolts, repair kits and mystery boxes. Keep the free item in a box, or recycle it for bolts
+- Clankers that change the rules: Acres plays in a bigger yard, Sardine in a smaller one, and enemies go easier on Leo
 - Bolt Bandits: rare thieves that run away with a sack of bolts. Catch one for a big payout
 - Items that build sentries, drop mines, circle you with blades, pay interest and more
 - Level ups from kills: pick one of three small upgrades
 - Endless after round 20, and a Never Ending mode with one big shop and one fight
 - Five difficulties for the 20 round mode, each with its own records. Harder ones add new enemies, four named mini bosses, falling scrap, end-of-round rushes and a furious boss
-- 58 achievements, a win badge for each clanker on each difficulty, lifetime stats, and records for each mode and view
+- 61 achievements, a win badge for each clanker on each difficulty, lifetime stats, and records for each mode and view
 
 ## Controls
 
