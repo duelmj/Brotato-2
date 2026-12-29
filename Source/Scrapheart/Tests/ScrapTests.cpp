@@ -437,10 +437,11 @@ bool FScrapPerkTest::RunTest(const FString&)
 	Run->BeginRound(3);
 	TestEqual("Only the next one", Run->HP, Run->GetMaxHP());
 
-	Get(Run, EScrapPerk::Bubble);
+	const int32 Blocks = FMath::RoundToInt(Get(Run, EScrapPerk::Bubble));
+	TestTrue("It blocks something", Blocks > 0);
 	Run->BeginRound(4);
-	TestEqual("The first hit is blocked", Run->TakeHit(5.f, 10.f), EScrapHitResult::Blocked);
-	TestTrue("The second is not", Run->TakeHit(5.f, 20.f) != EScrapHitResult::Blocked);
+	for (int32 i = 0; i < Blocks; ++i) TestEqual("The first hits are blocked", Run->TakeHit(5.f, 10.f * (i + 1)), EScrapHitResult::Blocked);
+	TestTrue("The next is not", Run->TakeHit(5.f, 10.f * (Blocks + 1)) != EScrapHitResult::Blocked);
 
 	Run->StartRun(1);
 	Run->Bolts = 100;
