@@ -164,7 +164,7 @@ bool AScrapSwarm::DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, con
 	case EScrapTrick::Pounce:
 		if (E.State == Wait)
 		{
-			if (E.TrickIn > 0.f || E.bHidden || E.Age < 1.5f || Dist < 210.f || Dist > 540.f) return false;
+			if (Game->GetThreat() < TricksFrom || E.TrickIn > 0.f || E.bHidden || E.Age < 1.5f || Dist < 210.f || Dist > 540.f) return false;
 			E.State = Ready;
 			E.StateTime = 0.f;
 			return true;

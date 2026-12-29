@@ -352,6 +352,8 @@ private:
 	void BossHelpers(const FScrapEnemy& E, std::initializer_list<const TCHAR*> Names);
 	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread, float Yaw = 0.f, float DamageScale = 1.f);
 	/** What it does besides its brain. True when the trick has taken over its movement. */
+	/** The enemies of the first rounds play fair, since nobody has gear yet. */
+	static constexpr float TricksFrom = 3.f;
 	bool DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	/** The burning or toxic ground of this map, or None. */
 	EScrapPool MapPool() const;

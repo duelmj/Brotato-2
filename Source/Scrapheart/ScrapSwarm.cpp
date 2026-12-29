@@ -1027,7 +1027,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	Run->OnHitLanded(GetWorld()->GetTimeSeconds());
 	E.HP -= Damage;
 	if (Def.Brain != EScrapBrain::Boss && !IsBig(E) && E.HP < E.MaxHP * Run->GetPerk(EScrapPerk::Execute) / 100.f) E.HP = 0.f;
-	if (E.HP <= 0.f && Def.Trick == EScrapTrick::Revive && !E.bRevived && !E.bElite && FMath::FRand() < 0.35f)
+	if (E.HP <= 0.f && Def.Trick == EScrapTrick::Revive && Game->GetThreat() >= TricksFrom && !E.bRevived && !E.bElite && FMath::FRand() < 0.35f)
 	{
 		// Some things survive anything, once.
 		E.bRevived = true;

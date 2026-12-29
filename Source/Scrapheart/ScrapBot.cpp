@@ -570,7 +570,15 @@ void AScrapBot::TickMenus()
 	case 38: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
 	case 39: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
 	case 40: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
-	case 41: Shot(TEXT("04_characters")); break;
+	case 41: 
+	{
+		const TSharedPtr<SWidget> Start = UI->FindButton(TEXT("Start run"));
+		const FGeometry& Whole = UI->GetCachedGeometry();
+		const float Low = Start ? Whole.AbsoluteToLocal(Start->GetCachedGeometry().LocalToAbsolute(Start->GetCachedGeometry().GetLocalSize())).Y : 0.f;
+		Check(Start && Low > 0.f && Low <= Whole.GetLocalSize().Y, FString::Printf(TEXT("the start button is on the screen (%.0f of %.0f)"), Low, Whole.GetLocalSize().Y));
+		Shot(TEXT("04_characters"));
+		break;
+	}
 	case 42: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
 	case 43: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
 	case 44: Shot(TEXT("04_difficulty")); break;

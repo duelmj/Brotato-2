@@ -33,6 +33,14 @@ Hellforge and Reactor Nine each have their own 21 evil clankers and five final b
 - Five difficulties for the 20 round mode, each with its own records. Harder ones add new enemies, four named mini bosses, falling scrap, end-of-round rushes and a furious boss
 - 66 achievements, a win badge for each clanker on each difficulty and map, lifetime stats, and records for each mode and view
 
+## Watch the bot play
+
+On the clanker screen, set **Who plays** to **Good bot** or **Expert bot** and start the run. The bot fights, picks its level ups and shops while you watch. Press **F** (**Y** on a controller) for 1x, 2x or 4x speed, and **Esc** (**Menu**) to pause and see its stats. Runs played by a bot never count towards your records or achievements.
+
+## Strategy guide
+
+Open **Strategy Guide.html** for the best plans for each clanker and difficulty, and every item and weapon ranked by how much it helped in testing. **Playtest Log.csv** lists the runs behind it.
+
 ## Controls
 
 | Keyboard and mouse | Xbox controller | Action |

@@ -184,7 +184,7 @@ float AScrapBot::WorthOfItem(const UScrapRun& Run, const FScrapItemDef& I, float
 	case EScrapPerk::ChickenBolts: Worth += Hens > 0.f ? N / 100.f * 0.3f * 50.f * Later * Bolt : 0.f; break;
 	case EScrapPerk::Learning: Worth += N / 100.f * 1.4f * RoundsLeft * 4.f; break;
 	case EScrapPerk::KillHP: Worth += WorthOfStat(Run, EScrapStat::MaxHP, N * 6.f * RoundsLeft * 0.5f, RoundsLeft); break;
-	case EScrapPerk::StartHurt: Worth -= 5.f; break; // one careful round
+	case EScrapPerk::StartHurt: Worth -= Run.ShopRound < 6 ? 60.f : 5.f; break; // one careful round, which takes some gear
 	case EScrapPerk::Gadget: Worth += Tune * N * Gadgets; break;
 	case EScrapPerk::Loner: Worth += 0.35f * N * Run.GetEmptySlots(); break;
 	case EScrapPerk::Hoard: Worth += 0.3f * N; break;

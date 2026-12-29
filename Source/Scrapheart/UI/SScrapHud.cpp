@@ -159,7 +159,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 			P.Text(FString::Printf(TEXT("%s  %s"), *ScrapKeys::Hint("Special", bPad), *S->DisplayName.ToUpper()), FVector2D(Mid.X, Size.Y - 96), 26, FMath::Lerp(ScrapStyle::Gold, FLinearColor::White, Beat * 0.7f), 0.5f);
 	}
 	P.Text(Hints,
-		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
+		FVector2D(Mid.X, Size.Y - 46), bWatch ? 17 : 14, bWatch ? ScrapStyle::Gold : ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
 
 	if (Phase == EScrapPhase::RoundClear) P.Text(TEXT("ROUND CLEARED"), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Gold, 0.5f);
 	else if (bBoss && Game->GetPhaseTime() < 3.5f)
