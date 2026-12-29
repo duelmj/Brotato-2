@@ -90,9 +90,10 @@ FScrapRecord UScrapSave::GetRecord(EScrapMode RunMode, FName RunDifficulty) cons
 }
 
 /** A run that goes on after a win is recorded twice, and the second time only improves on the first. */
-bool UScrapSave::RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBestRun& Run)
+bool UScrapSave::RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBestRun& Run, FName RunDifficulty)
 {
-	FScrapRecord& R = Records.FindOrAdd(RecordKey(RunMode, Difficulty, bFirstPerson));
+	const int32 BestBefore = GetRecord(RunMode, RunDifficulty).RoundBy.FindRef(Run.Character);
+	FScrapRecord& R = Records.FindOrAdd(RecordKey(RunMode, RunDifficulty, bFirstPerson));
 	const FScrapBestRun* Before = R.Top.FindByPredicate([&Run](const FScrapBestRun& T) { return T.RunId == Run.RunId; });
 	const bool bAgain = LastRunId == Run.RunId;
 	const bool bWonNow = Run.bWon && !bAgain;
@@ -102,10 +103,13 @@ bool UScrapSave::RecordRun(EScrapMode RunMode, bool bFirstPerson, const FScrapBe
 	bool bBetter = Run.Time > 0.f && Run.Time > R.Longest;
 	if (RunMode == EScrapMode::Rounds)
 	{
-		int32& Best = BestRound.FindOrAdd(Run.Character);
-		bBetter |= Run.Round > Best;
-		Best = FMath::Max(Best, Run.Round);
-		if (bWonNow) Wins.FindOrAdd(Run.Character)++;
+		bBetter |= Run.Round > BestBefore;
+		if (RunDifficulty == "Normal") // these two are older than the difficulties
+		{
+			int32& Best = BestRound.FindOrAdd(Run.Character);
+			Best = FMath::Max(Best, Run.Round);
+			if (bWonNow) Wins.FindOrAdd(Run.Character)++;
+		}
 		R.BestRound = FMath::Max(R.BestRound, Run.Round);
 	}
 	else

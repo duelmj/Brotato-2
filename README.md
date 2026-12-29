@@ -10,6 +10,7 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 - 10 kinds of evil clanker, mini bosses and a boss
 - Level ups from kills: pick one of three small upgrades
 - Endless after round 20, and a Never Ending mode with one big shop and one fight
+- Five difficulties for the 20 round mode, each with its own records. Harder ones add four named mini bosses, falling scrap, end-of-round rushes and a furious boss
 - An achievements screen with best runs, high scores and longest times for each mode and view
 
 ## Controls

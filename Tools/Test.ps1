@@ -1,5 +1,5 @@
 # Runs every check and prints a short report. Build first.
-#   tour  real graphics: clicks through every menu, then visits rounds 1, 5, 9, 13, 17 and 20 and takes screenshots
+#   tour  real graphics: clicks through every menu, then visits rounds 1, 5, 9, 13, 17 and 20 and takes screenshots. After round 1 it uses the hardest difficulty
 #   play  a normal run from round 1, no graphics
 #   lose  stands still, no graphics
 #   boss  goes into round 20 unarmed and outlasts the clock

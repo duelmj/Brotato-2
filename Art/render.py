@@ -215,6 +215,24 @@ def enemy(look, c):
         for s in SIDES:
             place("BossTread", c, at=(0, s * 156, 0))
             place("BossArm", c, at=(40, s * 222, 256))
+    elif look == "Magnet":
+        place("MagnetBody", c)
+        place("MagnetHead", c, at=(6, 0, 184))
+        for x in (62, -66):
+            for s in SIDES:
+                place("Wheel", c, at=(x, s * 82, 40), scale=1.6)
+    elif look == "Saw":
+        place("SawYoke", c)
+        place("SawWheel", c, at=(0, 0, 108))
+    elif look == "Siren":
+        place("SirenBody", c)
+        place("SirenLamp", c, at=(0, 0, 256))
+        legs("CrabLeg", 3, 44, 50, 56, 1.7, 40, c)
+    elif look == "Boiler":
+        place("BoilerBody", c)
+        place("BoilerCrown", c, at=(0, 0, 212))
+        for s in SIDES:
+            place("BruteLeg", c, at=(0, s * 58, 55), scale=1.1)
     else:
         place("CrabBody", c)
         legs("CrabLeg", 3, 25, 36, 33, 1, 34, c)
@@ -239,6 +257,8 @@ if args[0] == "sheet":
         if name.startswith("Char_"):
             line = next(l for l in rows("Characters") if field(l, "Id") == name[5:])
             character(name[5:], field(line, "Shell"), field(line, "Trim"))
+        elif name.startswith("Look_"):
+            enemy(name[5:], {"Magnet": (0.5, 0.04, 0.03), "Saw": (0.1, 0.32, 0.3), "Siren": (0.55, 0.35, 0.02), "Boiler": (0.32, 0.12, 0.06)}[name[5:]])
         elif name.startswith("Gun_"):
             line = next(l for l in rows("Weapons") if field(l, "Shape") == name[4:])
             gun(name[4:], field(line, "Color"))

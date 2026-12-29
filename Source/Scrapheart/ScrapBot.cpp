@@ -45,6 +45,8 @@ void AScrapBot::BeginPlay()
 	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
 	bEndless = FParse::Param(Cmd, TEXT("ScrapBotEndless"));
 	bNever = FParse::Param(Cmd, TEXT("ScrapBotNever"));
+	int32 Level = 0;
+	if (FParse::Value(Cmd, TEXT("ScrapBotLevel="), Level)) UScrapSave::Get().PickedDifficulty = UScrapBalance::Get().DifficultyLevels[FMath::Clamp(Level, 1, UScrapBalance::Get().DifficultyLevels.Num()) - 1].Id;
 	if (bNever) UScrapSave::Get().Mode = EScrapMode::NeverEnding;
 	FParse::Value(Cmd, TEXT("ScrapBotView="), View);
 	if (!bTour) UScrapSave::Get().bStartFirstPerson = View != TEXT("top");
@@ -314,14 +316,14 @@ void AScrapBot::Tick(float Dt)
 		if (bTour && Phase == EScrapPhase::Victory)
 		{
 			bTourWon = true;
-			Check(UScrapSave::Get().Wins.FindRef(Run->CharacterId) > 0, TEXT("the win is recorded"));
+			Check(UScrapSave::Get().GetRecord(EScrapMode::Rounds, Game->GetLevel().Id).WinsBy.FindRef(Run->CharacterId) > 0, TEXT("the win is recorded under its difficulty"));
 			Check(Click(TEXT("Endless")), TEXT("endless can be chosen after a win"));
 			break;
 		}
 		if (bTour && !bTourNew)
 		{
 			bTourNew = true;
-			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, "Normal").Longest > 10.f, TEXT("endless time is recorded"));
+			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::Get().PickedDifficulty).Longest > 10.f, TEXT("endless time is recorded"));
 			// Now lose on purpose, to see that screen again.
 			bTour = false;
 			Check(Click(TEXT("New run")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("clicking New run starts clean"));
@@ -376,9 +378,11 @@ void AScrapBot::TickMenus()
 	{
 		switch (Step++)
 		{
-		case 0: Check(Click(TEXT("Achievements")) && Save.GetRecord(EScrapMode::Rounds, "Normal").Top.Num() > 0, TEXT("the finished run is on the achievements screen")); break;
-		case 1: Shot(TEXT("14_achievements")); break;
-		case 2: Finish(TEXT("TOUR DONE")); break;
+		case 0: Check(Click(TEXT("Achievements")) && Save.GetRecord(EScrapMode::Rounds, Save.PickedDifficulty).Top.Num() > 0, TEXT("the finished run is on the achievements screen")); break;
+		case 1: Click(TEXT("Record 20 rounds")); break;
+		case 2: Check(Click(TEXT("Record ") + UScrapBalance::Get().DifficultyLevels.Last().DisplayName), TEXT("each difficulty has its own records")); break;
+		case 3: Shot(TEXT("14_achievements")); break;
+		case 4: Finish(TEXT("TOUR DONE")); break;
 		default: break;
 		}
 		return;
@@ -461,7 +465,11 @@ void AScrapBot::TickMenus()
 	case 40: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
 	case 41: Shot(TEXT("04_characters")); break;
 	case 42: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
-	case 43:
+	case 43: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
+	case 44: Shot(TEXT("04_difficulty")); break;
+	case 45: Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
+	case 46: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
+	case 47:
 		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
@@ -547,7 +555,9 @@ void AScrapBot::TickTourShop()
 		for (const int32 Stop : TourStops) if (Stop > Round) { Next = Stop; break; }
 		const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
 		UScrapSave::Get().bStartFirstPerson = Next != 5 && Next != 13;
+		UScrapSave::Get().PickedDifficulty = UScrapBalance::Get().DifficultyLevels.Last().Id; // to see everything
 		Game->StartRunAt(Next, All[Next % All.Num()].Id);
+		Check(Game->GetLevelIndex() == UScrapBalance::Get().DifficultyLevels.Num() - 1, TEXT("the run uses the chosen difficulty"));
 		Run->Special = UScrapBalance::Get().Specials[Next / 4 % UScrapBalance::Get().Specials.Num()].Id; // 5, 9, 13, 17 and 20 each show another
 		break;
 	}
@@ -777,6 +787,12 @@ void AScrapBot::Play(float Dt)
 	const FString Tag = FString::Printf(TEXT("%s%02d_%s"), Game->IsEndless() ? TEXT("endless") : TEXT("round"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
 	if (Boss) { if (ViewTimer > 1.5f && Boss->Age > 3.f && Boss->StateTime > 0.3f) Shot(FString::Printf(TEXT("%s_boss%d"), *Tag, Boss->State)); }
 	else if (ViewTimer > 4.f && PhaseTime > 12.f && Swarm->GetEnemies().Num() >= 6) Shot(Tag);
+	for (const FScrapEnemy& E : Swarm->GetEnemies())
+	{
+		// A mini boss in the middle of its trick, close enough to see.
+		const float Away = FVector::Dist2D(E.Pos, Me);
+		if (Swarm->DefOf(E).bMiniBoss && E.Age > 3.f && Away > 350.f && Away < 1000.f && (E.State == 2 || E.Charge > 0.5f)) Shot(FString::Printf(TEXT("mini_%s_%s"), *Swarm->DefOf(E).Id.ToString(), bFirst ? TEXT("first") : TEXT("top")));
+	}
 	if (bDie) return;
 
 	// Move the mouse once in first person and see that the view turns, at a sane speed.

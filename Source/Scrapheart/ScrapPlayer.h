@@ -32,6 +32,8 @@ public:
 
 	/** Called by the swarm each frame, once everything has moved. */
 	void DrawSelf(AScrapSwarm& Swarm);
+	/** Pulls the body along the floor. Walls still stop it. */
+	void Drag(const FVector& Step) { AddActorWorldOffset(Step * FVector(1, 1, 0), true); }
 	void NotifyHitLanded(bool bKill);
 	void NotifyHurt(const FVector& From);
 	/** Rattles the camera. 1 is a big hit. */

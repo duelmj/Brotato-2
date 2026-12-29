@@ -19,12 +19,15 @@ def task(path, folder, options=None):
 
 
 ONLY = os.environ.get("SCRAP_ONLY", "").split()
+NAMES = os.environ.get("SCRAP_NAMES", "").split()  # only these assets, such as SM_Wheel
 
 
 def bring(pattern, folder, options=None):
     if ONLY and folder.split("/")[-1] not in ONLY:
         return []
     files = sorted(glob.glob(os.path.join(SAVED, pattern)))
+    if NAMES:
+        files = [f for f in files if os.path.splitext(os.path.basename(f))[0] in NAMES]
     tools.import_asset_tasks([task(f, folder, options) for f in files])
     found = []
     for f in files:

@@ -30,6 +30,11 @@ int32 UScrapBalance::FindEnemyIndex(FName Id) const
 	return Enemies.IndexOfByPredicate([Id](const FScrapEnemyDef& D) { return D.Id == Id; });
 }
 
+int32 UScrapBalance::FindLevelIndex(FName Id) const
+{
+	return FMath::Max(0, DifficultyLevels.IndexOfByPredicate([Id](const FScrapLevelDef& L) { return L.Id == Id; }));
+}
+
 TArray<FString> UScrapBalance::Validate() const
 {
 	TArray<FString> Problems;
@@ -55,6 +60,14 @@ TArray<FString> UScrapBalance::Validate() const
 	}
 	if (LevelUps.Num() < 5) Problems.Add(TEXT("There are too few LevelUps"));
 	if (DifficultyLevels.IsEmpty()) Problems.Add(TEXT("There are no DifficultyLevels"));
+	if (DifficultyFullRound < 2) Problems.Add(TEXT("DifficultyFullRound must be at least 2"));
+	for (const FScrapLevelDef& L : DifficultyLevels)
+	{
+		Unique(L.Id);
+		if (L.Enemies.EnemyHP <= 0 || L.Enemies.EnemyDamage < 0 || L.Enemies.EnemySpeed <= 0 || L.Enemies.EnemyCount <= 0 || L.Score <= 0 || L.RushScale <= 0) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has a zero or negative number"), *L.Id.ToString()));
+		for (const FScrapMiniBoss& M : L.MiniBosses)
+			if (FindEnemyIndex(M.Enemy) == INDEX_NONE || !Rounds.IsValidIndex(M.Round - 1)) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has an unknown mini boss or round"), *L.Id.ToString()));
+	}
 	if (EndlessSecondsPerRound <= 0 || NeverEndingSecondsPerRound <= 0 || EndlessEliteSeconds <= 0 || Rounds.Num() < 2) Problems.Add(TEXT("The endless numbers are not usable"));
 	if (Specials.IsEmpty()) Problems.Add(TEXT("There are no Specials"));
 	for (const FScrapDifficulty& D : { FirstPersonDifficulty, OverheadDifficulty })

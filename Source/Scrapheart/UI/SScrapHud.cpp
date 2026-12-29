@@ -135,7 +135,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	// Round and timer, top centre.
 	const bool bBoss = Game->IsBossRound();
 	const bool bHurry = Phase == EScrapPhase::Combat && !bEndless && Game->GetTimeLeft() <= 5.f;
-	P.Text(!bEndless ? FString::Printf(TEXT("ROUND %d OF %d"), Game->GetRound(), Game->GetRoundCount()) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("NEVER ENDING") : TEXT("ENDLESS")), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
+	P.Text(!bEndless ? FString::Printf(TEXT("ROUND %d OF %d%s"), Game->GetRound(), Game->GetRoundCount(), Game->GetLevelIndex() > 0 ? *(TEXT("   ") + Game->GetLevel().DisplayName.ToUpper()) : TEXT("")) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("NEVER ENDING") : TEXT("ENDLESS")), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
 	P.Text(bEndless ? UScrapRun::FormatTime(Game->GetEndlessTime()) : FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
 	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire;
 	FString Hints;
@@ -182,6 +182,23 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		P.Box(FVector2D(Left, 127), FVector2D(Width * Part, 24), Part < 0.5f ? ScrapStyle::Red : ScrapStyle::Orange);
 		P.Box(FVector2D(Mid.X - 1, 127), FVector2D(2, 24), ScrapStyle::Cream);
 		P.Text(FString::Printf(TEXT("%s   %d"), *B.Enemies[Boss->Type].DisplayName, FMath::CeilToInt(Boss->HP)), FVector2D(Mid.X, 160), 16, ScrapStyle::Cream, 0.5f);
+	}
+
+	float BarTop = Swarm.FindBoss() ? 192.f : 122.f;
+	for (const FScrapEnemy& E : Swarm.GetEnemies())
+	{
+		const FScrapEnemyDef& D = B.Enemies[E.Type];
+		if (!D.bMiniBoss) continue;
+		const float Width = 520.f, Left = Mid.X - Width * 0.5f;
+		P.Box(FVector2D(Left - 4, BarTop), FVector2D(Width + 8, 22), ScrapStyle::Panel);
+		P.Box(FVector2D(Left, BarTop + 4), FVector2D(Width * FMath::Clamp(E.HP / E.MaxHP, 0.f, 1.f), 14), ScrapStyle::Orange);
+		P.Text(D.DisplayName, FVector2D(Mid.X, BarTop + 24), 15, ScrapStyle::Cream, 0.5f);
+		BarTop += 54.f;
+		if (E.Age < 2.6f && Phase == EScrapPhase::Combat)
+		{
+			P.Text(D.DisplayName.ToUpper(), FVector2D(Mid.X, Size.Y * 0.28f), 50, ScrapStyle::Orange, 0.5f);
+			P.Text(D.Description, FVector2D(Mid.X, Size.Y * 0.28f + 76), 20, ScrapStyle::Cream, 0.5f, false);
+		}
 	}
 
 	// Direction of the last hit.
