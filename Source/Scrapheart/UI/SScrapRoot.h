@@ -24,6 +24,8 @@ public:
 	void OpenPage(EScrapPage NewPage);
 	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : EScrapPage::None); }
 	EScrapPage GetPage() const { return Page; }
+	void SetRarity(int32 Tier);
+	void ScrollHelp(float By);
 
 	/** Finds a button on the current screen by its label, so tests can click it. */
 	TSharedPtr<SWidget> FindButton(const FString& Label) const;
@@ -56,7 +58,6 @@ private:
 	bool OnGivePadKey(const FKey& Key, bool bRepeat);
 	/** Goes to the next or previous kind of thing on the Help page. */
 	void TurnHelpTab(int32 By);
-	void ScrollHelp(float By);
 	void SetStartView(bool bFirstPerson);
 	void SetMode(EScrapMode Mode);
 	/** Counted from 0. */
@@ -76,7 +77,6 @@ private:
 	TSharedRef<SWidget> BuildLevelUp();
 	TSharedRef<SWidget> BuildLoot();
 	void TakeLoot(bool bKeep);
-	void SetRarity(int32 Tier);
 	void PickLevelUp(int32 Index);
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);

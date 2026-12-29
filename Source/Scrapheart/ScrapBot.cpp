@@ -720,8 +720,13 @@ bool AScrapBot::PlayPauseMenu()
 	case 35: if (bTour) Shot(TEXT("09_help_sets")); break;
 	case 37: if (bTour) Check(Click(TEXT("Evil clankers")), TEXT("Help shows evil clankers")); break;
 	case 39: if (bTour) Shot(TEXT("09_help_enemies")); break;
-	case 41: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
-	case 43: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
+	// The last Rare items are the ones whose text depends on the build.
+	case 41: if (bTour) Check(Click(TEXT("Items")), TEXT("Help goes back to items")); break;
+	case 43: if (bTour) UI->SetRarity(3); break;
+	case 45: if (bTour) UI->ScrollHelp(100000.f); break;
+	case 47: if (bTour) Shot(TEXT("09_help_rare")); break;
+	case 49: if (bTour) { UI->SetRarity(0); Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
+	case 51: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
 	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
 	case 57: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::CheatWarning, TEXT("Cheats asks first")); break;
 	case 58: if (bTour) Shot(TEXT("08_cheat_warning")); break;
