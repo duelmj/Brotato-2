@@ -9,7 +9,7 @@ class SBox;
 class SScrollBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys, ContinueWarning };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -46,6 +46,9 @@ private:
 	TSharedRef<SWidget> BuildPause();
 	TSharedRef<SWidget> BuildCheats();
 	TSharedRef<SWidget> BuildCheatWarning();
+	/** Says that going on after losing no longer counts, before it happens. */
+	TSharedRef<SWidget> BuildContinueWarning();
+	void AskContinue();
 	/** Also the Give items cheat, which is the same list with a button on each card. */
 	TSharedRef<SWidget> BuildHelp();
 	void Give(const FScrapOffer& Offer, const FString& Name);

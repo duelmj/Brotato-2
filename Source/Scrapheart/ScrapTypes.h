@@ -44,16 +44,46 @@ UENUM()
 enum class EScrapBuyResult : uint8 { Bought, Combined, NotEnoughBolts, WeaponsFull, Unavailable };
 
 UENUM()
-enum class EScrapHitResult : uint8 { Ignored, Dodged, Hurt, Revived, Killed };
+enum class EScrapHitResult : uint8 { Ignored, Dodged, Hurt, Revived, Killed, Blocked };
+
+/** How a hand weapon hits. None is a gun. */
+UENUM()
+enum class EScrapMelee : uint8 { None, Swing, Thrust, Slam, Spin };
+
+/** Things an item can do besides changing stats. PerkAmount says how much, and copies add up. */
+UENUM()
+enum class EScrapPerk : uint8
+{
+	None,
+	Bandits,    // % more Bolt Bandits
+	StartHurt,  // the next round starts at 1 HP
+	Interest,   // % of your bolts paid at the end of a round
+	Sentry,     // turrets in the arena
+	Mines,      // mines dropped behind you
+	Orbit,      // blades that circle you
+	Rage,       // % damage below half health
+	Steady,     // % damage while standing still
+	Bubble,     // hits blocked each round
+	Kits,       // % more repair kits
+	Ignite,     // % chance for a hit to start a fire
+	FreeReroll, // free rerolls in each shop
+	Discount,   // % off in the shop
+	Learning,   // % more experience
+	BigGame,    // % damage to elites and bosses
+	Gadget,     // % damage from sentries, mines and orbiting blades
+	Count UMETA(Hidden)
+};
 
 UENUM()
-enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welder, Saw, Flame, Fist, Needle };
+enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welder, Saw, Flame, Fist, Needle,
+	Revolver, Minigun, Laser, Cooler, Bow, Hubcap, Rocket,
+	Wrench, Blade, Snips, Sledge, Chainsaw, Prod, Poker, Pan, Flail, Mallet, Drill };
 
 UENUM()
-enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler };
+enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler, Runner, Cloaker, Guard, Oiler, Sniper, Spawner, Roller };
 
 UENUM()
-enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler };
+enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler, Bandit, Slinker, Riot, Oiler, Longshot, Hatch, Pinball };
 
 USTRUCT()
 struct FScrapStatMod
@@ -88,9 +118,31 @@ struct FScrapWeaponDef
 	UPROPERTY(EditAnywhere, Category = "Weapon") float BurnPerSecond = 0.f;
 	/** Degrees a second a shot may turn towards a target. */
 	UPROPERTY(EditAnywhere, Category = "Weapon") float Homing = 0.f;
+	/** Hand weapons hit everything in reach. Range is that reach, and Arc is how wide a swing is, in degrees. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") EScrapMelee Melee = EScrapMelee::None;
+	UPROPERTY(EditAnywhere, Category = "Weapon") float Arc = 120.f;
+	/** Seconds a hit slows its target. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float Slow = 0.f;
+	/** Times a shot jumps on to another enemy. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") int32 Bounces = 0;
+	/** The sets it belongs to. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") TArray<FName> Sets;
+	bool IsMelee() const { return Melee != EScrapMelee::None; }
 	/** First shop that may sell it. */
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MinRound = 1;
 	UPROPERTY(EditAnywhere, Category = "Weapon") FLinearColor Color = FLinearColor::White;
+};
+
+/** A theme shared by several weapons. */
+USTRUCT()
+struct FScrapSetDef
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Set") FName Id;
+	UPROPERTY(EditAnywhere, Category = "Set") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Set") FString Description;
+	/** Gained for the second weapon of the set and each one after it, up to six. */
+	UPROPERTY(EditAnywhere, Category = "Set") TArray<FScrapStatMod> Mods;
 };
 
 USTRUCT()
@@ -108,6 +160,10 @@ struct FScrapItemDef
 	/** Lucky items: cards that raise this stat turn up this many percent more often. */
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat LuckStat = EScrapStat::Count;
 	UPROPERTY(EditAnywhere, Category = "Item") float LuckAmount = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Item") EScrapPerk Perk = EScrapPerk::None;
+	UPROPERTY(EditAnywhere, Category = "Item") float PerkAmount = 0.f;
+	/** Gained again at the end of every round. */
+	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> RoundMods;
 	bool IsLucky() const { return LuckAmount > 0.f && LuckStat != EScrapStat::Count; }
 };
 
@@ -157,6 +213,14 @@ struct FScrapMiniBoss
 	UPROPERTY(EditAnywhere, Category = "Difficulty") FName Enemy;
 };
 
+USTRUCT()
+struct FScrapNewcomer
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 FromRound = 5;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FName Enemy;
+};
+
 /** One of the levels you pick before a 20 round run. */
 USTRUCT()
 struct FScrapLevelDef
@@ -170,6 +234,9 @@ struct FScrapLevelDef
 	UPROPERTY(EditAnywhere, Category = "Difficulty") FScrapDifficulty Enemies;
 	UPROPERTY(EditAnywhere, Category = "Difficulty") float Score = 1.f;
 	UPROPERTY(EditAnywhere, Category = "Difficulty") TArray<FScrapMiniBoss> MiniBosses;
+	/** Enemies only this level has, mixed into its rounds. NewcomerChance is how often a group is one of these. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") TArray<FScrapNewcomer> Newcomers;
+	UPROPERTY(EditAnywhere, Category = "Difficulty") float NewcomerChance = 0.f;
 	/** Added to later rounds that already have pink elites. */
 	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 ExtraElites = 0;
 	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 ExtraElitesFromRound = 9;
@@ -195,6 +262,13 @@ struct FScrapCharacterDef
 	/** 0 uses the normal limit. */
 	UPROPERTY(EditAnywhere, Category = "Character") int32 MaxWeapons = 0;
 	UPROPERTY(EditAnywhere, Category = "Character") int32 StartingBolts = 0;
+	UPROPERTY(EditAnywhere, Category = "Character") TArray<FName> StartingItems;
+	/** Counted once for every weapon held. */
+	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> WeaponMods;
+	/** Multiplies weapon set bonuses. */
+	UPROPERTY(EditAnywhere, Category = "Character") float SetScale = 1.f;
+	/** The shop only offers hand weapons. */
+	UPROPERTY(EditAnywhere, Category = "Character") bool bMeleeOnly = false;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;
 	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Shell = FLinearColor::White;
 	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Trim = FLinearColor::White;

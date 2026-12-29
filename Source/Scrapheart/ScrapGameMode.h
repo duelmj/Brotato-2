@@ -70,6 +70,8 @@ public:
 	void NudgeStat(EScrapStat Stat, int32 Steps);
 	void SetStat(EScrapStat Stat, float Value);
 	void UndoStatCheats();
+	/** Moves your level without giving or taking any upgrades. */
+	void SetLevel(int32 NewLevel);
 	bool HasFreeMoney() const { return bFreeMoney; }
 	bool HasNoDamage() const { return bNoDamage; }
 
@@ -93,6 +95,7 @@ public:
 private:
 	void SetPhase(EScrapPhase NewPhase);
 	void ClearCheats();
+	void PlanBandits();
 	void StartRound(int32 NewRound);
 	void SpawnGroup();
 	void SpawnElite();
@@ -142,6 +145,7 @@ private:
 	bool bCheats = false;
 	bool bContinued = false;
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
+	TArray<float> BanditTimes; // seconds into the round
 	int32 HonestBolts = 0; // given back when free money is switched off
 	int32 LastTick = 0;
 	float HeartIn = 0.f;

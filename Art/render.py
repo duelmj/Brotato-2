@@ -233,6 +233,31 @@ def enemy(look, c):
         place("BoilerCrown", c, at=(0, 0, 212))
         for s in SIDES:
             place("BruteLeg", c, at=(0, s * 58, 55), scale=1.1)
+    elif look == "Bandit":
+        place("BanditBody", c, at=(0, 0, 3), rot=(0, 10, 0))
+        for s in SIDES:
+            place("BotFoot", c, at=(s * 16, s * 14, 30))
+    elif look == "Slinker":
+        place("SlinkerBody", c)
+        legs("MiteLeg", 3, 20, 14, 30, 1.25, 34, c)
+    elif look == "Riot":
+        place("RiotBody", c)
+        place("RiotShield", c, at=(50, 0, 62))
+        for s in SIDES:
+            place("BruteLeg", c, at=(0, s * 26, 42), scale=0.8)
+    elif look == "Oiler":
+        place("OilerBody", c)
+        for x in (30, -32):
+            for s in SIDES:
+                place("Wheel", c, at=(x, s * 44, 20), scale=0.8)
+    elif look == "Longshot":
+        place("LongshotBody", c)
+        legs("CrabLeg", 2, 20, 22, 46, 1.35, 45, c)
+    elif look == "Hatch":
+        place("HatchBody", c)
+        legs("CrabLeg", 3, 40, 46, 34, 1.05, 30, c)
+    elif look == "Pinball":
+        place("PinballBody", c, at=(0, 0, 50))
     else:
         place("CrabBody", c)
         legs("CrabLeg", 3, 25, 36, 33, 1, 34, c)
@@ -244,6 +269,8 @@ def gun(shape, color):
     place("Gun_" + shape, color, color)
     if shape == "Saw":
         place("SawBlade", color, color, at=(18, 0, 5))
+    if shape == "Hubcap":
+        place("Hubcap", color, color, at=(20, 0, 5))
     if shape == "Fist":
         place("FistHead", color, color, at=(18, 0, 0))
 
@@ -258,21 +285,26 @@ if args[0] == "sheet":
             line = next(l for l in rows("Characters") if field(l, "Id") == name[5:])
             character(name[5:], field(line, "Shell"), field(line, "Trim"))
         elif name.startswith("Look_"):
-            enemy(name[5:], {"Magnet": (0.5, 0.04, 0.03), "Saw": (0.1, 0.32, 0.3), "Siren": (0.55, 0.35, 0.02), "Boiler": (0.32, 0.12, 0.06)}[name[5:]])
+            enemy(name[5:], next(field(l, "Color") for l in rows("Enemies") if field(l, "Look") == name[5:]))
         elif name.startswith("Gun_"):
             line = next(l for l in rows("Weapons") if field(l, "Shape") == name[4:])
             gun(name[4:], field(line, "Color"))
         else:
             place(name, (0.62, 0.13, 0.05))
         shoot(os.path.join(tmp, f"{i:02d}.png"), 320, 320)
-else:
+else:  # after the font, names such as Gun_HighNoon make only those pictures
     folder = args[1]
+    only = args[3:]
     os.makedirs(folder, exist_ok=True)
     for line in rows("Characters"):
+        if only and "Char_" + field(line, "Id") not in only:
+            continue
         clear()
         character(field(line, "Id"), field(line, "Shell"), field(line, "Trim"))
         shoot(os.path.join(folder, f"T_Char_{field(line, 'Id')}.png"), 256, 256, yaw=28, pitch=12)
     for line in rows("Enemies"):
+        if only and "Enemy_" + field(line, "Id") not in only:
+            continue
         clear()
         enemy(field(line, "Look"), field(line, "Color"))
         shoot(os.path.join(folder, f"T_Enemy_{field(line, 'Id')}.png"), 256, 256, yaw=32, pitch=16)
@@ -280,14 +312,18 @@ else:
     place("BombBody", (0.75, 0.06, 0.03), (1, 0.35, 0.05))
     shoot(os.path.join(folder, "T_Special_Nuke.png"), 256, 256, yaw=30, pitch=14)
     for line in rows("Weapons"):
+        if only and "Gun_" + field(line, "Id") not in only:
+            continue
         clear()
         gun(field(line, "Shape"), field(line, "Color"))
         shoot(os.path.join(folder, f"T_Gun_{field(line, 'Id')}.png"), 256, 160, yaw=68, pitch=20)
     for name in MODELS:
-        if name.startswith("Stat_"):
+        if name.startswith("Stat_") and (not only or name in only):
             clear()
             place(name)
             shoot(os.path.join(folder, f"T_{name}.png"), 160, 160, yaw=24, pitch=14)
+    if only:
+        sys.exit(0)
     # The title: thick metal letters with the scrap heart behind them.
     clear()
     font = bpy.data.fonts.load(args[2])

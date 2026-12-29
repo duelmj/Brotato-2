@@ -1113,3 +1113,667 @@ def Stat_ExtraLives(m):
     m.box((0, 0, 26), (16, 18, 9), PALE, bevel=2)
     for i in range(3):
         m.box((14, 0, -20 + 15 * i), (6, 30, 9), g, bevel=1.5)
+
+# ------------------------------------------------------------------ more weapons
+
+
+@model(ground=False)
+def Gun_Revolver(m):
+    grip(m, -9, WOOD)
+    m.box((-1, 0, 3), (20, 8, 13), STEEL, bevel=2)
+    m.cyl((3, 0, 3), 8, 14, BRASS, "x", seg=12)
+    for i in range(6):
+        a = pi * i / 3
+        m.cyl((10.5, 5 * cos(a), 3 + 5 * sin(a)), 1.7, 1.5, BLACK, "x", seg=8, bevel=0)
+    m.cyl((23, 0, 6), 3.8, 28, PAINT, "x", seg=8)
+    m.box((23, 0, 0.5), (24, 4, 4), DARK, bevel=1)
+    m.box((34, 0, 11), (4, 1.6, 4), BRASS, bevel=0.4)
+    m.box((-12, 0, 11), (5, 3, 7), DARK, rot=(0, -30, 0), bevel=0.8)
+
+
+@model(ground=False)
+def Gun_Minigun(m):
+    grip(m, -12)
+    m.box((-6, 0, 1), (28, 15, 17), PAINT, bevel=3)
+    m.cyl((11, 0, 1), 11, 8, STEEL, "x", seg=14)
+    for i in range(6):
+        a = pi * i / 3
+        m.cyl((31, 6.5 * cos(a), 1 + 6.5 * sin(a)), 2.2, 38, DARK, "x", seg=8, bevel=0)
+    for x in (28, 47):
+        m.ring((x, 0, 1), 10.5, 3, 3, STEEL, "x", seg=14)
+    m.cyl((-4, 13, -6), 9, 13, HAZARD, "y", seg=14)
+    m.pipe([(-2, 12, 2), (6, 9, 8), (4, 5, 9)], 2.4, BRASS, seg=6)
+    m.pipe([(-14, 0, 9), (-10, 0, 17), (4, 0, 17), (8, 0, 10)], 1.8, DARK, seg=6)
+
+
+@model(ground=False)
+def Gun_Laser(m):  # a shop scanner that got promoted
+    m.box((-6, 0, -12), (9, 8, 22), DARK, rot=(0, 16, 0), bevel=2)
+    m.box((3, 0, 3), (34, 15, 14), WHITE, taper=(0.86, 0.8), bevel=3)
+    m.box((22, 0, 3), (8, 17, 12), DARK, bevel=2)
+    m.box((26.5, 0, 3), (2, 13, 4), RED, bevel=0)
+    m.cyl((36, 0, 3), 2.6, 18, STEEL, "x", seg=8)
+    m.ball((45, 0, 3), 6, RED, seg=8, rings=6)
+    m.box((-4, 0, 11), (12, 8, 2), CYAN, bevel=0)
+    for i in range(5):
+        m.box((4 + 3 * i, 0, 10.6), (1 + i % 2, 9, 1), BLACK, bevel=0)
+
+
+@model(ground=False)
+def Gun_Cooler(m):  # a freezer box with a nozzle
+    grip(m, -14)
+    m.box((-4, 0, 3), (28, 19, 18), WHITE, bevel=2.5)
+    m.box((-4, 0, 13.5), (30, 21, 4), PAINT, bevel=1.4)
+    m.box((11, 0, 3), (2, 13, 10), PAINT_DARK, bevel=0.6)
+    m.lathe((12, 0, 3), [(5, 0), (5, 12), (10, 24), (8, 25)], STEEL, "x", seg=14)
+    m.cyl((36, 0, 3), 7.5, 2, CYAN, "x", seg=14, bevel=0)
+    for i, z in enumerate((5, 8, 4, 7)):
+        m.cone((14 + 5 * i, 0, -5 - z / 2), 1.8, z, Mat((0.55, 0.9, 1.0), glow=0.4), (180, 0, 0), seg=5)
+    m.pipe([(-16, 8, 6), (-22, 8, 0), (-14, 6, -7)], 1.8, STEEL, seg=6)
+
+
+@model(ground=False)
+def Gun_Bow(m):  # two bent rods and a curtain ring
+    grip(m, -2, WOOD)
+    m.box((4, 0, 1), (38, 5, 5), WOOD, bevel=1.2)
+    for s in SIDES:
+        m.pipe([(18, 0, 1), (19, s * 14, 1), (12, s * 28, 1), (-1, s * 37, 1)], 2.4, BRASS, seg=8)
+        m.ball((-1, s * 38, 1), 7, PAINT, seg=10, rings=7)
+        m.pipe([(-1, s * 37, 1), (-13, 0, 3)], 0.6, WHITE, seg=4)
+        m.ring((8, s * 31, 1), 4.5, 1.2, 1.6, STEEL, "y", seg=10)
+    m.cyl((12, 0, 5), 1.2, 52, PALE, "x", seg=6, bevel=0)
+    m.cone((41, 0, 5), 3.5, 9, PAINT, "x", seg=6)
+    for s in SIDES:
+        m.box((-12, s * 2.4, 5), (8, 4, 0.8), RED, bevel=0)
+
+
+@model(ground=False)
+def Gun_Hubcap(m):  # the arm a hubcap spins on
+    grip(m, -12)
+    m.box((-6, 0, -1), (26, 10, 9), PAINT, bevel=2)
+    m.box((12, 0, -3), (26, 6, 4), STEEL, bevel=1)
+    m.cyl((20, 0, 0), 4, 7, BRASS, seg=10)
+    m.pipe([(-10, 5, 2), (-2, 10, 2), (8, 6, -2)], 1.4, DARK, seg=6)
+    m.lathe((-16, 0, 6), [(5, 0), (5, 6), (2, 9)], HAZARD, seg=10)
+
+
+@model(ground=False)
+def Hubcap(m):  # radius 16, flat
+    m.lathe((0, 0, -1), [(15, -1), (16.5, 0), (16, 1.6), (12.5, 1.8), (11, 3.4), (6, 4.2), (4.5, 5.6), (0.5, 6)], PALE, seg=20)
+    for i in range(7):
+        a = 2 * pi * i / 7
+        m.box((9.5 * cos(a), 9.5 * sin(a), 2.7), (6, 2.4, 1.6), DARK, rot=(0, 0, math.degrees(a)), bevel=0.3)
+    m.cyl((0, 0, 5), 2.6, 1.6, PAINT, seg=6, bevel=0.3)
+
+
+@model(ground=False)
+def Gun_Rocket(m):  # three drainpipes and a grudge
+    grip(m, -6)
+    m.box((-2, 0, 0), (34, 8, 8), DARK, bevel=1.6)
+    for y, z in ((-7.5, 6), (7.5, 6), (0, 18)):
+        m.cyl((12, y, z), 7, 60, PAINT, "x", seg=14, bevel=0)
+        m.ring((42, y, z), 8.2, 2.4, 5, HAZARD, "x", seg=14)
+        m.cyl((41, y, z), 5, 5, BLACK, "x", seg=12, bevel=0)
+        m.cone((43, y, z), 4.4, 9, RED, "x", seg=10)
+        m.ring((-18, y, z), 8, 2, 5, STEEL, "x", seg=14)
+    m.box((4, 0, 9), (7, 26, 26), STEEL, bevel=2)
+    m.box((14, -16, 14), (9, 5, 7), DARK, bevel=1)
+    m.cyl((19, -16, 14), 2.2, 2, CYAN, "x", seg=8, bevel=0)
+
+
+# ------------------------------------------------------------------ hand weapons: held at the origin, pointing forwards
+
+
+def handle(m, x0, x1, r, mat):
+    m.cyl(((x0 + x1) / 2, 0, 0), r, x1 - x0, mat, "x", seg=10, bevel=0)
+    m.cyl((x0, 0, 0), r * 1.35, 3, DARK, "x", seg=10)
+
+
+@model(ground=False)
+def Gun_Wrench(m):
+    m.box((14, 0, 0), (54, 3.6, 8), STEEL, bevel=1.4)
+    m.box((14, 0, 0), (40, 4.2, 3), PAINT, bevel=0.8)
+    m.ring((-16, 0, 0), 9, 4, 4.6, STEEL, "y", seg=12)
+    m.cyl((45, 0, 0), 13, 5, STEEL, "y", seg=8)
+    m.box((56, 0, 9), (20, 5.4, 8), STEEL, rot=(0, -14, 0), bevel=1.4)
+    m.box((56, 0, -9), (20, 5.4, 8), STEEL, rot=(0, 14, 0), bevel=1.4)
+    m.cyl((43, 0, 0), 4.5, 7, BRASS, "y", seg=6)
+
+
+@model(ground=False)
+def Gun_Blade(m):  # a very large cleaver
+    handle(m, -14, 14, 3.4, WOOD)
+    m.bolts([(x, 0, 0) for x in (-6, 5)], 1.6, BRASS, "y")
+    m.box((17, 0, 0), (5, 6, 12), BRASS, bevel=1)
+    m.box((42, 0, -4), (48, 3, 27), STEEL, bevel=1.2)
+    m.box((42, 0, -19), (48, 1.4, 5), PALE, bevel=0.4)
+    m.box((42, 0, 7), (46, 3.8, 5), PAINT, bevel=0.8)
+    m.cyl((59, 0, 4), 3, 4.4, BLACK, "y", seg=12, bevel=0)
+
+
+@model(ground=False)
+def Gun_Snips(m):
+    for s in SIDES:
+        m.pipe([(18, 0, 0), (2, s * 7, 0), (-14, s * 9, 0)], 3, PAINT, seg=8)
+        m.push((20, 0, 0), (0, 0, s * 9))
+        m.box((21, s * 3, s * 0.9), (44, 7, 1.8), STEEL, taper=(1, 0.8), bevel=0.5)
+        m.cone((46, s * 3, s * 0.9), 3.4, 10, PALE, "x", seg=6)
+        m.pop()
+    m.cyl((20, 0, 0), 5, 7, BRASS, seg=10)
+    m.cyl((8, 0, 0), 2.2, 13, STEEL, "y", seg=8)
+
+
+@model(ground=False)
+def Gun_Sledge(m):
+    handle(m, -18, 54, 3.2, WOOD)
+    m.box((56, 0, 0), (22, 19, 40), STEEL, bevel=3)
+    m.box((56, 0, 0), (24, 21, 12), PAINT, bevel=2)
+    for s in SIDES:
+        m.box((56, 0, s * 21), (25, 22, 5), DARK, bevel=1.4)
+    m.ring((36, 0, 0), 4.6, 1.4, 5, BRASS, "x", seg=10)
+
+
+@model(ground=False)
+def Gun_Chainsaw(m):
+    grip(m, -14)
+    m.box((-6, 0, 2), (30, 15, 18), PAINT, bevel=3)
+    m.cyl((-8, 9, 2), 6.5, 4, STEEL, "y", seg=12)
+    m.pipe([(-16, 0, 11), (-12, 0, 20), (4, 0, 20), (8, 0, 10)], 2, DARK, seg=6)
+    m.cyl((-14, -9, 6), 3, 12, STEEL, (0, -60, 0), seg=8)
+    m.box((34, 0, 1), (56, 2.4, 13), STEEL, bevel=0.8)
+    m.cyl((62, 0, 1), 6.5, 2.4, STEEL, "y", seg=12, bevel=0)
+    for i in range(10):
+        for z in (-6.6, 8.6):
+            m.box((12 + 5.4 * i, 0, z), (3.6, 4, 4), DARK, rot=(0, 25, 0), bevel=0.4)
+    for a in (-60, -20, 20, 60):
+        m.box((62 + 7.5 * cos(radians(a)), 0, 1 + 7.5 * sin(radians(a))), (3.6, 4, 4), DARK, rot=(0, -a, 0), bevel=0.4)
+
+
+@model(ground=False)
+def Gun_Prod(m):  # two jumper cable clamps on a pole
+    handle(m, -16, 32, 3.4, RUBBER)
+    m.box((34, 0, 0), (10, 24, 8), DARK, bevel=2)
+    for s, c in ((-1, RED), (1, BLACK)):
+        shell = Mat((0.7, 0.05, 0.03), wear=1.2) if s < 0 else DARK
+        for z in SIDES:
+            m.box((50, s * 9, z * 4), (26, 7, 3), BRASS, rot=(0, z * 8, 0), bevel=0.7)
+            for i in range(3):
+                m.cone((54 + 4 * i, s * 9, z * 2), 1.6, 3, PALE, (0, 0, 0) if z < 0 else (180, 0, 0), seg=4)
+        m.cyl((40, s * 9, 0), 5.5, 9, shell, "x", seg=10)
+        m.pipe([(34, s * 9, -3), (16, s * 10, -9), (-6, s * 4, -5)], 1.7, shell, seg=6)
+    m.ball((62, 0, 0), 9, CYAN, seg=8, rings=6)
+
+
+@model(ground=False)
+def Gun_Poker(m):
+    handle(m, -16, 6, 3.6, WOOD)
+    m.ring((-19, 0, 0), 5, 1.6, 2, BRASS, "y", seg=10)
+    m.cyl((26, 0, 0), 2.4, 42, DARK, "x", seg=8, bevel=0)
+    m.cyl((56, 0, 0), 2.6, 20, HOT, "x", seg=8, bevel=0)
+    m.cone((71, 0, 0), 3.4, 12, HOT, "x", seg=8)
+    m.pipe([(54, 0, 0), (60, 0, 8), (67, 0, 9)], 2, HOT, seg=6)
+    for x in (12, 18, 24):
+        m.ball((x, 0, 0), 7, STEEL, seg=8, rings=6)
+
+
+@model(ground=False)
+def Gun_Pan(m):  # a dented frying pan
+    handle(m, -16, 18, 3, WOOD)
+    m.box((21, 0, 0), (12, 5, 4), STEEL, bevel=1)
+    m.push((44, 0, 0), "y")
+    m.lathe((0, 0, 0), [(17, -3), (22, 5), (20.5, 5), (16, -1), (0.5, -1)], PAINT_DARK, seg=20)
+    m.cyl((0, 0, -3), 16, 2, BLACK, seg=20)
+    m.cyl((0, 0, 0), 6, 1.4, PAINT, seg=14)
+    m.pop()
+
+
+@model(ground=False)
+def Gun_Flail(m):  # a wrecking ball on a chain
+    handle(m, -16, 14, 3.4, PAINT)
+    for i in range(5):
+        m.ring((18 + 5.5 * i, 0, 0), 4, 1.4, 1.8, STEEL, "y" if i % 2 else "z", seg=8)
+    m.ball((58, 0, 0), 31, DARK, seg=16, rings=10)
+    m.ring((58, 0, 0), 16.5, 3, 5, HAZARD, "x", seg=16)
+    for i in range(12):
+        z = 1 - 2 * (i + 0.5) / 12
+        a = i * 2.39996
+        d = Vector((math.sqrt(1 - z * z) * cos(a), math.sqrt(1 - z * z) * sin(a), z))
+        m.cone(Vector((58, 0, 0)) + d * 18, 3.4, 8, PALE, d.to_track_quat("Z", "Y").to_matrix().to_4x4(), seg=5)
+
+
+@model(ground=False)
+def Gun_Mallet(m):  # a party cracker on a stick
+    handle(m, -18, 48, 3, WHITE)
+    for i in range(6):
+        m.ring((-10 + 10 * i, 0, 0), 3.5, 0.8, 4, Mat((0.8, 0.05, 0.25), wear=1.2), "x", seg=10)
+    m.cyl((54, 0, 0), 15, 40, PAINT, seg=16)
+    for s in SIDES:
+        m.ring((54, 0, s * 14), 16, 2.5, 5, BRASS, seg=16)
+        m.lathe((54, 0, s * 20), [(6, 0), (8, 5), (16, 13), (14, 14)], Mat((0.95, 0.75, 0.1), wear=1.2), None if s > 0 else (180, 0, 0), seg=12)
+    m.star((38.5, 0, 0), 9, 2, HOT, "x", points=6, inner=0.5)
+
+
+@model(ground=False)
+def Gun_Drill(m):
+    grip(m, -12)
+    m.cyl((-4, 0, 2), 11, 30, PAINT, "x", seg=14)
+    m.cyl((-21, 0, 2), 9, 5, DARK, "x", seg=14)
+    m.ring((13, 0, 2), 11, 4, 6, STEEL, "x", seg=14)
+    m.cyl((20, 0, 2), 6, 10, BRASS, "x", seg=12)
+    for i in range(7):
+        r = 9.5 - 1.25 * i
+        m.cyl((28 + 6 * i, 0, 2), r, 6.4, PALE if i % 2 else STEEL, (0, 90, 0), r2=r * 0.72, seg=10, bevel=0)
+    m.box((-4, 0, 14), (14, 5, 4), HAZARD, bevel=1)
+
+
+# ------------------------------------------------------------------ gadgets
+
+
+@model()
+def SentryBase(m):  # about 80 tall, the head sits at 88
+    for i in range(3):
+        a = 2 * pi * i / 3
+        m.pipe([(0, 0, 52), (24 * cos(a), 24 * sin(a), 26), (38 * cos(a), 38 * sin(a), 4)], 4, STEEL, seg=6)
+        m.box((40 * cos(a), 40 * sin(a), 3), (16, 12, 6), DARK, rot=(0, 0, math.degrees(a)), bevel=1.5)
+    m.cyl((0, 0, 62), 9, 30, DARK)
+    m.ring((0, 0, 54), 14, 5, 8, PAINT, seg=12)
+    m.cyl((0, 0, 77), 14, 5, STEEL, seg=12)
+
+
+@model(ground=False)
+def SentryHead(m):
+    m.box((0, 0, 0), (44, 34, 26), PAINT, taper=(0.85, 0.8), bevel=5)
+    m.box((-20, 0, 2), (12, 24, 18), DARK, bevel=3)
+    m.ball((20, 0, 5), 16, EYE)
+    for s in SIDES:
+        m.cyl((42, s * 11, -5), 4.2, 40, DARK, "x", seg=10)
+        m.ring((61, s * 11, -5), 6, 2.2, 5, STEEL, "x", seg=10)
+        m.box((-2, s * 20, 0), (24, 7, 14), PAINT_DARK, bevel=2)
+    m.pipe([(-12, 9, 12), (-14, 10, 30)], 1.3, STEEL, seg=5)
+    m.ball((-14, 10, 31), 6, HOT, seg=8, rings=6)
+
+
+@model()
+def Mine(m):  # a lunchbox nobody should open
+    m.box((0, 0, 9), (44, 32, 17), PAINT, bevel=4)
+    m.box((0, 0, 9), (45, 33, 3), DARK, bevel=1)
+    m.pipe([(0, -9, 17), (0, -7, 24), (0, 7, 24), (0, 9, 17)], 2, STEEL, seg=6)
+    m.cyl((12, 0, 18), 4.5, 4, RED, seg=10, bevel=0)
+    m.cyl((-12, 0, 18), 4.5, 4, EYE, seg=10, bevel=0)
+    for s in SIDES:
+        m.box((22, s * 9, 11), (3, 5, 8), BRASS, bevel=0.8)
+
+
+# ------------------------------------------------------------------ more evil clankers
+
+
+@model()
+def BanditBody(m):  # radius 42, height 110: a sack with somebody under it
+    m.box((0, 0, 48), (34, 38, 34), PAINT, taper=(0.9, 0.85), bevel=6)
+    m.ball((12, 0, 78), (38, 38, 32), PAINT_LIGHT, seg=14, rings=9)
+    m.box((24, 0, 81), (12, 36, 11), BLACK, bevel=2.5)                     # mask
+    for s in SIDES:
+        m.ball((29, s * 8, 81), 9, EYE, seg=10, rings=7)
+        m.pipe([(0, s * 20, 54), (-6, s * 27, 70), (-20, s * 16, 84)], 4, STEEL, seg=6)
+    m.lathe((8, 0, 91), [(17, 0), (18, 4), (13, 12), (3, 16)], DARK, seg=12)  # hat
+    sack = Mat((0.42, 0.26, 0.10), wear=1.2)
+    m.ball((-28, 0, 72), (50, 58, 56), sack, seg=14, rings=9)
+    m.cyl((-18, 0, 100), 8, 10, sack, (0, 20, 0), r2=12)
+    m.ring((-19, 0, 96), 10, 3, 4, BRASS, (0, 20, 0), seg=10)
+    m.gear((-53, 0, 72), 13, 4, Mat((1.0, 0.65, 0.05), glow=0.35), "x", teeth=8)
+    for i in range(4):
+        m.cyl((-30 + 9 * i, -14 + 9 * i, 101 - 2 * abs(i - 1)), 5, 5, Mat((1.0, 0.65, 0.05), glow=0.3), (30 * i, 40, 0), seg=6)
+
+
+@model()
+def SlinkerBody(m):  # radius 38, height 80: low, long and sharp
+    m.box((2, 0, 40), (62, 34, 20), PAINT, taper=(0.8, 0.5), bevel=4)
+    m.box((38, 0, 40), (28, 24, 13), PAINT_DARK, taper=(0.6, 0.5), bevel=3)
+    for s in SIDES:
+        m.ball((46, s * 7, 45), (13, 7, 5), EYE, seg=8, rings=6)
+        m.box((56, s * 8, 32), (26, 3, 6), PALE, rot=(0, 10, s * -10), taper=(0.4, 0.4), bevel=0.8)
+        m.box((-10, s * 18, 50), (44, 3, 18), PAINT_DARK, rot=(s * -35, 0, 0), taper=(0.5, 0.8), bevel=1)
+    for i in range(4):
+        m.box((20 - 14 * i, 0, 56 + 2 * i), (5, 3, 20), PAINT_LIGHT, rot=(0, -30, 0), taper=(0.2, 0.5), bevel=0.8)
+    m.pipe([(-28, 0, 42), (-44, 0, 54), (-48, 0, 72)], 3.5, DARK, seg=6)
+    m.cone((-48, 0, 77), 5, 14, EYE, seg=6)
+
+
+@model()
+def RiotBody(m):  # radius 62, height 140
+    m.box((-6, 0, 74), (52, 74, 52), PAINT, taper=(0.9, 0.95), bevel=7)
+    m.box((-6, 0, 48), (40, 58, 12), DARK, bevel=3)
+    m.dome((4, 0, 104), (50, 50, 34), PAINT_DARK)
+    m.box((24, 0, 111), (12, 40, 12), DARK, bevel=3)
+    m.box((30, 0, 111), (3, 34, 5), EYE, bevel=0)
+    m.box((4, 0, 138), (34, 6, 8), HAZARD, bevel=1.5)
+    for s in SIDES:
+        m.ball((-4, s * 44, 92), 34, PAINT_LIGHT, seg=12, rings=8)
+        m.pipe([(0, s * 46, 84), (18, s * 48, 66), (40, s * 30, 64)], 7, STEEL, seg=8)
+        m.cyl((-36, s * 18, 78), 9, 40, STEEL)
+        m.ball((-36, s * 18, 99), 12, RED, seg=8, rings=6)   # where to hit it
+
+
+@model(ground=False)
+def RiotShield(m):  # centre at the origin, facing forwards
+    m.poly((0, 0, 0), [(-46, 46), (46, 46), (50, 0), (38, -50), (-38, -50), (-50, 0)], 7, STEEL, bevel=2.5)
+    m.poly((4, 0, -10), [(-36, 24), (36, 24), (38, -4), (30, -30), (-30, -30), (-38, -4)], 6, PAINT, bevel=2)
+    m.box((3, 0, 28), (6, 58, 13), Mat((0.25, 0.6, 0.8), glow=0.3), bevel=1)
+    for i in range(4):
+        m.box((8, -27 + 18 * i, -10), (2, 8, 38), HAZARD, rot=(28, 0, 0), bevel=0.4)
+    m.bolts([(5, s * 42, z) for s in SIDES for z in (38, 0)], 3, BRASS, "x")
+
+
+@model()
+def OilerBody(m):  # radius 55, height 115: a leaking tanker
+    m.box((-2, 0, 26), (88, 56, 12), DARK, bevel=3)
+    m.cyl((-10, 0, 62), 32, 70, PAINT, "x", seg=18, bevel=6)
+    for x in (-34, -10, 14):
+        m.ring((x, 0, 62), 34, 4, 6, STEEL, "x", seg=18)
+    m.box((36, 0, 50), (24, 48, 36), PAINT_DARK, taper=(0.8, 0.9), bevel=4)
+    for s in SIDES:
+        m.ball((48, s * 12, 58), 15, EYE, seg=10, rings=7)
+        m.pipe([(-30, s * 24, 40), (-48, s * 26, 34), (-54, s * 20, 14)], 5, BRASS, seg=7)
+        m.ball((-54, s * 20, 10), 13, BLACK, seg=9, rings=6)
+    m.cyl((-8, 0, 98), 11, 12, STEEL)
+    m.lathe((-8, 0, 103), [(5, 0), (14, 12), (12, 12)], HAZARD, seg=12)
+    m.ball((-10, -31, 62), (24, 8, 24), BLACK, seg=10, rings=7)
+    m.pipe([(38, 0, 68), (52, 0, 74), (64, 0, 66)], 6, BRASS, seg=7)
+    m.ring((64, 0, 66), 9, 3, 6, DARK, (0, 120, 0), seg=10)
+
+
+@model()
+def LongshotBody(m):  # radius 45, height 150: a barrel on stilts
+    m.box((-4, 0, 60), (46, 42, 26), PAINT, taper=(0.8, 0.8), bevel=5)
+    m.cyl((-4, 0, 80), 10, 18, DARK)
+    m.box((-10, 0, 100), (54, 28, 26), PAINT, taper=(0.9, 0.85), bevel=5)
+    m.cyl((52, 0, 98), 6, 84, DARK, "x", seg=10)
+    for x in (26, 60):
+        m.ring((x, 0, 98), 9, 3.5, 7, STEEL, "x", seg=12)
+    m.box((92, 0, 98), (16, 18, 13), STEEL, bevel=3)
+    m.cyl((2, 0, 124), 12, 34, PAINT_DARK, "x", seg=14)
+    m.cyl((20, 0, 124), 13, 6, STEEL, "x", seg=14)
+    m.cyl((24, 0, 124), 9, 3, EYE, "x", seg=14, bevel=0)
+    m.box((-40, 0, 98), (14, 18, 22), DARK, bevel=3)
+    m.box((-42, 0, 118), (4, 26, 34), HAZARD, taper=(1, 0.2), bevel=1)
+
+
+@model()
+def HatchBody(m):  # radius 75, height 150: a garage on legs
+    m.box((-6, 0, 74), (116, 108, 70), PAINT, taper=(0.94, 0.9), bevel=8)
+    m.box((-6, 0, 116), (124, 116, 16), PAINT_DARK, taper=(0.7, 0.7), bevel=5)
+    m.box((-6, 0, 38), (100, 92, 10), DARK, bevel=3)
+    m.box((52, 0, 62), (8, 72, 46), BLACK, bevel=1)
+    for i in range(3):
+        m.box((57, 0, 80 - 9 * i), (4, 74, 7), STEEL, bevel=1)              # rolled up door
+    for s in SIDES:
+        m.box((54, s * 40, 62), (10, 8, 52), HAZARD, bevel=1.5)
+        m.ball((54, s * 24, 98), 17, EYE, seg=10, rings=7)
+        m.ball((55, s * 14, 48), 9, GREEN, seg=8, rings=6)
+        m.cyl((-40, s * 34, 132), 8, 34, STEEL)
+        m.box((-6, s * 53, 76), (70, 6, 34), PAINT_LIGHT, bevel=2)
+    m.cyl((8, 0, 130), 9, 14, RED, seg=10)
+
+
+@model(ground=False)
+def PinballBody(m):  # radius 50, centre at the origin
+    m.ball((0, 0, 0), 92, PAINT, seg=20, rings=14)
+    m.ring((0, 0, 0), 50, 8, 16, HAZARD, "y", seg=20)
+    for s in SIDES:
+        m.cyl((0, s * 44, 0), 20, 8, DARK, "y", seg=14)
+        m.cyl((0, s * 48, 0), 12, 4, EYE, "y", seg=14, bevel=0)
+    for i in range(8):
+        a = 2 * pi * i / 8
+        m.cone((50 * cos(a), 0, 50 * sin(a)), 7, 14, PALE, (0, 90 - math.degrees(a), 0), seg=6)
+        for s in SIDES:
+            m.ball((34 * cos(a), s * 29, 34 * sin(a)), 8, STEEL, seg=6, rings=5)
+
+
+# ------------------------------------------------------------------ more clankers
+
+
+@model(ground=False)
+def Char_Octave(m):  # a halo of spare arms and an organ on its back
+    for s in SIDES:
+        for i, z in enumerate((52, 68, 84)):
+            m.pipe([(-20, s * 20, z), (-28, s * (40 + 4 * i), z + 12), (-14, s * (52 + 4 * i), z + 4 + 6 * i)], 3.6, STEEL, seg=7)
+            m.ball((-12, s * (53 + 4 * i), z + 4 + 6 * i), 12, ACCENT, seg=9, rings=6)
+    for i, h in enumerate((30, 44, 56, 44, 30)):
+        m.cyl((-34, -20 + 10 * i, 66 + h / 2), 4.4, h, BRASS, seg=10)
+        m.cyl((-34, -20 + 10 * i, 66 + h), 3, 2, BLACK, seg=8, bevel=0)
+    m.box((-34, 0, 62), (14, 54, 14), WOOD, bevel=2)
+
+
+@model(ground=False)
+def Char_Knuckles(m):  # a boxer: big gloves, a headband
+    glove = Mat((0.70, 0.05, 0.03), wear=1.2)
+    for s in SIDES:
+        m.pipe([(0, s * 26, 74), (14, s * 42, 60), (32, s * 32, 74)], 5, STEEL, seg=7)
+        m.ball((40, s * 28, 80), (34, 30, 30), glove, seg=14, rings=9)
+        m.ball((36, s * 16, 86), 13, glove, seg=9, rings=6)
+        m.ring((24, s * 32, 72), 11, 4, 9, WHITE, (0, 60, s * -20), seg=12)
+    m.box((0, 0, 132), (54, 58, 9), ACCENT, bevel=2.5)
+    m.box((-34, 6, 122), (3, 9, 30), ACCENT, rot=(14, 18, 0), bevel=1)
+    m.box((-34, -7, 120), (3, 9, 34), ACCENT, rot=(-10, 14, 0), bevel=1)
+    m.ring((0, 0, 42), 30, 6, 10, BRASS, seg=18)
+    m.cyl((29, 0, 42), 11, 4, BRASS, "x", seg=14)
+
+
+@model(ground=False)
+def Char_Tinker(m):  # a hard hat with a lamp and a toolbox
+    m.dome((-2, 0, 138), (62, 60, 24), HAZARD)
+    m.cyl((4, 0, 138), 34, 4, HAZARD, seg=20)
+    m.box((-2, 0, 159), (46, 8, 6), PAINT_LIGHT, bevel=1.5)
+    m.cyl((30, 0, 148), 8, 8, STEEL, "x", seg=12)
+    m.cyl((35, 0, 148), 6, 3, CYAN, "x", seg=12, bevel=0)
+    m.box((-40, 0, 70), (28, 56, 34), Mat((0.62, 0.05, 0.03), wear=1.4), bevel=3)
+    m.pipe([(-40, -14, 87), (-40, -12, 98), (-40, 12, 98), (-40, 14, 87)], 2.6, STEEL, seg=6)
+    m.box((-40, 22, 98), (5, 6, 40), STEEL, rot=(-12, 0, 0), bevel=1.2)
+    m.ring((-40, 27, 120), 9, 3.4, 5, STEEL, "x", seg=10)
+    m.pipe([(28, 20, 60), (40, 24, 66), (50, 18, 78)], 2.6, BRASS, seg=6)
+    m.ball((51, 17, 80), 8, CYAN, seg=8, rings=6)
+
+
+@model(ground=False)
+def Char_Gambit(m):  # a top hat, cards and a dice
+    m.cyl((-2, 0, 145), 32, 4, DARK, seg=20)
+    m.cyl((-2, 0, 162), 20, 32, DARK, r2=23, seg=18)
+    m.ring((-2, 0, 151), 22, 3, 8, ACCENT, seg=18)
+    m.box((20, 7, 160), (1.5, 13, 18), WHITE, rot=(14, 0, 0), bevel=0.5)
+    m.box((21.2, 7, 160), (1, 5, 5), RED, rot=(59, 0, 0), bevel=0)
+    m.box((-38, 0, 72), (32, 34, 34), WHITE, rot=(0, 0, 0), bevel=4)
+    for y, z in ((-9, -9), (9, 9), (0, 0), (9, -9), (-9, 9)):
+        m.cyl((-54.5, y, 72 + z), 3.4, 1.5, BLACK, "x", seg=10, bevel=0)
+    m.box((27, 0, 94), (7, 12, 10), ACCENT, bevel=2)
+    for s in SIDES:
+        m.box((27, s * 11, 94), (6, 14, 13), ACCENT, rot=(s * 12, 0, 0), bevel=2)
+
+
+@model(ground=False)
+def Char_Matchbox(m):  # a box of matches on its back, one lit
+    m.box((-40, 0, 74), (26, 54, 40), Mat((0.75, 0.55, 0.12), wear=1.2), bevel=2)
+    m.box((-40, 0, 92), (20, 48, 12), WOOD, bevel=1)
+    m.box((-54, 0, 74), (2, 30, 24), PAINT, bevel=0.5)
+    for s in SIDES:
+        m.box((-40, s * 28, 74), (22, 2, 30), Mat((0.16, 0.05, 0.04)), bevel=0.4)
+    for i in range(6):
+        y = -20 + 8 * i
+        tall = 34 + 7 * (i % 3)
+        m.box((-40, y, 90 + tall / 2), (4, 4, tall), Mat((0.55, 0.40, 0.20)), rot=(4 * (i - 2.5) / 2.5, 0, 0), bevel=0.6)
+        m.ball((-40, y * 1.15, 92 + tall), 9, HOT if i == 2 else Mat((0.7, 0.05, 0.03)), seg=8, rings=6)
+    m.cone((-40, -4.6, 148), 7, 20, HOT, seg=8)
+    m.box((0, 0, 147), (30, 30, 8), Mat((0.7, 0.05, 0.03), wear=1.2), bevel=3)
+    m.box((26, 0, 60), (4, 26, 26), Mat((0.75, 0.55, 0.12), wear=1.2), bevel=1)
+
+
+# ------------------------------------------------------------------ pictures for items that do something special
+
+GOLD = Mat((0.95, 0.60, 0.06), metal=0.5, wear=1.5)
+
+
+@picture
+def Stat_Bandits(m):  # a wanted poster
+    m.box((0, 0, 0), (3, 48, 64), Mat((0.62, 0.45, 0.22), wear=1.1), rot=(5, 0, 0), bevel=1)
+    m.ball((3, 0, -2), (9, 28, 28), DARK, seg=14, rings=9)
+    m.box((8, 0, 2), (4, 26, 8), BLACK, bevel=1)
+    for s in SIDES:
+        m.ball((10, s * 6, 2), 6, HOT, seg=8, rings=6)
+    m.box((3, 0, 24), (2, 36, 7), Mat((0.5, 0.05, 0.03)), bevel=0.5)
+    m.box((3, 0, -25), (2, 26, 5), GOLD, bevel=0.5)
+
+
+@picture
+def Stat_StartHurt(m):  # a paper sign with a boot print
+    m.box((0, 0, 0), (3, 60, 48), WHITE, rot=(-7, 0, 0), bevel=1)
+    m.box((3, -3, 8), (3, 18, 20), RUST, rot=(-20, 0, 0), bevel=4)
+    m.box((3, 4, -13), (3, 14, 11), RUST, rot=(-20, 0, 0), bevel=3)
+    for s in SIDES:
+        m.box((3, s * 25, 21), (2, 12, 6), HAZARD, rot=(s * -40, 0, 0), bevel=0.4)
+
+
+@picture
+def Stat_Interest(m):  # a jar of coins
+    m.lathe((0, 0, -30), [(20, 0), (25, 5), (25, 38), (18, 46), (18, 52)], Mat((0.30, 0.55, 0.62), wear=1.2), seg=18)
+    m.cyl((0, 0, 25), 21, 8, GOLD, seg=18)
+    for i in range(7):
+        m.cyl((26, -15 + 5 * i, -20 + 9 * (i * 3 % 4)), 7, 3, GOLD, (20 * i, 80, 0), seg=12)
+
+
+@picture
+def Stat_Sentry(m):
+    blue = Mat((0.12, 0.42, 0.65), wear=1.3)
+    m.box((0, 0, 10), (34, 36, 26), blue, bevel=5)
+    m.ball((17, 0, 14), 17, CYAN)
+    for s in SIDES:
+        m.cyl((28, s * 12, 3), 4.5, 34, DARK, "x")
+        m.pipe([(0, s * 4, -4), (0, s * 26, -38)], 4, STEEL, seg=6)
+    m.pipe([(0, 0, -4), (22, 0, -38)], 4, STEEL, seg=6)
+
+
+@picture
+def Stat_Mines(m):
+    m.box((0, 0, -5), (32, 56, 32), Mat((0.75, 0.15, 0.06), wear=1.3), bevel=5)
+    m.box((0, 0, -3), (34, 58, 4), DARK, bevel=1)
+    m.pipe([(0, -14, 11), (0, -12, 25), (0, 12, 25), (0, 14, 11)], 3.4, STEEL, seg=6)
+    for s in SIDES:
+        m.cyl((17, s * 13, 4), 5, 3, GREEN if s < 0 else RED, "x", seg=10, bevel=0)
+
+
+@picture
+def Stat_Orbit(m):
+    m.ball((0, 0, 0), 22, Mat((0.9, 0.4, 0.05), wear=1.2))
+    m.ring((0, 0, 0), 34, 2, 3, STEEL, (20, 40, 0), seg=28)
+    for s in SIDES:
+        m.star((0, s * 32, s * 8), 16, 3, PALE, "x", points=10, inner=0.7)
+
+
+@picture
+def Stat_Rage(m):  # a boiling gauge
+    m.cyl((0, 0, 0), 32, 12, DARK, "x", seg=24)
+    m.cyl((6, 0, 0), 27, 4, WHITE, "x", seg=24)
+    m.ring((6, 0, 0), 33, 5, 8, Mat((0.85, 0.12, 0.04), wear=1.3), "x", seg=24)
+    for i in range(7):
+        a = radians(210 - 40 * i)
+        m.box((9, 21 * cos(a), 21 * sin(a)), (2, 4, 4), RED if i > 4 else DARK, bevel=0)
+    m.box((10, 8, 5), (3, 26, 4), RED, rot=(32, 0, 0), bevel=0.5)
+    m.cyl((11, 0, 0), 5, 4, BRASS, "x", seg=10)
+
+
+@picture
+def Stat_Steady(m):  # a parking brake
+    m.box((0, 0, -26), (34, 42, 12), DARK, bevel=3)
+    m.push((0, -8, -20), (-24, 0, 0))
+    m.cyl((0, 0, 20), 5, 40, STEEL)
+    m.cyl((0, 0, 46), 8.5, 26, RUBBER)
+    m.cyl((0, 0, 61), 5, 7, RED)
+    m.pop()
+    m.cyl((18, 8, -24), 5, 3, HOT, "x", bevel=0)
+
+
+@picture
+def Stat_Bubble(m):
+    b = Mat((0.45, 0.75, 1.0), glow=0.12, wear=1.2)
+    m.box((-4, 0, 0), (5, 58, 58), Mat((0.25, 0.45, 0.65)), rot=(6, 0, 0), bevel=2)
+    for y in range(4):
+        for z in range(4):
+            m.ball((2, -21 + 14 * y, -21 + 14 * z), (12, 13, 13), b, seg=10, rings=7)
+
+
+@picture
+def Stat_Kits(m):  # a magnet holding a plaster
+    red = Mat((0.80, 0.06, 0.03), wear=1.2)
+    m.pipe([(0, -20, -26), (0, -20, 4), (0, -10, 20), (0, 10, 20), (0, 20, 4), (0, 20, -26)], 9, red, seg=10)
+    for s in SIDES:
+        m.cyl((0, s * 20, -30), 9.5, 12, PALE)
+    m.box((14, 0, -2), (10, 30, 30), WHITE, bevel=3)
+    for size in ((3, 20, 7), (3, 7, 20)):
+        m.box((20, 0, -2), size, Mat((0.1, 0.8, 0.25)), bevel=0.4)
+
+
+@picture
+def Stat_Ignite(m):
+    for i, a in enumerate((-24, 0, 24)):
+        m.push((0, 0, -30), (a, 0, 0))
+        m.box((0, 0, 24), (6, 6, 48), Mat((0.62, 0.45, 0.22)), bevel=0.8)
+        m.ball((0, 0, 50), 12, Mat((0.7, 0.05, 0.03)) if i != 1 else HOT, seg=10, rings=7)
+        if i == 1:
+            m.lathe((0, 0, 46), [(2, 0), (11, 8), (8, 20), (1, 34)], HOT, seg=10)
+        m.pop()
+
+
+@picture
+def Stat_FreeReroll(m):  # a dice
+    m.push(rot=(22, 20, 30))
+    m.box((0, 0, 0), (42, 42, 42), WHITE, bevel=6)
+    for y, z in ((-11, -11), (11, 11), (0, 0), (-11, 11), (11, -11)):
+        m.cyl((21, y, z), 4.4, 1.6, Mat((0.75, 0.05, 0.03)), "x", seg=10, bevel=0)
+    for x, y in ((-10, -10), (10, 10)):
+        m.cyl((x, y, 21), 4.4, 1.6, Mat((0.75, 0.05, 0.03)), seg=10, bevel=0)
+    m.cyl((0, 21, 0), 5.5, 1.6, Mat((0.75, 0.05, 0.03)), "y", seg=10, bevel=0)
+    m.pop()
+
+
+@picture
+def Stat_Discount(m):  # a price tag
+    m.poly((0, 0, 0), [(-34, 20), (14, 20), (32, 0), (14, -20), (-34, -20)], 6, Mat((0.95, 0.45, 0.05), wear=1.2), rot=(-18, 0, 0), bevel=1.5)
+    m.push(rot=(-18, 0, 0))
+    m.ring((3, 17, 0), 6, 2.4, 4, STEEL, "x", seg=12)
+    m.box((4, -12, 0), (3, 30, 4), WHITE, rot=(48, 0, 0), bevel=0.4)
+    for s in SIDES:
+        m.ring((4, -12 + s * 9, s * 7), 6, 2.4, 3, WHITE, "x", seg=12)
+    m.pop()
+
+
+@picture
+def Stat_Learning(m):  # a book with a cap on top
+    m.push(rot=(0, 0, 28))
+    m.box((0, 0, -16), (44, 56, 15), Mat((0.10, 0.25, 0.55), wear=1.4), bevel=2)
+    m.box((3, 0, -16), (44, 52, 10), WHITE, bevel=0.6)
+    m.cyl((0, 0, 0), 15, 14, DARK, seg=14)
+    m.box((0, 0, 11), (46, 46, 4), DARK, rot=(0, 0, 45), bevel=1)
+    m.pipe([(0, 0, 14), (18, 12, 14), (22, 16, -4)], 1.4, GOLD, seg=5)
+    m.ball((22, 16, -7), 7, GOLD, seg=8, rings=6)
+    m.pop()
+
+
+@picture
+def Stat_BigGame(m):  # a crown in the crosshairs
+    m.ring((0, 0, 0), 34, 4, 6, RED, "x", seg=26)
+    for i in range(4):
+        m.push(rot=(90 * i, 0, 0))
+        m.box((0, 0, 34), (6, 5, 14), PALE, bevel=0.6)
+        m.pop()
+    m.poly((6, 0, 0), [(-19, -12), (19, -12), (22, 14), (9, 2), (0, 18), (-9, 2), (-22, 14)], 9, GOLD, bevel=1.5)
+
+
+@picture
+def Stat_Gadget(m):  # a remote control
+    m.box((0, 0, -6), (12, 32, 58), DARK, rot=(10, 0, 0), bevel=4)
+    m.push((7, 0, -6), (10, 0, 0))
+    m.cyl((0, 0, 17), 7, 4, RED, "x", seg=12, bevel=0)
+    for i in range(3):
+        for s in SIDES:
+            m.box((0, s * 7, 3 - 11 * i), (4, 9, 7), CYAN if i == 1 else PALE, bevel=1)
+    m.pop()
+    m.pipe([(0, -14, 22), (0, -22, 42)], 1.8, STEEL, seg=5)
+    m.ball((0, -22, 43), 7, HOT, seg=8, rings=6)

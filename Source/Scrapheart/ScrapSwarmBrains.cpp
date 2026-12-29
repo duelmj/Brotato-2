@@ -84,13 +84,14 @@ void AScrapSwarm::TickEnemies(float Dt)
 		E.Lunge = FMath::Max(0.f, E.Lunge - Dt * 4.f);
 
 		Think(E, D, Dt);
+		if (E.SlowTime > 0.f) { E.SlowTime -= Dt; E.Vel *= D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.8f : 0.5f; }
 		if (E.HasteTime > 0.f) { E.HasteTime -= Dt; E.Vel *= 1.4f; }
 		E.Knock *= FMath::Exp(-7.f * Dt);
 		E.Pos += (E.Vel + E.Knock) * FVector(1, 1, 0) * Dt;
 		if (D.Hover > 0.f) E.Pos.Z = D.Hover * FMath::Min(1.f, E.Age * 2.f) + FMath::Sin(E.Age * 3.f + E.Uid) * 14.f;
 
 		const float Dist = FVector::Dist2D(E.Pos, PlayerPos);
-		if (!E.bSpent && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && Feet < E.Pos.Z + HeightOf(E) && Head > E.Pos.Z && E.AttackCooldown <= 0.f)
+		if (!E.bSpent && D.Brain != EScrapBrain::Runner && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && Feet < E.Pos.Z + HeightOf(E) && Head > E.Pos.Z && E.AttackCooldown <= 0.f)
 		{
 			E.AttackCooldown = B.EnemyAttackCooldown;
 			E.Lunge = 1.f;
@@ -179,7 +180,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		E.Charge = 0.f;
 		return true;
 	};
-	E.Yaw = FMath::FixedTurn(E.Yaw, Dir.Rotation().Yaw, 540.f * Dt);
+	E.Yaw = FMath::FixedTurn(E.Yaw, Dir.Rotation().Yaw, (D.Brain == EScrapBrain::Guard ? 75.f : D.Brain == EScrapBrain::Runner || D.Brain == EScrapBrain::Roller ? 0.f : 540.f) * Dt);
 
 	switch (D.Brain)
 	{
@@ -287,6 +288,106 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 			}
 		}
 		break;
+
+	case EScrapBrain::Guard: // slow to turn, so run round it
+		E.Vel = Chase;
+		E.Charge = FMath::Max(0.f, E.Charge - Dt * 5.f);
+		break;
+
+	case EScrapBrain::Runner: // flees, and slips away with the bolts after a while
+	{
+		const float Edge = UScrapBalance::Get().ArenaHalfSize - 380.f;
+		// Away from the player, along the walls instead of into them.
+		FVector Way = Dist < D.PreferredRange ? -Dir * 1.2f : -Dir * 0.3f;
+		Way += Side * Hand * (0.7f + 0.5f * FMath::Sin(E.Age * 1.7f + E.Uid));
+		if (FMath::Abs(E.Pos.X) > Edge) Way.X -= FMath::Sign(E.Pos.X) * 2.4f * (FMath::Abs(E.Pos.X) - Edge) / 300.f;
+		if (FMath::Abs(E.Pos.Y) > Edge) Way.Y -= FMath::Sign(E.Pos.Y) * 2.4f * (FMath::Abs(E.Pos.Y) - Edge) / 300.f;
+		E.Aim = FMath::VInterpNormalRotationTo(E.Aim, Way.GetSafeNormal2D(), Dt, 260.f);
+		E.Vel = E.Aim * E.Speed * (Dist < D.PreferredRange ? 1.f : 0.55f);
+		E.Yaw = E.Aim.Rotation().Yaw;
+		if (E.Age > D.AttackInterval)
+		{
+			E.bSpent = true;
+			Pop(EnemyCenter(E) + FVector(0, 0, 90), TEXT("GOT AWAY!"), FLinearColor(0.8f, 0.8f, 0.8f), 1.6f);
+			Puff(EnemyCenter(E), 6, 200.f, 60.f);
+		}
+		break;
+	}
+
+	case EScrapBrain::Cloaker: // unseen until it is close, then darts in
+		E.Vel = Chase * (E.bHidden ? 0.9f : 1.35f);
+		if (Dist < D.PreferredRange || E.Flash > 0.f) { if (E.bHidden) { AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 0.8f, 1.6f); Puff(EnemyCenter(E), 3, 120.f, 40.f); } E.bHidden = false; E.Timer = 2.5f; }
+		else if (E.Timer <= 0.f) E.bHidden = true;
+		break;
+
+	case EScrapBrain::Oiler: // circles, and leaves slippery floor behind it
+		E.Vel = KeepAway(D.PreferredRange) * 1.1f;
+		if (Windup(0.5f))
+		{
+			E.Lunge = 1.f;
+			if (Puddles.Num() >= 24) Puddles.RemoveAt(0);
+			const FVector At = E.Pos + Dir * FMath::Min(Dist * 0.6f, 420.f);
+			Puddles.Add({ FVector(At.X, At.Y, 0), D.BlastRadius * E.Scale, 0.f, FMath::FRand() });
+			Puff(At + FVector(0, 0, 25), 3, 150.f, 45.f, FLinearColor(0.02f, 0.015f, 0.02f));
+			ShootAtPlayer(E, D.ShotSpeed, 6.f);
+		}
+		break;
+
+	case EScrapBrain::Sniper: // a red line shows the shot before it comes
+		if (E.State == 0)
+		{
+			E.Vel = KeepAway(D.PreferredRange);
+			E.Charge = 0.f;
+			if (E.Timer <= 0.f && Dist < D.PreferredRange * 1.35f) { E.State = 1; E.StateTime = 0.f; AScrapAudio::PlayAt(this, "Beep", E.Pos, 1.4f, 0.7f); }
+		}
+		else
+		{
+			E.Vel = FVector::ZeroVector;
+			E.Charge = FMath::Min(1.f, E.StateTime / 1.2f);
+			// It stops following just before the shot, which is the moment to step aside.
+			if (E.StateTime < 0.85f) E.Aim = (Player->GetActorLocation() - EnemyCenter(E)).GetSafeNormal();
+			E.Yaw = E.Aim.Rotation().Yaw;
+			if (E.StateTime > 1.2f)
+			{
+				AddHostileShot(EnemyCenter(E) + E.Aim * RadiusOf(E), E.Aim * D.ShotSpeed, E.Damage, 20.f);
+				E.State = 0;
+				E.Lunge = 1.f;
+				E.Timer = D.AttackInterval * FMath::FRandRange(0.9f, 1.2f);
+			}
+		}
+		break;
+
+	case EScrapBrain::Spawner: // a walking garage
+		E.Vel = KeepAway(D.PreferredRange) * (E.Charge > 0.f ? 0.2f : 1.f);
+		if (Windup(0.9f))
+		{
+			E.Lunge = 1.f;
+			AScrapAudio::PlayAt(this, "Spawn", E.Pos, 1.5f, 0.7f);
+			const int32 Type = UScrapBalance::Get().FindEnemyIndex("Skitter");
+			for (int32 i = 0; i < 3 && Type != INDEX_NONE; ++i) SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, Dir.Rotation().Yaw + 40.f * (i - 1), 0).Vector() * (RadiusOf(E) + 45.f));
+		}
+		break;
+
+	case EScrapBrain::Roller: // never stops, and bounces off the walls
+	{
+		if (E.State == 0) { E.State = 1; E.Aim = Dir; }
+		const float Wall = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E) * 0.8f - 2.f;
+		const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
+		if (bX || bY)
+		{
+			if (bX) E.Aim.X *= -1.f;
+			if (bY) E.Aim.Y *= -1.f;
+			E.Aim = (E.Aim + Dir * 0.55f).GetSafeNormal2D();
+			if (bX) E.Aim.X = -FMath::Sign(E.Pos.X) * FMath::Max(0.2, FMath::Abs(E.Aim.X));
+			if (bY) E.Aim.Y = -FMath::Sign(E.Pos.Y) * FMath::Max(0.2, FMath::Abs(E.Aim.Y));
+			E.Aim = E.Aim.GetSafeNormal2D();
+			E.Lunge = 0.5f;
+			Burst(EnemyCenter(E), FLinearColor(1.f, 0.6f, 0.15f), 3, 300.f, 3.f);
+		}
+		E.Yaw = E.Aim.Rotation().Yaw;
+		E.Vel = E.Aim * E.Speed;
+		break;
+	}
 
 	case EScrapBrain::Boss:
 		ThinkBoss(E, D, Dt, Dir, Dist);

@@ -6,11 +6,15 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 
 - Play each run in first person or overhead
 - 5 specials that charge as you deal damage
-- 8 clankers, 10 weapons with 4 tiers each, 46 items and 12 upgrades
-- 10 kinds of evil clanker, mini bosses and a boss
+- 13 clankers, 28 weapons with 4 tiers each, 91 items and 12 upgrades
+- Guns and hand weapons in nine sets: hold several from one set and you get its bonus while you do
+- Octave can carry 12 weapons, but each one costs some damage and speed
+- 17 kinds of evil clanker, mini bosses and a boss. Six kinds only join from difficulty 2 on
+- Bolt Bandits: rare thieves that run away with a sack of bolts. Catch one for a big payout
+- Items that build sentries, drop mines, circle you with blades, pay interest and more
 - Level ups from kills: pick one of three small upgrades
 - Endless after round 20, and a Never Ending mode with one big shop and one fight
-- Five difficulties for the 20 round mode, each with its own records. Harder ones add four named mini bosses, falling scrap, end-of-round rushes and a furious boss
+- Five difficulties for the 20 round mode, each with its own records. Harder ones add new enemies, four named mini bosses, falling scrap, end-of-round rushes and a furious boss
 - An achievements screen with best runs, high scores and longest times for each mode and view
 
 ## Controls
@@ -29,9 +33,9 @@ These are the normal controls. You can change them all under Settings, Change co
 
 In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. In the shop, X rerolls, Y combines and Menu starts the next round.
 
-You choose the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, item, upgrade, special and enemy.
+You choose the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, upgrade, special and enemy.
 
-The pause menu has a Cheats page: unlimited money and health, rapid fire, any level, any item and every stat. Enabling cheats means that run no longer counts towards your best rounds or wins. The same goes for continuing after you lose.
+The pause menu has a Cheats page: unlimited money and health, rapid fire, any level, any item, every stat and your clanker's level. Enabling cheats means that run no longer counts towards your best rounds or wins. The same goes for continuing after you lose.
 
 ## Building it yourself
 

@@ -41,6 +41,9 @@ struct FScrapEnemy
 	float BurnTick = 0.f;
 	float BeepIn = 0.f;
 	float HasteTime = 0.f; // hurried along by a Foreman
+	float SlowTime = 0.f; // chilled or tripped by a weapon
+	float BladeWait = 0.f; // until a circling blade can cut it again
+	bool bHidden = false; // a Slinker you cannot see yet
 	bool bAngered = false;
 	bool bElite = false;
 	bool bSpent = false; // removed itself, with no reward
@@ -59,6 +62,9 @@ struct FScrapShot
 	float Homing = 0.f;
 	int32 Chains = 0;
 	int32 PierceLeft = 0;
+	int32 BouncesLeft = 0;
+	float Slow = 0.f;
+	float Speed = 0.f; // kept, so a bounce can turn it
 	bool bCrit = false;
 	EScrapGunShape Shape = EScrapGunShape::Rifle;
 	FLinearColor Color = FLinearColor::White;
@@ -127,6 +133,23 @@ struct FScrapPuff { FVector Pos, Vel; float Size = 40.f; float Age = 0.f; float 
 struct FScrapWave { FVector Pos; float Radius = 200.f; float Age = 0.f; FLinearColor Color; };
 struct FScrapScorch { FVector Pos; float Radius = 100.f; float Age = 0.f; float Turn = 0.f; };
 
+/** The bright trail of a hand weapon. */
+struct FScrapSlash
+{
+	FVector Pos;
+	float Yaw = 0.f;
+	float Reach = 200.f;
+	float Arc = 120.f;
+	float Age = 0.f;
+	FLinearColor Color;
+	EScrapMelee Kind = EScrapMelee::Swing;
+	bool bLeft = false;
+};
+struct FScrapSentry { FVector Pos; float Yaw = 0.f; float Wait = 0.f; float Recoil = 0.f; };
+struct FScrapMine { FVector Pos; float Age = 0.f; };
+/** Oil on the floor. It slows you, never the machines. */
+struct FScrapPuddle { FVector Pos; float Radius = 120.f; float Age = 0.f; float Turn = 0.f; };
+
 struct FScrapMarker
 {
 	FVector Pos;
@@ -165,6 +188,13 @@ public:
 	void SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool bElite);
 	void DestroyAllEnemies();
 	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale);
+	/** One blow with a hand weapon. Hits everything in reach at once. */
+	void Strike(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float Reach);
+	/** 1 normally, less while the player stands in oil. */
+	float GetPlayerSlow() const;
+	const TArray<FScrapSentry>& GetSentries() const { return Sentries; }
+	const TArray<FScrapMine>& GetMines() const { return Mines; }
+	int32 BanditsCaught = 0; // for tests
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);
 	void Puff(const FVector& Pos, int32 Count, float Force, float Size, const FLinearColor& Color = FLinearColor(0.085f, 0.075f, 0.075f));
 	void Shockwave(const FVector& Pos, float Radius, const FLinearColor& Color);
@@ -236,6 +266,11 @@ private:
 	void TickShots(float Dt);
 	void TickHazards(float Dt);
 	void TickDrops(float Dt);
+	void TickGadgets(float Dt);
+	void DrawGadgets();
+	float GadgetDamage(float Base, float PerRound) const;
+	/** Fire, slowing and other things that come with a hit. */
+	void AddHitEffects(FScrapEnemy& E, float Burn, float Slow, float Damage);
 	void TickEffects(float Dt);
 	int32 FindByUid(uint32 Uid) const;
 	void Explode(const FScrapBlast& Blast);
@@ -271,6 +306,14 @@ private:
 	TArray<FScrapPuff> Puffs;
 	TArray<FScrapWave> Waves;
 	TArray<FScrapScorch> Scorches;
+	TArray<FScrapSlash> Slashes;
+	TArray<FScrapSentry> Sentries;
+	TArray<FScrapMine> Mines;
+	TArray<FScrapPuddle> Puddles;
+	float MineIn = 0.f;
+	float OrbitTurn = 0.f;
+	static constexpr float PuddleSeconds = 7.f;
+	static constexpr float OrbitRadius = 185.f;
 	FVector CameraPos = FVector::ZeroVector;
 	int32 BoltStreak = 0;
 	float BoltStreakTime = 0.f;

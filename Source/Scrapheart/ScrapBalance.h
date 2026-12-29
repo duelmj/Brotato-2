@@ -49,6 +49,9 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float PriceGrowthPerRound = 0.12f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float WeaponSellFraction = 0.4f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopWeaponChance = 0.25f;
+	/** The shops after the first few rounds always show at least this many weapons. */
+	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 EarlyShops = 3;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 EarlyShopWeapons = 2;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopUpgradeChance = 0.35f;
 	/** Chance for each card to offer a special, until one is owned. */
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopSpecialChance = 0.12f;
@@ -83,6 +86,26 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceMin = 1.f;
 
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapWeaponDef> Weapons;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapSetDef> Sets;
+	const FScrapSetDef* FindSet(FName Id) const { return Sets.FindByPredicate([Id](const FScrapSetDef& D) { return D.Id == Id; }); }
+
+	/** Bolt Bandits: chance for one to visit a round, from this round on. */
+	UPROPERTY(config, EditAnywhere, Category = "Bandits") FName BanditEnemy = "Bandit";
+	UPROPERTY(config, EditAnywhere, Category = "Bandits") float BanditChance = 0.15f;
+	UPROPERTY(config, EditAnywhere, Category = "Bandits") int32 BanditFromRound = 2;
+	UPROPERTY(config, EditAnywhere, Category = "Bandits") float BanditBoltsPerRound = 1.5f;
+
+	/** Damage in round 1, and what each round adds. */
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryDamage = 6.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryDamagePerRound = 2.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryCooldown = 0.7f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryRange = 1100.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineDamage = 18.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineDamagePerRound = 7.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineSeconds = 5.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamage = 5.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamagePerRound = 2.2f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") int32 InterestMax = 40;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapItemDef> Items;
 	/** Small buffs offered on a level up. */
 	UPROPERTY(config, EditAnywhere, Category = "Levels") TArray<FScrapStatMod> LevelUps;

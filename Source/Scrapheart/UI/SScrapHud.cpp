@@ -100,7 +100,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	for (const FScrapEnemy& E : Swarm.GetEnemies())
 	{
 		FVector2D At;
-		if (E.HP >= E.MaxHP || B.Enemies[E.Type].Brain == EScrapBrain::Boss || !ToScreen(E.Pos + FVector(0, 0, Swarm.HeightOf(E) + 25.f), At)) continue;
+		if (E.bHidden || E.HP >= E.MaxHP || B.Enemies[E.Type].Brain == EScrapBrain::Boss || !ToScreen(E.Pos + FVector(0, 0, Swarm.HeightOf(E) + 25.f), At)) continue;
 		const float Half = E.bElite ? 42.f : 22.f;
 		P.Box(At - FVector2D(Half + 1, 3), FVector2D(Half * 2 + 2, 7), FLinearColor(0, 0, 0, 0.7f));
 		P.Box(At - FVector2D(Half, 2), FVector2D(Half * 2 * FMath::Clamp(E.HP / E.MaxHP, 0.f, 1.f), 5), E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Orange);
@@ -125,6 +125,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), Fill > 0.5f ? ScrapStyle::Teal : Fill > 0.3f ? ScrapStyle::Orange : ScrapStyle::Red);
 	++P.Layer;
 	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Run.HP), FMath::RoundToInt(Run.GetMaxHP())), FVector2D(206, 40), 17, ScrapStyle::Cream, 0.5f);
+	if (Run.Bubbles > 0) P.Text(FString::Printf(TEXT("Blocks %d"), Run.Bubbles), FVector2D(392, 42), 17, FLinearColor(0.6f, 0.8f, 1.f));
 	// Kills fill the level bar.
 	P.Box(FVector2D(32, 78), FVector2D(348, 12), ScrapStyle::Panel);
 	P.Box(FVector2D(38, 80), FVector2D(336 * FMath::Clamp(Run.XP / Run.GetXPNeeded(), 0.f, 1.f), 8), ScrapStyle::Green);
@@ -243,7 +244,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 			P.Box(Center + V - FVector2D(S, S) * 0.5f, FVector2D(S, S), Color);
 		};
 		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, D.bRepair ? ScrapStyle::Green : ScrapStyle::Gold, D.bRepair ? 8 : 4);
-		for (const FScrapEnemy& E : Swarm.GetEnemies()) Dot(E.Pos, E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Red, FMath::Clamp(Swarm.RadiusOf(E) * 0.14f, 5.f, 18.f));
+		for (const FScrapEnemy& E : Swarm.GetEnemies()) if (!E.bHidden) Dot(E.Pos, B.Enemies[E.Type].Brain == EScrapBrain::Runner ? ScrapStyle::Gold : E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Red, FMath::Clamp(Swarm.RadiusOf(E) * 0.14f, 5.f, 18.f));
 		P.Box(Center - FVector2D(4, 4), FVector2D(8, 8), ScrapStyle::Teal, 45.f);
 	}
 	return P.Layer;

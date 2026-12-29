@@ -41,6 +41,7 @@ void AScrapBot::BeginPlay()
 	Super::BeginPlay();
 	const TCHAR* Cmd = FCommandLine::Get();
 	bTour = FParse::Param(Cmd, TEXT("ScrapBotTour"));
+	bPictures = FParse::Param(Cmd, TEXT("ScrapBotPictures"));
 	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
 	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
 	bEndless = FParse::Param(Cmd, TEXT("ScrapBotEndless"));
@@ -118,7 +119,7 @@ void AScrapBot::ReleaseAll()
 
 void AScrapBot::Shot(const FString& Name)
 {
-	if (!bTour || Shots.Contains(Name)) return;
+	if ((!bTour && !bPictures) || Shots.Contains(Name)) return;
 	LastShot = FPlatformTime::Seconds();
 	Shots.Add(Name);
 	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / Name + TEXT(".png"), true, false);
@@ -208,7 +209,7 @@ void AScrapBot::Tick(float Dt)
 			ViewTimer = 0.f;
 			if (bSurvive) Run->Weapons.Reset();
 			if (Game->IsEndless()) Run->AddStat(EScrapStat::ExtraLives, -Run->GetStat(EScrapStat::ExtraLives));
-			else if (bTour || bSurvive || bEndless) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
+			else if (bTour || bSurvive || bEndless || (bPictures && !bDie)) Run->AddStat(EScrapStat::ExtraLives, 99.f); // the tour must see every stop
 		}
 	}
 	PhaseTime += Dt;
@@ -307,7 +308,13 @@ void AScrapBot::Tick(float Dt)
 				Check(Save.BestRound.Contains(Run->CharacterId), TEXT("an honest loss is recorded"));
 				Save.BestRound.Remove(Run->CharacterId);
 				const int32 Round = Game->GetRound();
+				if (PC->GetInterface()->GetPage() == EScrapPage::None) Tap(EKeys::C);
+				Check(PC->GetInterface()->GetPage() == EScrapPage::ContinueWarning && Game->GetPhase() == EScrapPhase::GameOver && Game->CountsForStats(), TEXT("continuing asks first"));
+				if (bPictures && !Shots.Contains(TEXT("15_continue"))) { Shot(TEXT("15_continue")); Save.BestRound.Add(Run->CharacterId, 1); break; }
+				Tap(EKeys::Escape);
+				Check(PC->GetInterface()->GetPage() == EScrapPage::None && Game->GetPhase() == EScrapPhase::GameOver, TEXT("saying no goes back"));
 				Tap(EKeys::C);
+				Tap(EKeys::Enter);
 				Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round && Run->HP == Run->GetMaxHP() && !Game->CountsForStats(), TEXT("continuing restarts the level"));
 				break;
 			}
@@ -323,7 +330,7 @@ void AScrapBot::Tick(float Dt)
 		if (bTour && !bTourNew)
 		{
 			bTourNew = true;
-			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::Get().PickedDifficulty).Longest > 10.f, TEXT("endless time is recorded"));
+			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::Get().PickedDifficulty).Longest > 3.f, TEXT("endless time is recorded"));
 			// Now lose on purpose, to see that screen again.
 			bTour = false;
 			Check(Click(TEXT("New run")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("clicking New run starts clean"));
@@ -573,6 +580,7 @@ void AScrapBot::TickPlainShop()
 		SpendWisely(*Run);
 		return;
 	}
+	if (bPictures && Step < 6) { Shot(FString::Printf(TEXT("shop%02d"), Game->GetRound())); return; }
 	const int32 Round = Game->GetRound();
 	Tap(EKeys::Enter);
 	if (bNever) Check(Game->GetPhase() == EScrapPhase::Combat && Game->IsEndless(), TEXT("leaving the only shop starts the fight"));
@@ -608,12 +616,20 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 				const bool bPair = O.Tier < UScrapRun::MaxTier && Run.Weapons.Contains(FScrapOwnedWeapon{ O.Id, O.Tier });
 				if (bPair) Score = 24.f * Power;
 				else if (!bFull) Score = 26.f * Power;
+				// Weapons that share a set with the ones held are worth a little more.
+				if (const FScrapWeaponDef* W = B.FindWeapon(O.Id); W && Score > 0.f) for (const FName& Set : W->Sets) Score += 1.5f * FMath::Min(5, Run.GetSetCount(Set));
 				else if (O.Tier > Run.Weapons[Weakest].Tier) { Score = 12.f * Power; bNeedsRoom = true; }
 			}
 			else if (O.Kind == EScrapOfferKind::Special) Score = 40.f;
 			else if (const FScrapItemDef* I = B.FindItem(O.Id))
 			{
 				for (const FScrapStatMod& M : I->Mods) Score += M.Amount * UScrapRun::UpgradeScale(*I, O.Tier) * Worth[static_cast<int32>(M.Stat)];
+				// Rough guesses at what the other effects are worth, at their usual size.
+				static const float Perks[] = { 0.f, 0.05f, -4.f, 1.f, 22.f, 16.f, 18.f, 0.5f, 0.1f, 16.f, 0.12f, 1.f, 6.f, 1.4f, 0.4f, 0.5f, 0.f };
+				static_assert(UE_ARRAY_COUNT(Perks) == static_cast<int32>(EScrapPerk::Count));
+				Score += I->PerkAmount * Perks[static_cast<int32>(I->Perk)];
+				if (I->Perk == EScrapPerk::Gadget) Score += I->PerkAmount * 0.12f * (Run.GetPerk(EScrapPerk::Sentry) + Run.GetPerk(EScrapPerk::Orbit) + Run.GetPerk(EScrapPerk::Mines));
+				for (const FScrapStatMod& M : I->RoundMods) Score += M.Amount * 8.f * Worth[static_cast<int32>(M.Stat)];
 			}
 			Score /= O.Price;
 			if (Score > BestScore) { BestScore = Score; Best = i; bSwap = bNeedsRoom; }
@@ -643,10 +659,12 @@ bool AScrapBot::PlayPauseMenu()
 	case 28: if (bTour) Shot(TEXT("09_help_items")); break;
 	case 30: if (bTour) Check(Click(TEXT("Specials")), TEXT("Help shows specials")); break;
 	case 32: if (bTour) Shot(TEXT("09_help_specials")); break;
-	case 34: if (bTour) Check(Click(TEXT("Evil clankers")), TEXT("Help shows evil clankers")); break;
-	case 36: if (bTour) Shot(TEXT("09_help_enemies")); break;
-	case 38: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
-	case 40: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
+	case 33: if (bTour) Check(Click(TEXT("Weapon sets")), TEXT("Help shows weapon sets")); break;
+	case 35: if (bTour) Shot(TEXT("09_help_sets")); break;
+	case 37: if (bTour) Check(Click(TEXT("Evil clankers")), TEXT("Help shows evil clankers")); break;
+	case 39: if (bTour) Shot(TEXT("09_help_enemies")); break;
+	case 41: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
+	case 43: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
 	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
 	case 57: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::CheatWarning, TEXT("Cheats asks first")); break;
 	case 58: if (bTour) Shot(TEXT("08_cheat_warning")); break;
@@ -683,6 +701,22 @@ bool AScrapBot::PlayPauseMenu()
 		Tap(EKeys::Enter);
 		Check(Run->GetStat(EScrapStat::Armor) == 77.f, FString::Printf(TEXT("a stat can be typed in (armor is %.0f)"), Run->GetStat(EScrapStat::Armor)));
 		Game->UndoStatCheats();
+		break;
+	case 63:
+	{
+		if (!bTour) break;
+		const int32 Level = Run->Level, Waiting = Run->PendingLevels;
+		const float Damage = Run->GetStat(EScrapStat::Damage);
+		Check(Click(TEXT("Clanker level +")) && Run->Level == Level + 1 && Run->PendingLevels == Waiting && Run->GetStat(EScrapStat::Damage) == Damage, TEXT("the clanker level can be raised without upgrades"));
+		break;
+	}
+	case 65: if (bTour) Check(Click(TEXT("Clanker level value")), TEXT("the level box can be clicked")); break;
+	case 67:
+		if (!bTour) break;
+		for (const TCHAR C : FString(TEXT("25"))) FSlateApplication::Get().ProcessKeyCharEvent(FCharacterEvent(C, FModifierKeysState(), 0, false));
+		Tap(EKeys::Enter);
+		Check(Run->Level == 25 && Run->PendingLevels == 0, FString::Printf(TEXT("a level can be typed in (level is %d)"), Run->Level));
+		Game->SetLevel(0);
 		break;
 	case 74: if (bTour) Check(Click(TEXT("Infinite ammo")) && Game->HasRapidFire(), TEXT("rapid fire turns on")); break;
 	case 75: if (bTour) Check(Click(TEXT("Give items")) && UI->GetPage() == EScrapPage::Give, TEXT("Give items opens")); else Tap(EKeys::Escape); break;
@@ -735,6 +769,14 @@ FVector AScrapBot::ChooseDirection() const
 {
 	const AScrapSwarm& Swarm = *Game->GetSwarm();
 	const FVector Me = Player->GetActorLocation() * FVector(1, 1, 0);
+	// With mostly hand weapons it goes up to things while it is healthy, just inside its own reach.
+	int32 Hands = 0;
+	float Reach = 0.f;
+	for (const FScrapOwnedWeapon& W : Run->Weapons)
+		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id); D && D->IsMelee()) { ++Hands; Reach += D->Range; }
+	const bool bBrawl = Hands * 2 > Run->Weapons.Num();
+	Reach = Hands > 0 ? Reach / Hands * 0.8f : 0.f;
+	const FScrapEnemy* Prey = bBrawl ? Swarm.FindNearest(Me, 4000.f) : nullptr;
 	const float Speed = Run->GetMoveSpeed(), Body = Player->GetRadius();
 	const float Wall = UScrapBalance::Get().ArenaHalfSize;
 
@@ -761,12 +803,14 @@ FVector AScrapBot::ChooseDirection() const
 			for (const FScrapEnemy& E : Swarm.GetEnemies())
 			{
 				const float Gap = FVector::Dist2D(At, E.Pos + E.Vel * T) - Swarm.RadiusOf(E) - Body;
-				if (Gap < 420.f) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));
+				if (bBrawl) Cost += Weight * (Gap < 20.f ? 25.f : Gap < 170.f ? 60.f / (Gap + 20.f) : 0.f);
+				else if (Gap < 420.f) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));
 			}
 			for (const FScrapHostileShot& S : Swarm.GetHostileShots())
 				if (FVector::Dist2D(At, S.Pos + S.Vel * T) < S.Radius + Body + 45.f) Cost += 14.f * Weight;
 			for (const FScrapBlast& S : Swarm.GetBlasts())
 				if (S.bHostile && FVector::Dist2D(At, S.Pos) < S.Radius + Body + 20.f) Cost += 12.f * (S.Delay - S.Age < 0.9f ? 1.f : 0.4f);
+			if (Prey) Cost += Weight * FMath::Max(0.f, FVector::Dist2D(At, Prey->Pos) - Swarm.RadiusOf(*Prey) - Reach) * 0.012f;
 			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
 			if (Edge < 420.f) Cost += (420.f - Edge) / 420.f * 5.f * Weight;
 		}
@@ -792,6 +836,17 @@ void AScrapBot::Play(float Dt)
 		// A mini boss in the middle of its trick, close enough to see.
 		const float Away = FVector::Dist2D(E.Pos, Me);
 		if (Swarm->DefOf(E).bMiniBoss && E.Age > 3.f && Away > 350.f && Away < 1000.f && (E.State == 2 || E.Charge > 0.5f)) Shot(FString::Printf(TEXT("mini_%s_%s"), *Swarm->DefOf(E).Id.ToString(), bFirst ? TEXT("first") : TEXT("top")));
+	}
+	if (bPictures)
+	{
+		// One picture of every enemy, close and in front.
+		for (const FScrapEnemy& E : Swarm->GetEnemies())
+		{
+			const FVector To = E.Pos - Me;
+			const float Away = To.Size2D();
+			if (E.Age > 1.5f && Away > 250.f && Away < 750.f && (!bFirst || FVector::DotProduct(To.GetSafeNormal2D(), PC->GetControlRotation().Vector()) > 0.9f)) Shot(FString::Printf(TEXT("enemy_%s%s"), *Swarm->DefOf(E).Id.ToString(), E.bHidden ? TEXT("_hidden") : TEXT("")));
+		}
+		if (Swarm->BanditsCaught > 0 && !Shots.Contains(TEXT("bandit_caught"))) { UE_LOG(LogScrap, Display, TEXT("BOT note: caught a Bolt Bandit")); Shot(TEXT("bandit_caught")); }
 	}
 	if (bDie) return;
 

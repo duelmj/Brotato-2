@@ -41,6 +41,18 @@ TArray<FString> UScrapBalance::Validate() const
 	if (Characters.IsEmpty()) Problems.Add(TEXT("There are no Characters"));
 	for (const FScrapCharacterDef& C : Characters)
 		if (!FindWeapon(C.StartingWeapon)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown weapon '%s'"), *C.Id.ToString(), *C.StartingWeapon.ToString()));
+	for (const FScrapCharacterDef& C : Characters)
+		for (const FName& I : C.StartingItems) if (!FindItem(I)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown item '%s'"), *C.Id.ToString(), *I.ToString()));
+	if (FindEnemyIndex(BanditEnemy) == INDEX_NONE) Problems.Add(TEXT("BanditEnemy is unknown"));
+	if (SentryCooldown <= 0 || MineSeconds <= 0) Problems.Add(TEXT("A gadget has a zero or negative number"));
+	for (const FScrapSetDef& S : Sets)
+	{
+		int32 Members = 0;
+		for (const FScrapWeaponDef& W : Weapons) Members += W.Sets.Contains(S.Id);
+		if (S.Mods.IsEmpty() || Members < 2) Problems.Add(FString::Printf(TEXT("Set '%s' has no bonus or too few weapons"), *S.Id.ToString()));
+	}
+	for (const FScrapLevelDef& L : DifficultyLevels)
+		for (const FScrapNewcomer& N : L.Newcomers) if (FindEnemyIndex(N.Enemy) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has unknown enemy '%s'"), *L.Id.ToString(), *N.Enemy.ToString()));
 	for (const FScrapEnemyDef& E : Enemies)
 	{
 		if (E.HP <= 0 || E.Speed <= 0 || E.Radius <= 0 || E.Height <= 0 || E.AttackInterval <= 0)
@@ -78,12 +90,14 @@ TArray<FString> UScrapBalance::Validate() const
 	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return !D.bUpgrade; })) Problems.Add(TEXT("There are no items"));
 	for (const FScrapWeaponDef& W : Weapons)
 	{
+		if (W.Sets.IsEmpty()) Problems.Add(FString::Printf(TEXT("Weapon '%s' has no set"), *W.Id.ToString()));
+		for (const FName& S : W.Sets) if (!FindSet(S)) Problems.Add(FString::Printf(TEXT("Weapon '%s' has unknown set '%s'"), *W.Id.ToString(), *S.ToString()));
 		if (W.Damage <= 0 || W.Cooldown <= 0 || W.Range <= 0 || W.ProjectileSpeed <= 0 || W.Pellets < 1)
 			Problems.Add(FString::Printf(TEXT("Weapon '%s' has a zero or negative number"), *W.Id.ToString()));
 	}
 	for (const FScrapItemDef& I : Items)
 	{
-		if (I.Mods.IsEmpty() && !I.IsLucky()) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
+		if (I.Mods.IsEmpty() && !I.IsLucky() && I.RoundMods.IsEmpty() && I.Perk == EScrapPerk::None) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
 	}
 	for (int32 R = 0; R < Rounds.Num(); ++R)
 	{

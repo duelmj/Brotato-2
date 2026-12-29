@@ -18,7 +18,22 @@ public:
 	const FScrapCharacterDef& GetCharacter() const;
 
 	// Stats
-	float GetStat(EScrapStat Stat) const { return Stats[static_cast<int32>(Stat)]; }
+	/** Everything together, with the bonuses from weapon sets. */
+	float GetStat(EScrapStat Stat) const { RefreshSets(); return Stats[static_cast<int32>(Stat)] + SetStats[static_cast<int32>(Stat)]; }
+	/** Without the part that comes and goes with your weapons. */
+	float GetOwnStat(EScrapStat Stat) const { return Stats[static_cast<int32>(Stat)]; }
+	float GetPerk(EScrapPerk Perk) const { return Perks[static_cast<int32>(Perk)]; }
+	/** Weapons held from one set. */
+	int32 GetSetCount(FName Set) const;
+	/** What the sets in use give right now, one line each. */
+	FString DescribeSets() const;
+	static FString SetNames(const FScrapWeaponDef& Weapon);
+	/** Damage scale for sentries, mines and blades. */
+	float GetGadgetMultiplier() const;
+	/** Changes the level without handing out any upgrades. */
+	void SetLevel(int32 NewLevel);
+	/** Everything on the shelf was bought. */
+	bool IsShelfEmpty() const;
 	void AddStat(EScrapStat Stat, float Amount);
 	float GetMaxHP() const;
 	float GetMoveSpeed() const;
@@ -106,8 +121,17 @@ public:
 	FName Special;
 	float SpecialLeft = 0.f; // seconds the effect still lasts
 	FRandomStream Rng;
+	bool bStandingStill = false; // kept up to date by the player
+	bool bHurtNext = false; // the next round starts at 1 HP
+	int32 Bubbles = 0; // hits that will still be blocked this round
 
 private:
+	void RefreshSets() const;
+	mutable float SetStats[static_cast<int32>(EScrapStat::Count)] = {};
+	mutable TArray<FScrapOwnedWeapon> SetsFor;
+	mutable FName SetsForCharacter;
+	float Perks[static_cast<int32>(EScrapPerk::Count)] = {};
+	int32 FreeRerolls = 0;
 	void RollOffers();
 	int32 RollTier();
 	float CardWeight(const FScrapItemDef& Item) const;

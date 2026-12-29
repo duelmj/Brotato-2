@@ -138,6 +138,7 @@ void AScrapGameMode::StartEndless()
 	EndlessTime = 0.f;
 	SpawnTimer = 0.6f;
 	EliteIn = UScrapBalance::Get().EndlessEliteSeconds;
+	BanditTimes.Reset();
 	ElitesLeft = 0;
 	Swarm->Clear();
 	Run->HP = Run->GetMaxHP();
@@ -249,6 +250,7 @@ void AScrapGameMode::SetNoDamage(bool bOn)
 	if (bOn) Run->HP = Run->GetMaxHP();
 }
 
+void AScrapGameMode::SetLevel(int32 NewLevel) { if (bCheats) Run->SetLevel(NewLevel); }
 void AScrapGameMode::NudgeStat(EScrapStat Stat, int32 Steps)
 {
 	const bool bPercent = UScrapRun::StatName(Stat).StartsWith(TEXT("%"));
@@ -312,6 +314,7 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	MiniBossesSent = 0;
 	for (const FScrapMiniBoss& M : L.MiniBosses) if (M.Round == Round) MiniBosses.Add(M.Enemy);
 	ScrapfallIn = L.ScrapfallSeconds;
+	PlanBandits();
 	bBossSent = bBossKilled = false;
 	SalvagePaid = 0;
 	LastTick = 0;
@@ -320,6 +323,17 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	Run->BeginRound(Round);
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
 	SetPhase(EScrapPhase::Combat);
+}
+
+/** Rare thieves with a sack of bolts. Items can bring more than one a round. */
+void AScrapGameMode::PlanBandits()
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	BanditTimes.Reset();
+	if (Round < B.BanditFromRound || IsBossRound()) return;
+	const float Expected = B.BanditChance * (1.f + Run->GetPerk(EScrapPerk::Bandits) / 100.f);
+	const int32 Count = FMath::Min(4, FMath::FloorToInt(Expected) + (FMath::FRand() < FMath::Frac(Expected) ? 1 : 0));
+	for (int32 i = 0; i < Count; ++i) BanditTimes.Add(TimeLeft * FMath::FRandRange(0.1f, 0.6f));
 }
 
 void AScrapGameMode::LeaveShop()
@@ -401,6 +415,14 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 		return;
 	}
 
+	if (Result == EScrapHitResult::Blocked)
+	{
+		AScrapAudio::PlayAt(this, "Dodge", Body, 1.f, 0.7f);
+		Swarm->Pop(Above, TEXT("BLOCKED"), FLinearColor(0.7f, 0.8f, 1.f), 1.3f);
+		Swarm->Shockwave(Body, 220.f, FLinearColor(0.5f, 0.7f, 1.f));
+		return;
+	}
+
 	P->NotifyHurt(From);
 	AScrapAudio::Play(this, "Hurt");
 	P->AddShake(0.35f + 0.5f * FMath::Min(1.f, Taken / Run->GetMaxHP() * 3.f));
@@ -452,6 +474,16 @@ void AScrapGameMode::SpawnGroup()
 	const float Limit = B.ArenaHalfSize - 120.f;
 	// Some enemies are rare or limited. Something else from the same round comes in their place.
 	int32 Type = INDEX_NONE;
+	if (const FScrapLevelDef& L = GetLevel(); FMath::FRand() < L.NewcomerChance)
+	{
+		TArray<int32> Pool;
+		for (const FScrapNewcomer& N : L.Newcomers)
+		{
+			const int32 New = B.FindEnemyIndex(N.Enemy);
+			if (GetThreat() >= N.FromRound && New != INDEX_NONE && (B.Enemies[New].MaxAlive == 0 || Swarm->CountType(New) < B.Enemies[New].MaxAlive)) Pool.Add(New);
+		}
+		if (!Pool.IsEmpty()) Type = Pool[FMath::RandHelper(Pool.Num())];
+	}
 	for (int32 Try = 0; Try < 12 && Type == INDEX_NONE; ++Try)
 	{
 		const int32 Pick = B.FindEnemyIndex(R.Enemies[FMath::RandHelper(R.Enemies.Num())]);
@@ -555,6 +587,12 @@ void AScrapGameMode::Tick(float Dt)
 		if (IsBossRound() && !bBossSent && PhaseTime > 1.5f) { bBossSent = true; SpawnBoss(); }
 		// Mini bosses come early, so there is time to beat them.
 		if (MiniBosses.IsValidIndex(MiniBossesSent) && PhaseTime > R.Duration * (0.15f + 0.3f * MiniBossesSent)) SpawnMiniBoss(MiniBosses[MiniBossesSent++]);
+		for (int32 i = BanditTimes.Num() - 1; i >= 0; --i)
+		{
+			if (PhaseTime < BanditTimes[i]) continue;
+			BanditTimes.RemoveAt(i);
+			SpawnMiniBoss(UScrapBalance::Get().BanditEnemy);
+		}
 		// Elites are spread through the middle of the round.
 		if (ElitesLeft > 0 && PhaseTime > R.Duration * 0.7f * (ElitesTotal - ElitesLeft + 1) / (ElitesTotal + 1))
 		{

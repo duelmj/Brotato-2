@@ -8,7 +8,11 @@
 	X(BombBody) X(DroneBody) X(Rotor) X(MedicBody) X(MortarBody) X(MortarBarrel) X(NestBody) X(BossBody) X(BossJaw) X(BossArm) X(BossTread) \
 	X(MagnetBody) X(MagnetHead) X(SawWheel) X(SawYoke) X(SirenBody) X(SirenLamp) X(BoilerBody) X(BoilerCrown) \
 	X(BotBody) X(BotFoot) X(Char_Pip) X(Char_Bulwark) X(Char_Zipper) X(Char_Tallow) X(Char_Hoarder) X(Char_Fuse) X(Char_LoneGear) X(Char_Magpie) \
+	X(Char_Octave) X(Char_Knuckles) X(Char_Tinker) X(Char_Gambit) X(Char_Matchbox) \
 	X(Gun_Rifle) X(Gun_Smg) X(Gun_Shotgun) X(Gun_Sniper) X(Gun_Launcher) X(Gun_Welder) X(Gun_Saw) X(Gun_Flame) X(Gun_Fist) X(Gun_Needle) \
+	X(Gun_Revolver) X(Gun_Minigun) X(Gun_Laser) X(Gun_Cooler) X(Gun_Bow) X(Gun_Hubcap) X(Gun_Rocket) \
+	X(Gun_Wrench) X(Gun_Blade) X(Gun_Snips) X(Gun_Sledge) X(Gun_Chainsaw) X(Gun_Prod) X(Gun_Poker) X(Gun_Pan) X(Gun_Flail) X(Gun_Mallet) X(Gun_Drill) \
+	X(BanditBody) X(SlinkerBody) X(RiotBody) X(RiotShield) X(OilerBody) X(LongshotBody) X(HatchBody) X(PinballBody) X(SentryBase) X(SentryHead) X(Mine) X(Hubcap) \
 	X(SawBlade) X(FistHead) X(Shell) X(BoltDrop) X(RepairKit) X(ChunkGear) X(ChunkPlate) X(ChunkSpring)
 
 enum class EScrapModel : uint8

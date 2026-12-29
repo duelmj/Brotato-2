@@ -152,7 +152,8 @@ void AScrapPlayer::Tick(float Dt)
 	const bool bMenu = Game->GetPhase() == EScrapPhase::MainMenu;
 	MenuBlend = FMath::FInterpConstantTo(MenuBlend, bMenu ? 1.f : 0.f, Dt, bMenu ? 100.f : 1.5f);
 	if (bMenu) BodyYaw = MenuYaw + 18.f + 9.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.7f);
-	GetCharacterMovement()->MaxWalkSpeed = Game->GetRun()->GetMoveSpeed();
+	GetCharacterMovement()->MaxWalkSpeed = Game->GetRun()->GetMoveSpeed() * Game->GetSwarm()->GetPlayerSlow();
+	Game->GetRun()->bStandingStill = Vel.SizeSquared() < 900.f;
 	GetCharacterMovement()->JumpZVelocity = UScrapBalance::Get().JumpSpeed;
 
 	if (bMenu) {} // the menu poses the robot
@@ -167,19 +168,20 @@ FTransform AScrapPlayer::WeaponTransform(int32 Index, bool bFirstPersonPose) con
 	if (bFirstPersonPose)
 	{
 		// Two in hand, the rest fanned along the bottom edge so they never cover the view.
-		static const FVector Slots[] = { {52, 17, -17}, {52, -17, -17}, {52, 31, -20}, {52, -31, -20}, {50, 44, -17}, {50, -44, -17} };
+		static const FVector Slots[] = { {52, 17, -17}, {52, -17, -17}, {52, 31, -20}, {52, -31, -20}, {50, 44, -17}, {50, -44, -17},
+			{58, 24, -30}, {58, -24, -30}, {58, 38, -32}, {58, -38, -32}, {58, 52, -30}, {58, -52, -30} };
 		const FVector Slot = Slots[Index % UE_ARRAY_COUNT(Slots)];
 		const FVector Sway(0, FMath::Sin(WalkCycle) * 1.2f, FMath::Abs(FMath::Cos(WalkCycle)) * 1.4f);
 		// Bulky guns are held a little smaller and lower.
 		const UScrapRun* Run = GetGame() ? GetGame()->GetRun() : nullptr;
 		const FScrapWeaponDef* W = Run && Run->Weapons.IsValidIndex(Index) ? UScrapBalance::Get().FindWeapon(Run->Weapons[Index].Id) : nullptr;
-		const bool bBulky = W && (W->Shape == EScrapGunShape::Launcher || W->Shape == EScrapGunShape::Flame || W->Shape == EScrapGunShape::Welder);
+		const bool bBulky = W && (W->Shape == EScrapGunShape::Launcher || W->Shape == EScrapGunShape::Flame || W->Shape == EScrapGunShape::Welder || W->Shape == EScrapGunShape::Minigun || W->Shape == EScrapGunShape::Rocket || W->IsMelee());
 		return FTransform(FRotator::ZeroRotator, Slot + Sway - FVector(0, 0, bBulky ? 3.f : 0.f), FVector(bBulky ? 0.38f : 0.5f)) * FTransform(GetControlRotation(), GetEyeLocation());
 	}
 	const AScrapGameMode* Game = GetGame();
 	const int32 Count = FMath::Max(1, Game && Game->GetRun() ? Game->GetRun()->Weapons.Num() : 1);
 	const float Angle = BodyYaw + (Count == 1 ? 50.f : 360.f * Index / Count + 50.f);
-	const FVector Pos = GetActorLocation() + FRotator(0, Angle, 0).Vector() * 78.f + FVector(0, 0, 14.f + FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f + Index) * 4.f);
+	const FVector Pos = GetActorLocation() + FRotator(0, Angle, 0).Vector() * (Count > 6 ? 104.f : 78.f) + FVector(0, 0, 14.f + FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f + Index) * 4.f);
 	return FTransform(GunAims.IsValidIndex(Index) ? GunAims[Index] : FRotator(0, BodyYaw, 0), Pos);
 }
 
@@ -226,9 +228,38 @@ void AScrapPlayer::TickWeapons(float Dt)
 	{
 		Cooldowns[i] -= Dt;
 		if (Game->HasRapidFire()) Cooldowns[i] = FMath::Min(Cooldowns[i], B.RapidFireCooldown); // no waiting for the last slow shot
-		Recoils[i] = FMath::Max(0.f, Recoils[i] - Dt * 7.f);
 		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id);
+		Recoils[i] = FMath::Max(0.f, Recoils[i] - Dt * (W && W->IsMelee() ? 4.5f : 7.f)); // a swing takes longer to see
 		if (!W || Game->GetPhase() != EScrapPhase::Combat) continue;
+
+		if (W->IsMelee())
+		{
+			// Half of the range bonus, and a little extra in first person, where reach is hard to judge.
+			const float Reach = W->Range * FMath::Lerp(1.f, Run->GetRangeMultiplier(), 0.5f) * (bFirstPerson ? 1.2f : 1.f);
+			FVector Way = ViewDir;
+			if (bFirstPerson)
+			{
+				GunAims[i] = GetControlRotation();
+				if (!bFireHeld && NearestAhead > Reach) continue;
+			}
+			else
+			{
+				const FScrapEnemy* Target = Swarm->FindNearest(GetActorLocation(), Reach);
+				if (!Target)
+				{
+					if (Recoils[i] <= 0.f) GunAims[i] = FMath::RInterpTo(GunAims[i], FRotator(0, BodyYaw, 0), Dt, 8.f);
+					continue;
+				}
+				Way = (Target->Pos - GetActorLocation()).GetSafeNormal2D();
+				if (Recoils[i] <= 0.3f) GunAims[i] = Way.Rotation();
+			}
+			if (Cooldowns[i] > 0.f) continue;
+			Cooldowns[i] = (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W->Cooldown) : W->Cooldown * Run->GetCooldownMultiplier()) * FMath::FRandRange(0.95f, 1.05f);
+			Recoils[i] = 1.f;
+			Swarm->Strike(GetActorLocation(), Way, *W, Run->Weapons[i].Tier, Reach);
+			if (Game->GetPhase() != EScrapPhase::Combat) return; // that was the boss
+			continue;
+		}
 
 		FVector Muzzle, Dir;
 		float RangeScale = 1.f;
