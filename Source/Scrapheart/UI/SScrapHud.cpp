@@ -138,11 +138,12 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const bool bHurry = Phase == EScrapPhase::Combat && !bEndless && Game->GetTimeLeft() <= 5.f;
 	P.Text(!bEndless ? FString::Printf(TEXT("ROUND %d OF %d%s"), Game->GetRound(), Game->GetRoundCount(), Game->GetLevelIndex() > 0 ? *(TEXT("   ") + Game->GetLevel().DisplayName.ToUpper()) : TEXT("")) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("NEVER ENDING") : TEXT("ENDLESS")), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
 	P.Text(bEndless ? UScrapRun::FormatTime(Game->GetEndlessTime()) : FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
-	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire;
+	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire, bWatch = Game->IsWatching();
 	FString Hints;
-	if (Player->IsFirstPerson()) Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      "), *ScrapKeys::Hint("AutoFire", bPad), bAuto ? TEXT("ON") : TEXT("OFF"),
+	if (Player->IsFirstPerson() && !bWatch) Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      "), *ScrapKeys::Hint("AutoFire", bPad), bAuto ? TEXT("ON") : TEXT("OFF"),
 		bAuto ? TEXT("") : *FString::Printf(TEXT(", hold %s to fire"), *ScrapKeys::Hint("Fire", bPad)));
-	Hints += FString::Printf(TEXT("%s  jump      %s  pause"), *ScrapKeys::Hint("Jump", bPad), *ScrapKeys::Hint("Pause", bPad));
+	if (bWatch) Hints = FString::Printf(TEXT("%s IS PLAYING      %s  speed %.0fx      %s  pause and stats"), Game->IsExpertPilot() ? TEXT("EXPERT BOT") : TEXT("GOOD BOT"), bPad ? TEXT("Y") : TEXT("F"), Game->GetWatchSpeed(), *ScrapKeys::Hint("Pause", bPad));
+	else Hints += FString::Printf(TEXT("%s  jump      %s  pause"), *ScrapKeys::Hint("Jump", bPad), *ScrapKeys::Hint("Pause", bPad));
 
 	// The special: a bar that fills with damage, then empties while the effect runs.
 	if (const FScrapSpecialDef* S = Run.GetSpecial())
@@ -158,7 +159,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 			P.Text(FString::Printf(TEXT("%s  %s"), *ScrapKeys::Hint("Special", bPad), *S->DisplayName.ToUpper()), FVector2D(Mid.X, Size.Y - 96), 26, FMath::Lerp(ScrapStyle::Gold, FLinearColor::White, Beat * 0.7f), 0.5f);
 	}
 	P.Text(Hints,
-		FVector2D(Mid.X, Size.Y - 46), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
+		FVector2D(Mid.X, Size.Y - 46), bWatch ? 17 : 14, bWatch ? ScrapStyle::Gold : ScrapStyle::Cream.CopyWithNewOpacity(0.65f), 0.5f, false);
 
 	if (Phase == EScrapPhase::RoundClear) P.Text(TEXT("ROUND CLEARED"), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Gold, 0.5f);
 	else if (bBoss && Game->GetPhaseTime() < 3.5f)

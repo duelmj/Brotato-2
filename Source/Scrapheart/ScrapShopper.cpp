@@ -46,6 +46,11 @@ namespace
 		case EScrapPerk::CritBlast: return 0.22f;
 		case EScrapPerk::Airstrike: return 13.f;
 		case EScrapPerk::Aura: return 0.47f;
+		case EScrapPerk::HazardProof: return 0.12f;
+		case EScrapPerk::TrapPower: return 0.06f;
+		case EScrapPerk::Glow: return 8.f;
+		case EScrapPerk::Trail: return 9.f;
+		case EScrapPerk::Crowd: return 4.5f;
 		case EScrapPerk::ServerTurret: return 12.f;
 		default: return 0.f;
 		}
@@ -58,7 +63,7 @@ namespace
 	float InPractice(FName Id)
 	{
 		static const TMap<FName, float> Known = { { "HubcapTosser", 1.5f }, { "BarcodeZapper", 1.45f }, { "ArcWelder", 1.45f }, { "LoudNeighbour", 1.4f }, { "NeedleChoir", 1.3f }, { "BadNeighbour", 1.3f }, { "MeatLocker", 1.2f },
-			{ "SawSlinger", 1.2f }, { "RailSpike", 1.1f }, { "Cleaver", 0.75f }, { "RedHotPoker", 0.85f }, { "WreckingYoyo", 0.9f }, { "BigWrench", 0.9f }, { "PneumaticFist", 0.9f } };
+			{ "SawSlinger", 1.2f }, { "RailSpike", 1.1f }, { "Cleaver", 0.75f }, { "RedHotPoker", 0.85f }, { "WreckingYoyo", 0.9f }, { "BigWrench", 0.9f }, { "PneumaticFist", 0.9f }, { "NukeLauncher", 2.2f }, { "Eruptor", 1.2f }, { "SpentRod", 1.25f } };
 		const float* F = Known.Find(Id);
 		return F ? *F : 1.f;
 	}
@@ -72,8 +77,43 @@ namespace
 	}
 }
 
-/** How much stronger this change makes the clanker, where 1 is about one percent. */
+float AScrapBot::Care = 1.f;
+float AScrapBot::Saver = 1.f;
+FName AScrapBot::Style;
+
+namespace
+{
+	/** How a plan changes what a stat is worth. */
+	float Taste(FName Style, EScrapStat Stat, bool bSafety, bool bMoney, int32 RoundsLeft)
+	{
+		if (Style.IsNone()) return 1.f;
+		const bool bHurts = Stat == EScrapStat::Damage || Stat == EScrapStat::AttackSpeed || Stat == EScrapStat::CritChance || Stat == EScrapStat::Pierce;
+		const bool bFast = Stat == EScrapStat::Speed || Stat == EScrapStat::Dodge;
+		if (Style == "tank") return bSafety ? 1.9f : 0.8f;
+		if (Style == "damage") return bHurts ? 1.9f : 0.8f;
+		if (Style == "money") return bMoney ? (RoundsLeft > 9 ? 3.f : 1.f) : 1.f;
+		if (Style == "speed") return bFast ? 2.5f : 0.85f;
+		return 1.f;
+	}
+
+	float GunTaste(FName Style, const FScrapWeaponDef& W) { return Style == "melee" ? (W.IsMelee() ? 2.2f : 0.6f) : Style == "guns" ? (W.IsMelee() ? 0.5f : 1.5f) : 1.f; }
+
+	bool IsGadget(EScrapPerk Perk)
+	{
+		return Perk == EScrapPerk::Sentry || Perk == EScrapPerk::Mines || Perk == EScrapPerk::Orbit || Perk == EScrapPerk::Chicken || Perk == EScrapPerk::Airstrike || Perk == EScrapPerk::Gadget || Perk == EScrapPerk::Glow || Perk == EScrapPerk::Trail
+			|| Perk == EScrapPerk::ServerTurret || Perk == EScrapPerk::ChickenDamage || Perk == EScrapPerk::ChickenSpeed || Perk == EScrapPerk::ChickenEggs || Perk == EScrapPerk::ChickenFire || Perk == EScrapPerk::ChickenLaser;
+	}
+}
+
 float AScrapBot::WorthOfStat(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft)
+{
+	const bool bSafety = Stat == EScrapStat::MaxHP || Stat == EScrapStat::Armor || Stat == EScrapStat::Dodge || Stat == EScrapStat::EnemyDamage || Stat == EScrapStat::Regen || Stat == EScrapStat::LifeSteal;
+	const bool bMoney = Stat == EScrapStat::Salvage || Stat == EScrapStat::Luck || Stat == EScrapStat::Magnet;
+	return PlainWorth(Run, Stat, Amount, RoundsLeft) * (bSafety ? Care : bMoney ? (RoundsLeft > 8 ? Saver : 1.f) : 1.f) * Taste(Style, Stat, bSafety, bMoney, RoundsLeft);
+}
+
+/** How much stronger this change makes the clanker, where 1 is about one percent. */
+float AScrapBot::PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft)
 {
 	const float Now = Run.GetStat(Stat), Then = Now + Amount;
 	const float HP = Run.GetMaxHP();
@@ -144,20 +184,32 @@ float AScrapBot::WorthOfItem(const UScrapRun& Run, const FScrapItemDef& I, float
 	case EScrapPerk::ChickenBolts: Worth += Hens > 0.f ? N / 100.f * 0.3f * 50.f * Later * Bolt : 0.f; break;
 	case EScrapPerk::Learning: Worth += N / 100.f * 1.4f * RoundsLeft * 4.f; break;
 	case EScrapPerk::KillHP: Worth += WorthOfStat(Run, EScrapStat::MaxHP, N * 6.f * RoundsLeft * 0.5f, RoundsLeft); break;
-	case EScrapPerk::StartHurt: Worth -= 5.f; break; // one careful round
+	case EScrapPerk::StartHurt: Worth -= Run.ShopRound < 6 ? 60.f : 5.f; break; // one careful round, which takes some gear
 	case EScrapPerk::Gadget: Worth += Tune * N * Gadgets; break;
 	case EScrapPerk::Loner: Worth += 0.35f * N * Run.GetEmptySlots(); break;
 	case EScrapPerk::Hoard: Worth += 0.3f * N; break;
+	case EScrapPerk::BurnPower:
+	case EScrapPerk::BlastPower:
+	{
+		// Only as good as the weapons that use it.
+		float Share = I.Perk == EScrapPerk::BurnPower ? FMath::Min(0.35f, Run.GetPerk(EScrapPerk::Ignite) * 0.006f) : FMath::Min(0.3f, Run.GetStat(EScrapStat::Volatile) * 0.006f);
+		for (const FScrapOwnedWeapon& W : Run.Weapons)
+			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Share += (I.Perk == EScrapPerk::BurnPower ? D->BurnPerSecond > 0.f : D->ExplosionRadius > 0.f) ? 0.6f / Run.Weapons.Num() : 0.f;
+		Worth += 0.8f * N * Share;
+		break;
+	}
 	case EScrapPerk::RerollPower: Worth += 1.1f * N; break;
 	default: Worth += Tune * N / (1.f + 0.25f * (N > 0.f ? Have / N : 0.f)) * (I.bNeedsChicken ? FMath::Min(3.f, Hens) : 1.f); break;
 	}
 	// A lucky item only pays off when there are many shops left to use it.
 	if (I.IsLucky()) Worth += 0.1f * RoundsLeft;
+	if (Style == "gadgets") Worth *= IsGadget(I.Perk) ? 2.8f : 0.9f;
 	return Worth;
 }
 
-void AScrapBot::SpendWisely(UScrapRun& Run)
+bool AScrapBot::SpendWisely(UScrapRun& Run, int32 Actions, FString* Told)
 {
+	auto Tell = [Told](const FString& What) { if (Told) *Told = What; };
 	const UScrapBalance& B = UScrapBalance::Get();
 	const int32 RoundsLeft = FMath::Max(1, B.Rounds.Num() - Run.ShopRound);
 	const float Dear = 1.f + B.PriceGrowthPerRound * (Run.ShopRound - 1);
@@ -167,7 +219,7 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 	auto Arsenal = [&](const TArray<FScrapOwnedWeapon>& Held)
 	{
 		float Sum = 0.f;
-		for (const FScrapOwnedWeapon& W : Held) if (const FScrapWeaponDef* D = B.FindWeapon(W.Id)) Sum += GunPower(*D, W.Tier, Crit);
+		for (const FScrapOwnedWeapon& W : Held) if (const FScrapWeaponDef* D = B.FindWeapon(W.Id)) Sum += GunPower(*D, W.Tier, Crit) * GunTaste(Style, *D);
 		return Sum;
 	};
 	// What the sets of these weapons add up to.
@@ -191,7 +243,12 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 		{
 			bool bCombined = false;
 			for (int32 i = 0; i < Run.Weapons.Num() && !bCombined; ++i) bCombined = Run.TryCombine(i);
-			if (bCombined) continue;
+			if (bCombined)
+			{
+				Tell(TEXT("combined two weapons into a better one."));
+				if (--Actions <= 0) return true;
+				continue;
+			}
 		}
 
 		const float Have = FMath::Max(1.f, Arsenal(Run.Weapons)), HaveSets = Sets(Run.Weapons);
@@ -216,12 +273,12 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 					// Trade in whichever weapon is missed the least.
 					float Least = MAX_flt;
 					for (int32 w = 0; w < Held.Num(); ++w)
-						if (const FScrapWeaponDef* D = B.FindWeapon(Held[w].Id); D && GunPower(*D, Held[w].Tier, Crit) < Least) { Least = GunPower(*D, Held[w].Tier, Crit); Swap = w; }
+						if (const FScrapWeaponDef* D = B.FindWeapon(Held[w].Id); D && GunPower(*D, Held[w].Tier, Crit) * GunTaste(Style, *D) < Least) { Least = GunPower(*D, Held[w].Tier, Crit) * GunTaste(Style, *D); Swap = w; }
 					if (Swap == INDEX_NONE) continue;
 					Price = FMath::Max(1.f, Price - Run.GetSellValue(Swap));
 					Held[Swap] = Gun;
 				}
-				Worth = ShopTune[0] * Log(Arsenal(Held), Have) + Sets(Held) - HaveSets;
+				Worth = ShopTune[0] * Log(Arsenal(Held), Have) + (Sets(Held) - HaveSets) * (Style == "sets" ? 4.f : 1.f);
 				if (Run.GetCharacter().WeaponMods.Num() > 0 && !bFull) for (const FScrapStatMod& M : Run.GetCharacter().WeaponMods) Worth += WorthOfStat(Run, M.Stat, M.Amount, RoundsLeft);
 			}
 			else if (O.Kind == EScrapOfferKind::Special) Worth = 26.f;
@@ -241,6 +298,12 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 		if (Best != INDEX_NONE && BestRate > (bCanReroll ? 0.42f : 0.2f))
 		{
 			const FName Id = Run.Offers[Best].Id;
+			const FScrapWeaponDef* Gun = B.FindWeapon(Id);
+			const FScrapItemDef* Thing = B.FindItem(Id);
+			const FScrapSpecialDef* Power = B.FindSpecial(Id);
+			const FString Name = Gun ? Gun->DisplayName : Thing ? Thing->DisplayName : Power ? Power->DisplayName : Id.ToString();
+			const FScrapWeaponDef* Old = SwapOut != INDEX_NONE ? B.FindWeapon(Run.Weapons[SwapOut].Id) : nullptr;
+			Tell(FString::Printf(TEXT("bought %s for %d bolts%s."), *Name, Run.Offers[Best].Price, Old ? *(TEXT(", and sold ") + Old->DisplayName) : TEXT("")));
 			const bool bLocked = Run.Offers[Best].bLocked;
 			if (SwapOut != INDEX_NONE)
 			{
@@ -251,12 +314,16 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 			const EScrapBuyResult Result = Run.TryBuy(Best);
 			if (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined) break;
 			ShopSeen.FindOrAdd(Id).Bought += 1;
+			if (--Actions <= 0) return true;
 			continue;
 		}
 		if (Dream != INDEX_NONE && DreamRate > 0.8f && RoundsLeft > 1 && !Run.Offers[Dream].bLocked && Run.Offers[Dream].Price < Run.Bolts + 110.f) Run.ToggleLock(Dream);
 		if (!bCanReroll || !Run.TryReroll()) break;
 		bNew = true;
+		Tell(TEXT("saw nothing worth buying, so it rerolled."));
+		if (--Actions <= 0) return true;
 	}
+	return false;
 }
 
 void AScrapBot::ReportShops()

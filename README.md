@@ -4,22 +4,42 @@ One small clanker. One very large junkyard.
 
 Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. Fight through 20 timed rounds of evil clankers, spend the bolts they drop in the shop, and destroy or outlast the final boss in round 20. Inspired by the gameplay loop of Brotato, with its own characters, items, art and sound. It is a fan-made project and is not connected to Brotato or its makers.
 
+![The Scrapyard, Hellforge and Reactor Nine](Art/maps.jpg)
+
+## Three maps
+
+- **The Scrapyard**: where it all began to rust.
+- **Hellforge**: a burning city under an erupting volcano. Fire vents burst from the floor, lava rains down, and fire weapons and items turn up a little more often.
+- **Reactor Nine**: a wrecked nuclear plant. Geysers of waste break through the concrete and leave toxic ground behind. Somewhere in its shop there is a nuke launcher.
+
+Hellforge and Reactor Nine each have their own 21 evil clankers and five final bosses, with new looks and new tricks, plus weapons and items found nowhere else. Every map keeps its own records and win badges.
+
+## What is in it
+
 - Play each run in first person or overhead
 - 5 specials that charge as you deal damage
-- 17 clankers, 28 weapons with 4 tiers each, 177 items in four rarities and 12 upgrades
+- 19 clankers, 33 weapons with 4 tiers each, 193 items in four rarities and 12 upgrades
 - Guns and hand weapons in nine sets: hold several from one set and you get its bonus while you do
 - Octave can carry 12 weapons, but each one costs some damage and speed
-- 17 kinds of evil clanker, mini bosses and five final bosses, one for each difficulty: The Compactor, The Carousel, The Dredger, Reactor Rex and The Landlord. Six kinds only join from difficulty 2 on
+- On every map: 17 kinds of evil clanker, mini bosses and five final bosses, one for each difficulty. In The Scrapyard they are The Compactor, The Carousel, The Dredger, Reactor Rex and The Landlord. Six kinds only join from difficulty 2 on
 - Robot chickens that fight by your side. Cooper brings one along, and others can find one in the shop. Upgrades add exploding eggs, fire, laser eyes and more
 - Mini data centers to break for bolts, repair kits and mystery boxes. Keep the free item in a box, or recycle it for bolts
-- Clankers that change the rules: Acres plays in a bigger yard, Sardine in a smaller one, and enemies go easier on Leo
+- Clankers that change the rules: Acres plays in a bigger yard, Sardine in a smaller one, enemies go easier on Leo, Magma Carter leaves burning footprints, and Sievert hits harder in a crowd
 - Bolt Bandits: rare thieves that run away with a sack of bolts. Catch one for a big payout
 - Items that build sentries, drop mines, circle you with blades, pay interest and more
 - Build items that only pay off with the right weapons or stats, and turn up more often when they suit you
 - Level ups from kills: pick one of three small upgrades
 - Endless after round 20, and a Never Ending mode with one big shop and one fight
 - Five difficulties for the 20 round mode, each with its own records. Harder ones add new enemies, four named mini bosses, falling scrap, end-of-round rushes and a furious boss
-- 61 achievements, a win badge for each clanker on each difficulty, lifetime stats, and records for each mode and view
+- 66 achievements, a win badge for each clanker on each difficulty and map, lifetime stats, and records for each mode and view
+
+## Watch the bot play
+
+On the clanker screen, set **Who plays** to **Good bot** or **Expert bot** and start the run. The bot fights, picks its level ups and shops while you watch. Press **F** (**Y** on a controller) for 1x, 2x or 4x speed, and **Esc** (**Menu**) to pause and see its stats. Runs played by a bot never count towards your records or achievements.
+
+## Strategy guide
+
+Open **Strategy Guide.html** for the best plans for each clanker and difficulty, and every item and weapon ranked by how much it helped in testing. **Playtest Log.csv** lists the runs behind it.
 
 ## Controls
 
@@ -37,7 +57,7 @@ These are the normal controls. You can change them all under Settings, Change co
 
 In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. In the shop, X rerolls, Y combines and Menu starts the next round.
 
-You choose the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, upgrade, special and enemy.
+You choose the map first, then the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, upgrade, special and enemy.
 
 The pause menu has a Cheats page: unlimited money and health, rapid fire, any level, any item, every stat and your clanker's level. Enabling cheats means that run no longer counts towards your best rounds or wins. The same goes for continuing after you lose.
 

@@ -12,6 +12,10 @@ import bpy
 from mathutils import Matrix, Vector
 from kit import *
 from models import MODELS, SIDES
+for extra in ("fire", "nuke", "arms"):
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), extra + ".py")):
+        __import__(extra)
+PREFIX = ""  # the map whose machines are being drawn
 
 args = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -82,6 +86,7 @@ cache = {}
 
 def place(name, paint=(0.5, 0.5, 0.5), accent=(1, 0.75, 0.2), at=(0, 0, 0), rot=None, scale=1.0):
     """Adds a model to the scene, using the game's axes and centimetres."""
+    name = PREFIX + name if PREFIX + name in MODELS else name
     if name not in cache:
         fn, ground, ao = MODELS[name]
         m = Model(name, ground, ao)
@@ -158,6 +163,13 @@ def rows(section):
     text = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Config", "DefaultGame.ini"), encoding="utf-8").read()
     for line in re.findall(rf"^\+{section}=\((.*)\)$", text, re.M):
         yield line
+
+
+def theme(line):
+    """Machines of the other maps use the models of their own map."""
+    global PREFIX
+    where = field(line, "Map") if "Map=" in line else ""
+    PREFIX = next((field(l, "Prefix") for l in rows("Maps") if field(l, "Id") == where), "")
 
 
 def field(line, key):
@@ -318,6 +330,11 @@ if args[0] == "sheet":
         if name.startswith("Char_"):
             line = next(l for l in rows("Characters") if field(l, "Id") == name[5:])
             character(name[5:], field(line, "Shell"), field(line, "Trim"))
+        elif name.startswith("Enemy_"):
+            line = next(l for l in rows("Enemies") if field(l, "Id") == name[6:])
+            theme(line)
+            enemy(field(line, "Look"), field(line, "Color"))
+            PREFIX = ""
         elif name.startswith("Look_"):
             enemy(name[5:], next(field(l, "Color") for l in rows("Enemies") if field(l, "Look") == name[5:]) if name != "Look_Chicken" else (0.62, 0.62, 0.66))
         elif name.startswith("Gun_"):
@@ -340,8 +357,10 @@ else:  # after the font, names such as Gun_HighNoon make only those pictures
         if only and "Enemy_" + field(line, "Id") not in only:
             continue
         clear()
+        theme(line)
         enemy(field(line, "Look"), field(line, "Color"))
         shoot(os.path.join(folder, f"T_Enemy_{field(line, 'Id')}.png"), 256, 256, yaw=32, pitch=16)
+    PREFIX = ""
     clear()
     place("BombBody", (0.75, 0.06, 0.03), (1, 0.35, 0.05))
     shoot(os.path.join(folder, "T_Special_Nuke.png"), 256, 256, yaw=30, pitch=14)
@@ -352,7 +371,7 @@ else:  # after the font, names such as Gun_HighNoon make only those pictures
         gun(field(line, "Shape"), field(line, "Color"))
         shoot(os.path.join(folder, f"T_Gun_{field(line, 'Id')}.png"), 256, 160, yaw=68, pitch=20)
     for name in MODELS:
-        if name.startswith(("Stat_", "Badge_")) and (not only or name in only):
+        if name.startswith(("Stat_", "Badge_", "Item_")) and (not only or name in only):
             clear()
             place(name)
             shoot(os.path.join(folder, f"T_{name}.png"), 160, 160, yaw=24, pitch=14)

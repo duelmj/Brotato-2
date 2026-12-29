@@ -17,6 +17,7 @@ class UScrapRun;
  *   -ScrapBotDie            stand still and never shoot, to test losing
  *   -ScrapBotEndless        beat round 20 with help, then play endless until it dies
  *   -ScrapBotNever          play the never ending mode until it dies
+ *   -ScrapBotWatch          let the in-game bot play three rounds and check that watching works
  *   -ScrapBotSpeed=3        run faster than real time
  *   -ScrapBotCharacter=Fuse play this character
  *   -ScrapBotRuns=8         play this many runs, moving on to the next character each time
@@ -35,16 +36,24 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/** Spends bolts the way a sensible player might. */
-	static void SpendWisely(UScrapRun& Run);
+	/** Spends bolts the way a sensible player might. Stops after this many actions; false when there is nothing left worth doing. */
+	static bool SpendWisely(UScrapRun& Run, int32 Actions = 1000, FString* Told = nullptr);
 	/** Not 0: the next run uses this for its luck, so two runs can be compared fairly. */
 	static int32 NextSeed;
 	/** How much stronger something makes this clanker, where 1 is about one percent. */
 	static float WorthOfStat(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft);
+	static float PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft);
 	static float WorthOfItem(const UScrapRun& Run, const FScrapItemDef& Item, float Scale, int32 RoundsLeft);
 	static void ReportShops();
 
-private:
+protected:
+	/** Whether now is the moment for a charged special. */
+	bool WantsSpecial(float Dt);
+	/** Whether what was in the mystery box is worth more to it than the bolts. */
+	bool WantsLoot() const;
+	/** Just before a shockwave arrives. */
+	bool ShouldJump() const;
+
 	void Hold(const FKey& Key, bool bDown);
 	void Tap(const FKey& Key);
 	/** Clicks a button by its label. False when it is not on screen. */
@@ -57,6 +66,10 @@ private:
 	void Finish(const FString& Why);
 
 	void TickMenus();
+	void TickWatch(EScrapPhase Phase);
+	bool bWatch = false;
+	int32 WatchStep = 0;
+	FVector WatchFrom = FVector::ZeroVector;
 	void TickTourShop();
 	void TickPlainShop();
 	void TickLevelUp();
@@ -70,9 +83,18 @@ private:
 	bool NextInQueue();
 
 	/** Lines of "tag character level view round full|trial gifts". A trial has no shops or level ups, so it shows what the gifts do. */
+	int32 MapsSeen = 0, StartMap = -1;
 	TArray<FString> Queue;
 	int32 QueueAt = 0;
 	bool bQueue = false, bTrial = false;
+	/** What a very experienced player does better. Each can be tried by itself. */
+	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, AllHabits = 63 };
+	int32 Skill = 0;
+	bool Has(EHabit Habit) const { return (Skill & Habit) != 0; }
+	static float Care, Saver; // how much more it likes safety and income
+	/** A plan it sticks to for the whole run, to find out which plans suit which clanker. */
+	static FName Style;
+	float ReadyFor = 0.f;
 	FString QueueTag;
 	float Survived = 0.f;
 
@@ -111,6 +133,10 @@ private:
 	int32 PadStep = 0;
 	FVector PadFrom = FVector::ZeroVector;
 	int32 CheatBolts = 0;
+	float PostcardYaw = -999.f; // pictures for the map menu
+	UPROPERTY()
+	TObjectPtr<class ACameraActor> PostcardCamera;
+	void Postcard();
 	bool bPictures = false; // screenshots outside the tour
 	int32 ShotsBefore = 0;
 	float FireFrom = 0.f;

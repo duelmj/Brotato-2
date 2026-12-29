@@ -30,6 +30,23 @@ int32 UScrapBalance::FindEnemyIndex(FName Id) const
 	return Enemies.IndexOfByPredicate([Id](const FScrapEnemyDef& D) { return D.Id == Id; });
 }
 
+int32 UScrapBalance::FindMapIndex(FName Id) const
+{
+	return FMath::Max(0, Maps.IndexOfByPredicate([Id](const FScrapMapDef& M) { return M.Id == Id; }));
+}
+
+const FScrapMapDef& UScrapBalance::FindMap(FName Id) const
+{
+	static const FScrapMapDef Plain;
+	return Maps.IsEmpty() ? Plain : Maps[FindMapIndex(Id)];
+}
+
+int32 UScrapBalance::FindLocalEnemy(FName Id, const FScrapMapDef& Map) const
+{
+	const FScrapSwap* Swap = Map.Swaps.FindByPredicate([Id](const FScrapSwap& S) { return S.From == Id; });
+	return FindEnemyIndex(Swap ? Swap->To : Id);
+}
+
 int32 UScrapBalance::FindLevelIndex(FName Id) const
 {
 	return FMath::Max(0, DifficultyLevels.IndexOfByPredicate([Id](const FScrapLevelDef& L) { return L.Id == Id; }));
@@ -99,6 +116,26 @@ TArray<FString> UScrapBalance::Validate() const
 	for (const FScrapDifficulty& D : { FirstPersonDifficulty, OverheadDifficulty })
 		if (D.EnemyHP <= 0 || D.EnemyDamage < 0 || D.EnemySpeed <= 0 || D.EnemyCount <= 0) Problems.Add(TEXT("A difficulty has a zero or negative number"));
 	for (const FScrapEnemyDef& D : Enemies) Unique(D.Id);
+	if (Maps.IsEmpty()) Problems.Add(TEXT("There are no Maps"));
+	auto KnownMap = [this](FName Id) { return Id.IsNone() || Maps.ContainsByPredicate([Id](const FScrapMapDef& M) { return M.Id == Id; }); };
+	for (const FScrapWeaponDef& W : Weapons) if (!KnownMap(W.Map) || W.Weight <= 0.f) Problems.Add(FString::Printf(TEXT("Weapon '%s' has an unknown map or no weight"), *W.Id.ToString()));
+	for (const FScrapItemDef& I : Items) if (!KnownMap(I.Map)) Problems.Add(FString::Printf(TEXT("Item '%s' has an unknown map"), *I.Id.ToString()));
+	for (const FScrapEnemyDef& E : Enemies) if (!KnownMap(E.Map)) Problems.Add(FString::Printf(TEXT("Enemy '%s' has an unknown map"), *E.Id.ToString()));
+	for (int32 i = 0; i < Maps.Num(); ++i)
+	{
+		const FScrapMapDef& M = Maps[i];
+		Unique(M.Id);
+		if (M.TrapSeconds <= 0.f || M.PoolSeconds <= 0.f || M.FavorScale <= 0.f || M.Enemies.EnemyHP <= 0.f || M.Enemies.EnemySpeed <= 0.f || M.Enemies.EnemyCount <= 0.f) Problems.Add(FString::Printf(TEXT("Map '%s' has a zero or negative number"), *M.Id.ToString()));
+		if (i == 0) continue;
+		// Everything from the first map has somebody to take its place, with the same job.
+		for (const FScrapEnemyDef& E : Enemies)
+		{
+			if (!E.Map.IsNone()) continue;
+			const int32 To = FindLocalEnemy(E.Id, M);
+			if (To == INDEX_NONE || Enemies[To].Map != M.Id || Enemies[To].Brain != E.Brain || Enemies[To].Look != E.Look || Enemies[To].bMiniBoss != E.bMiniBoss)
+				Problems.Add(FString::Printf(TEXT("Map '%s' has nobody to stand in for '%s'"), *M.Id.ToString(), *E.Id.ToString()));
+		}
+	}
 	if (Rounds.IsEmpty()) Problems.Add(TEXT("There are no Rounds"));
 	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return D.bUpgrade; })) Problems.Add(TEXT("There are no upgrades"));
 	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return !D.bUpgrade; })) Problems.Add(TEXT("There are no items"));

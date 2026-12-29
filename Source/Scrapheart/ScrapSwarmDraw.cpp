@@ -96,8 +96,9 @@ void AScrapSwarm::DrawGun(const FTransform& Base, const FScrapWeaponDef& W, int3
 		{ EScrapModel::Gun_Fist, 0, 17.5f }, { EScrapModel::Gun_Needle, 38, 12.5f },
 		{ EScrapModel::Gun_Revolver, 36, 13 }, { EScrapModel::Gun_Minigun, 50, 15 }, { EScrapModel::Gun_Laser, 46, 12 }, { EScrapModel::Gun_Cooler, 38, 15 }, { EScrapModel::Gun_Bow, 0, 9 }, { EScrapModel::Gun_Hubcap, 0, 10 }, { EScrapModel::Gun_Rocket, 52, 18 },
 		{ EScrapModel::Gun_Wrench, 0, 5 }, { EScrapModel::Gun_Blade, 0, 5 }, { EScrapModel::Gun_Snips, 0, 5 }, { EScrapModel::Gun_Sledge, 0, 5 }, { EScrapModel::Gun_Chainsaw, 0, 12 }, { EScrapModel::Gun_Prod, 0, 6 },
-		{ EScrapModel::Gun_Poker, 0, 5 }, { EScrapModel::Gun_Pan, 0, 5 }, { EScrapModel::Gun_Flail, 0, 5 }, { EScrapModel::Gun_Mallet, 0, 5 }, { EScrapModel::Gun_Drill, 0, 12 } };
-	static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EScrapGunShape::Drill) + 1);
+		{ EScrapModel::Gun_Poker, 0, 5 }, { EScrapModel::Gun_Pan, 0, 5 }, { EScrapModel::Gun_Flail, 0, 5 }, { EScrapModel::Gun_Mallet, 0, 5 }, { EScrapModel::Gun_Drill, 0, 12 },
+		{ EScrapModel::Gun_Eruptor, 44, 27 }, { EScrapModel::Gun_Ladle, 0, 5 }, { EScrapModel::Gun_Nuke, 62, 30 }, { EScrapModel::Gun_Gamma, 46, 14 }, { EScrapModel::Gun_FuelRod, 0, 6 } };
+	static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EScrapGunShape::FuelRod) + 1);
 	const FGunLook& Look = Looks[static_cast<int32>(W.Shape)];
 	const float Now = GetWorld()->GetTimeSeconds();
 	FScrapPaint P;
@@ -175,6 +176,13 @@ void AScrapSwarm::DrawChickens()
 		P.Glow = 1.f + 2.5f * A;
 		DrawModel(EScrapModel::Egg, FTransform(FRotator(8.f * FMath::Sin(G.Age * 38.f * A), 0, 0), G.Pos + FVector(0, 0, 17), FVector(1.2f + 0.3f * A)), P);
 		DrawLight(EScrapSprite::Glow, G.Pos + FVector(0, 0, 25), 80.f, Hot, 0.2f + 0.6f * A);
+	}
+	if (Game->GetPhase() == EScrapPhase::Combat && Run->GetPerk(EScrapPerk::Crowd) > 0.f)
+	{
+		// Clicks faster and shines brighter the closer they get.
+		const float Hot2 = FMath::Min(Run->Nearby, UScrapRun::MostNearby) / static_cast<float>(UScrapRun::MostNearby);
+		const float Click = FMath::Frac(GetWorld()->GetTimeSeconds() * (0.6f + 2.4f * Hot2));
+		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), CrowdRadius * 2.f * Click, FLinearColor(0.45f, 1.f, 0.1f), (0.10f + 0.28f * Hot2) * (1.f - Click), 0.f, true);
 	}
 	if (Game->GetPhase() == EScrapPhase::Combat && Run->GetPerk(EScrapPerk::Aura) > 0.f)
 		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), AuraRadius * 2.f, FLinearColor(0.3f, 0.7f, 1.f), 0.16f, 0.f, true);
@@ -557,7 +565,8 @@ void AScrapSwarm::DrawGadgets()
 	}
 	for (const FScrapPuddle& O : Puddles)
 	{
-		const float Fade = FMath::Min(1.f, (PuddleSeconds - O.Age) * 0.7f), Grow = FMath::Min(1.f, O.Age * 4.f);
+		if (O.Kind != EScrapPool::Oil) continue; // see DrawHazards
+		const float Fade = FMath::Min(1.f, (O.Seconds - O.Age) * 0.7f), Grow = FMath::Min(1.f, O.Age * 4.f);
 		DrawMark(EScrapSprite::Scorch, O.Pos + FVector(0, 0, 2.2f), O.Radius * 2.5f * Grow, FLinearColor(0.012f, 0.006f, 0.02f), 0.95f * Fade, O.Turn);
 		DrawLight(EScrapSprite::Ring, O.Pos + FVector(0, 0, 4), O.Radius * 2.f * Grow, FLinearColor(0.5f, 0.2f, 0.8f), 0.35f * Fade, 0.f, true);
 	}
@@ -597,6 +606,8 @@ void AScrapSwarm::DrawEverything()
 	const UScrapBalance& B = UScrapBalance::Get();
 	for (const FScrapEnemy& E : Enemies) DrawEnemy(E);
 	DrawGadgets();
+	DrawHazards();
+	DrawWeather();
 
 	// Whatever special is running.
 	const UScrapRun* Run = Game->GetRun();
@@ -633,6 +644,23 @@ void AScrapSwarm::DrawEverything()
 		case EScrapGunShape::Launcher:
 			DrawModel(EScrapModel::Shell, FTransform(FRotator(0, 0, S.Life * 900.f), FVector::ZeroVector, FVector(1.25f)) * Base, P, true);
 			DrawLight(EScrapSprite::Glow, S.Pos - S.Vel.GetSafeNormal() * 34.f, 90, Hot, 0.7f);
+			break;
+		case EScrapGunShape::Eruptor:
+			Draw(EScrapShape::Sphere, Base, FVector::ZeroVector, FVector(30, 26, 26), FLinearColor(0.05f, 0.1f, 0.16f), 0.4f, FRotator(S.Life * 400.f, 0, 0));
+			Draw(EScrapShape::Sphere, Base, FVector(4, 0, 0), FVector(24), S.Color, 2.f, NoTurn, false);
+			DrawFlame(S.Pos - S.Vel.GetSafeNormal() * 20.f, 46, 80, 0.7f, S.Life);
+			Halo(150, 0.5f);
+			break;
+		case EScrapGunShape::Nuke:
+			DrawModel(EScrapModel::NukeShell, FTransform(FRotator(0, 0, S.Life * 160.f), FVector::ZeroVector, FVector(1.5f)) * Base, P, true);
+			DrawLight(EScrapSprite::Glow, S.Pos - S.Vel.GetSafeNormal() * 60.f, 190, Hot, 1.f);
+			DrawLight(EScrapSprite::Star, S.Pos - S.Vel.GetSafeNormal() * 66.f, 150, FLinearColor(1.f, 0.7f, 0.2f), 0.8f, S.Life);
+			Halo(260, 0.35f);
+			break;
+		case EScrapGunShape::Gamma:
+			for (int32 i = 0; i < 3; ++i) DrawLight(EScrapSprite::Ring, S.Pos - S.Vel.GetSafeNormal() * 34.f * i, 34.f - 7.f * i, S.Color, 0.9f - 0.25f * i);
+			Draw(EScrapShape::Sphere, Base, FVector(-20, 0, 0), FVector(90, 9, 9), S.Color, 3.f, NoTurn, false);
+			Halo(110, 0.5f);
 			break;
 		case EScrapGunShape::Saw:
 			DrawModel(EScrapModel::SawBlade, FTransform(FRotator(0, S.Life * 1700.f, 0), S.Pos, FVector(2.1f)), P, true);
@@ -792,10 +820,12 @@ void AScrapSwarm::DrawEverything()
 		const float Big = B.Enemies[M.Type].Radius * (M.bElite ? B.EliteScale : 1.f);
 		DrawMark(EScrapSprite::Target, M.Pos + FVector(0, 0, 3.5f), Big * 3.4f + 40.f, M.bElite ? ElitePink : Danger, 0.75f + 0.25f * FMath::Sin(A * 26.f), A);
 	}
-	// Halos round the corner lamps.
+	// Halos round the corner lamps. Each map lights its own.
+	const EScrapTrap Kind = Game->GetMap().Trap;
+	const FLinearColor Lamp = Kind == EScrapTrap::Fire ? FLinearColor(1.f, 0.32f, 0.05f) : Kind == EScrapTrap::Toxic ? FLinearColor(0.75f, 1.f, 0.55f) : FLinearColor(1.f, 0.55f, 0.2f);
 	const float Corner = Game->GetArenaHalf() + 70.f;
 	for (int32 i = 0; i < 4; ++i)
-		DrawLight(EScrapSprite::Glow, FVector(i & 1 ? Corner : -Corner, i & 2 ? Corner : -Corner, 424), 900, FLinearColor(1.f, 0.55f, 0.2f), 0.36f);
+		DrawLight(EScrapSprite::Glow, FVector(i & 1 ? Corner : -Corner, i & 2 ? Corner : -Corner, 424), 900, Lamp, 0.36f);
 }
 
 void AScrapSwarm::FlushBatches()
@@ -819,7 +849,7 @@ void AScrapSwarm::FlushBatches()
 			C->SetCastShadow(i < LightBatch && i % 2 == 1);
 			C->SetNumCustomDataFloats(FloatsIn(i));
 			const bool bShape = i < NumShapes * 2, bSprite = i >= LightBatch;
-			C->SetStaticMesh(bShape ? Basic(Shapes[i / 2]) : bSprite ? Basic(TEXT("Plane")) : ScrapModels::Load(ScrapModels::Name(static_cast<EScrapModel>(i / 2 - NumShapes))));
+			C->SetStaticMesh(bShape ? Basic(Shapes[i / 2]) : bSprite ? Basic(TEXT("Plane")) : ScrapModels::LoadFor(Theme, ScrapModels::Name(static_cast<EScrapModel>(i / 2 - NumShapes))));
 			C->SetMaterial(0, Material(bShape ? TEXT("M_ScrapInstanced") : i == LightBatch ? TEXT("M_ScrapLight") : i == MarkBatch ? TEXT("M_ScrapMark") : TEXT("M_ScrapModel")));
 			C->SetTranslucentSortPriority(i == LightBatch ? 1 : 0);
 			C->SetupAttachment(RootComponent);

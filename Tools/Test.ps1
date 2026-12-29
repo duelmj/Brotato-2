@@ -1,21 +1,29 @@
 # Runs every check and prints a short report. Build first.
 #   tour  real graphics: clicks through every menu, then visits rounds 1, 5, 9, 13, 17 and 20 and takes screenshots. After round 1 it uses the hardest difficulty
+#   helltour, nuketour  the same tour on the two other maps
 #   play  a normal run from round 1, no graphics
 #   lose  stands still, no graphics
 #   boss  goes into round 20 unarmed and outlasts the clock
 #   endless wins round 20 with help, then plays on until it dies
 #   never plays the Never Ending mode until it dies
+#   hell, nuke  a normal run on Hellforge and one on Reactor Nine
+#   watch lets the in-game bot play three rounds and checks pausing, speed and records
 #   logic checks the shop, health, tier and character rules
 param([string]$Only = '')  # one or more names, such as -Only "tour,logic"
 . "$PSScriptRoot\Run.ps1"
 $runs = [ordered]@{
 	tour  = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
+	helltour = '-game -RenderOffscreen -windowed -ResX=1600 -ResY=900 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ScrapBotMap=Hellforge -ExecCmds="DisableAllScreenMessages"'
+	nuketour = '-game -RenderOffscreen -windowed -ResX=1600 -ResY=900 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ScrapBotMap=Reactor -ExecCmds="DisableAllScreenMessages"'
 	play  = "$headless -ScrapBot"
 	top   = "$headless -ScrapBot -ScrapBotView=top"
 	lose  = "$headless -ScrapBot -ScrapBotDie"
 	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
 	endless = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotEndless"
 	never = "$headless -ScrapBot -ScrapBotNever"
+	hell  = "$headless -ScrapBot -ScrapBotMap=Hellforge"
+	nuke  = "$headless -ScrapBot -ScrapBotMap=Reactor -ScrapBotView=top"
+	watch = "$headless -ScrapBot -ScrapBotWatch"
 	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
 }
 if ($Only) { foreach ($n in @($runs.Keys)) { if ($Only.Split(',') -notcontains $n) { $runs.Remove($n) } } }

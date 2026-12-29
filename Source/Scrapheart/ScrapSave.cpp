@@ -64,6 +64,12 @@ void UScrapSave::ResetSettings()
 // Only the loaded save may be written, so tests can use throwaway ones.
 void UScrapSave::Store() { if (IsRooted()) UGameplayStatics::SaveGameToSlot(this, SlotName(), 0); }
 
+FName UScrapSave::LevelKey(FName RunDifficulty, FName Map)
+{
+	const TArray<FScrapMapDef>& Maps = UScrapBalance::Get().Maps;
+	return Map.IsNone() || Maps.IsEmpty() || Map == Maps[0].Id ? RunDifficulty : FName(RunDifficulty.ToString() + TEXT("@") + Map.ToString());
+}
+
 FString UScrapSave::RecordKey(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson)
 {
 	return FString::Printf(TEXT("%s|%s|%s"), RunMode == EScrapMode::Rounds ? TEXT("Rounds") : TEXT("NeverEnding"), *RunDifficulty.ToString(), bFirstPerson ? TEXT("First") : TEXT("Overhead"));
@@ -100,7 +106,27 @@ double UScrapSave::Progress(FName Key) const
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FString Name = Key.ToString();
-	if (Name.StartsWith(TEXT("WinsAt:"))) return GetRecord(EScrapMode::Rounds, FName(Name.RightChop(7))).Wins;
+	if (Name.StartsWith(TEXT("WinsAt:")))
+	{
+		// On any map, unless one is named: "WinsAt:Rust@Hellforge".
+		const FName Level(Name.RightChop(7));
+		if (Name.Contains(TEXT("@"))) return GetRecord(EScrapMode::Rounds, Level).Wins;
+		int32 Sum = 0;
+		for (const FScrapMapDef& M : B.Maps) Sum += GetRecord(EScrapMode::Rounds, LevelKey(Level, M.Id)).Wins;
+		return Sum;
+	}
+	if (Name.StartsWith(TEXT("WinsOn:")))
+	{
+		int32 Sum = 0;
+		for (const FScrapLevelDef& L : B.DifficultyLevels) Sum += GetRecord(EScrapMode::Rounds, LevelKey(L.Id, FName(Name.RightChop(7)))).Wins;
+		return Sum;
+	}
+	if (Name == TEXT("MapsWon"))
+	{
+		int32 Won = 0;
+		for (const FScrapMapDef& M : B.Maps) Won += Progress(FName(TEXT("WinsOn:") + M.Id.ToString())) > 0.0;
+		return Won;
+	}
 	if (Name == TEXT("Found:Items")) return CountKinds(TEXT("Item:"));
 	if (Name == TEXT("Found:Weapons")) return CountKinds(TEXT("Gun:"));
 	if (Name == TEXT("Found:Enemies")) return CountKinds(TEXT("Kill:"));
@@ -114,9 +140,9 @@ double UScrapSave::Progress(FName Key) const
 	{
 		int32 Won = 0, Badges = 0;
 		TSet<FName> Who;
-		for (const FScrapLevelDef& L : B.DifficultyLevels)
+		for (const FScrapMapDef& M : B.Maps) for (const FScrapLevelDef& L : B.DifficultyLevels)
 		{
-			const FScrapRecord R = GetRecord(EScrapMode::Rounds, L.Id);
+			const FScrapRecord R = GetRecord(EScrapMode::Rounds, LevelKey(L.Id, M.Id));
 			Won += R.Wins;
 			for (const TPair<FName, int32>& W : R.WinsBy) if (W.Value > 0) { ++Badges; Who.Add(W.Key); }
 		}

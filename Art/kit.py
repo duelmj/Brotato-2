@@ -215,6 +215,56 @@ class Model:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         self._add(bm, mat, at, rot, bevel, sharp=60)
 
+    # --- rough things
+    def rock(self, at, size, mat, rot=None, rough=0.22, detail=2, flat=False):
+        """A boulder: a ball with random dents. flat leaves the facets sharp."""
+        s = size if hasattr(size, "__len__") else (size,) * 3
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=detail, radius=0.5)
+        for v in bm.verts:
+            k = 1 + self.rng.uniform(-rough, rough)
+            v.co = Vector((v.co.x * s[0] * k, v.co.y * s[1] * k, v.co.z * s[2] * k))
+        self._add(bm, mat, at, rot, 0)
+
+    def crag(self, at, profile, mat, seg=20, rough=0.12, rot="z", ridges=0, ridge=0.0):
+        """Like lathe, but weathered. ridges adds that many folds running down the sides."""
+        bm = bmesh.new()
+        rows = []
+        for k, (r, z) in enumerate(profile):
+            row = []
+            for i in range(seg):
+                a = 2 * math.pi * i / seg
+                q = max(r, 0.01) * (1 + self.rng.uniform(-rough, rough) + ridge * math.cos(a * ridges + 0.5 * math.sin(k * 1.3)))
+                row.append(bm.verts.new((q * math.cos(a), q * math.sin(a), z)))
+            rows.append(row)
+        for a, b in zip(rows, rows[1:]):
+            for i in range(seg):
+                bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
+        bm.faces.new(rows[0][::-1])
+        bm.faces.new(rows[-1])
+        self._add(bm, mat, at, rot, 0)
+
+    def horn(self, points, r, mat, tip=None, seg=8):
+        """A tapering curved horn through points. tip is the material of the last piece."""
+        pts = [Vector(p) for p in points]
+        n = len(pts) - 1
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            d = b - a
+            r0, r1 = r * (1 - i / n) + r * 0.05, r * (1 - (i + 1) / n) + r * 0.05
+            what = tip if tip and i == n - 1 else mat
+            self.cyl((a + b) / 2, r0, d.length * 1.04, what, d.to_track_quat("Z", "Y").to_matrix().to_4x4(), r2=r1, seg=seg, bevel=0)
+            if i:
+                self.ball(a, r0 * 2.02, what, seg=seg, rings=6)
+
+    def flame(self, at, r, h, outer, inner, tongues=3):
+        """A cartoon flame: a few leaning tongues round a bright heart."""
+        for i in range(tongues):
+            a = 2 * math.pi * i / tongues + self.rng.uniform(0, 1)
+            x, y = r * 0.42 * math.cos(a), r * 0.42 * math.sin(a)
+            k = self.rng.uniform(0.6, 0.85)
+            self.horn([(at[0] + x, at[1] + y, at[2]), (at[0] + x * 1.7, at[1] + y * 1.7, at[2] + h * 0.35 * k), (at[0] + x * 0.8, at[1] + y * 0.8, at[2] + h * k)], r * 0.55, outer, seg=6)
+        self.horn([(at[0], at[1], at[2]), (at[0] + r * 0.12, at[1], at[2] + h * 0.45), (at[0] - r * 0.1, at[1], at[2] + h)], r * 0.6, inner, seg=7)
+
     # --- finishing
     def build(self):
         """Bakes colour and returns a Blender object, in metres and mirrored so the game reads it the right way round."""

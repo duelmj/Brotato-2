@@ -98,13 +98,21 @@ enum class EScrapPerk : uint8
 	DataCenters,  // % more data centers
 	ServerTurret, // broken data centers become turrets
 	Boxes,        // % more mystery boxes
+	HazardProof,  // % less damage from traps and burning or toxic ground
+	BurnPower,    // % stronger fires on enemies
+	TrapPower,    // % more damage from traps to enemies
+	Glow,         // hurts everything near you
+	BlastPower,   // % bigger and harder explosions of your own
+	Trail,        // burning footprints that hurt enemies
+	Crowd,        // % damage for each enemy near you
 	Count UMETA(Hidden)
 };
 
 UENUM()
 enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welder, Saw, Flame, Fist, Needle,
 	Revolver, Minigun, Laser, Cooler, Bow, Hubcap, Rocket,
-	Wrench, Blade, Snips, Sledge, Chainsaw, Prod, Poker, Pan, Flail, Mallet, Drill };
+	Wrench, Blade, Snips, Sledge, Chainsaw, Prod, Poker, Pan, Flail, Mallet, Drill,
+	Eruptor, Ladle, Nuke, Gamma, FuelRod };
 
 UENUM()
 enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler, Runner, Cloaker, Guard, Oiler, Sniper, Spawner, Roller, DataCenter };
@@ -112,11 +120,47 @@ enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer,
 UENUM()
 enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler, Bandit, Slinker, Riot, Oiler, Longshot, Hatch, Pinball, Carousel, Dredger, Rex, Landlord, DataCenter };
 
+/** Something an evil clanker does on top of its brain. These make the same job feel different on another map. */
+UENUM()
+enum class EScrapTrick : uint8
+{
+	None,
+	Pounce,    // crouches, then leaps at you
+	DeathPool, // leaves burning or toxic ground where it is scrapped
+	Fan,       // three shots side by side
+	Trail,     // leaves burning or toxic ground behind it while it charges or rolls
+	BlastPool, // its explosions do the same
+	Bombs,     // drops bombs instead of shooting
+	Haste,     // its repairs also hurry friends along
+	Breath,    // breathes a short cone when you are close
+	Triple,    // three shots in a row
+	Revive,    // gets back up once
+	Zigzag,
+	Halve,     // breaks into two smaller copies
+	Homing,    // its shots follow you for a while
+	Ricochet,  // its shots bounce off the walls
+	Mutate,    // its repairs make one friend bigger and tougher
+	Accelerate, // faster with every bounce
+	Blink      // jumps through space to reach you
+};
+
+/** What pops out of the floor on a map. */
+UENUM()
+enum class EScrapTrap : uint8 { None, Fire, Toxic };
+
 USTRUCT()
 struct FScrapStatMod
 {
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, Category = "Stat") EScrapStat Stat = EScrapStat::MaxHP;
+	UPROPERTY(EditAnywhere, Category = "Stat") float Amount = 0.f;
+};
+
+USTRUCT()
+struct FScrapPerkMod
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Stat") EScrapPerk Perk = EScrapPerk::None;
 	UPROPERTY(EditAnywhere, Category = "Stat") float Amount = 0.f;
 };
 
@@ -157,6 +201,16 @@ struct FScrapWeaponDef
 	bool IsMelee() const { return Melee != EScrapMelee::None; }
 	/** First shop that may sell it. */
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MinRound = 1;
+	/** Only sold on this map. Empty is everywhere. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") FName Map;
+	/** Below 1 it turns up less often than other weapons. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float Weight = 1.f;
+	/** Never sold below this tier. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MinTier = 1;
+	/** 0 is no limit. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MaxOwned = 0;
+	/** Seconds an explosion keeps burning the ground. Only enemies are hurt. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float GroundFire = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Weapon") FLinearColor Color = FLinearColor::White;
 };
 
@@ -203,6 +257,8 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") float Weight = 1.f;
 	/** Only offered to those who have a chicken. */
 	UPROPERTY(EditAnywhere, Category = "Item") bool bNeedsChicken = false;
+	/** Only sold on this map. Empty is everywhere. */
+	UPROPERTY(EditAnywhere, Category = "Item") FName Map;
 	/** Gained again at the end of every round. */
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> RoundMods;
 	bool IsLucky() const { return LuckAmount > 0.f && LuckStat != EScrapStat::Count; }
@@ -320,6 +376,10 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") int32 MaxWeapons = 0;
 	UPROPERTY(EditAnywhere, Category = "Character") int32 StartingBolts = 0;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FName> StartingItems;
+	/** Things it can do without owning an item for them. */
+	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapPerkMod> Perks;
+	/** The map it comes from, for show. It can be played on every map. */
+	UPROPERTY(EditAnywhere, Category = "Character") FName Home;
 	/** Counted once for every weapon held. */
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> WeaponMods;
 	/** Multiplies weapon set bonuses. */
@@ -383,7 +443,55 @@ struct FScrapEnemyDef
 	/** Stands in the arena to be broken. Harmless, and not counted as an enemy. */
 	bool IsProp() const { return Brain == EScrapBrain::DataCenter; }
 	UPROPERTY(EditAnywhere, Category = "Enemy") int32 SpawnOnDeathCount = 0;
+	/** The map it lives on. Empty is the first one. */
+	UPROPERTY(EditAnywhere, Category = "Enemy") FName Map;
+	UPROPERTY(EditAnywhere, Category = "Enemy") EScrapTrick Trick = EScrapTrick::None;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FLinearColor Color = FLinearColor::Red;
+};
+
+/** One evil clanker standing in for another. */
+USTRUCT()
+struct FScrapSwap
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Map") FName From;
+	UPROPERTY(EditAnywhere, Category = "Map") FName To;
+};
+
+/** A place to fight in. Rounds and difficulties name the first map's enemies, and Swaps turns them into the ones that live here. */
+USTRUCT()
+struct FScrapMapDef
+{
+	GENERATED_BODY()
+	/** Records are saved under this, so never rename it. */
+	UPROPERTY(EditAnywhere, Category = "Map") FName Id;
+	UPROPERTY(EditAnywhere, Category = "Map") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Map") FString Tagline;
+	UPROPERTY(EditAnywhere, Category = "Map") FString Description;
+	/** In front of the name of a model that has been remade for this map. */
+	UPROPERTY(EditAnywhere, Category = "Map") FString Prefix;
+	UPROPERTY(EditAnywhere, Category = "Map") FLinearColor Color = FLinearColor::White;
+	UPROPERTY(EditAnywhere, Category = "Map") TArray<FScrapSwap> Swaps;
+	/** On top of the difficulty and the view. */
+	UPROPERTY(EditAnywhere, Category = "Map") FScrapDifficulty Enemies;
+	/** Traps: what comes out of the floor, how often, how many at once and how hard it hits. */
+	UPROPERTY(EditAnywhere, Category = "Map") EScrapTrap Trap = EScrapTrap::None;
+	UPROPERTY(EditAnywhere, Category = "Map") float TrapSeconds = 7.f;
+	UPROPERTY(EditAnywhere, Category = "Map") int32 Traps = 2;
+	UPROPERTY(EditAnywhere, Category = "Map") int32 TrapFromRound = 1;
+	UPROPERTY(EditAnywhere, Category = "Map") float TrapRadius = 125.f;
+	UPROPERTY(EditAnywhere, Category = "Map") float TrapDamage = 4.f;
+	UPROPERTY(EditAnywhere, Category = "Map") float TrapDamagePerRound = 0.5f;
+	/** Once a round from this one on, the sky falls: lava from the volcano or debris from the reactor. 0 is never. */
+	UPROPERTY(EditAnywhere, Category = "Map") int32 EventFromRound = 0;
+	UPROPERTY(EditAnywhere, Category = "Map") int32 EventRocks = 10;
+	UPROPERTY(EditAnywhere, Category = "Map") FString EventText;
+	/** Share of the damage of the source that burning or toxic ground does, and how long it lasts. */
+	UPROPERTY(EditAnywhere, Category = "Map") float PoolDamage = 0.5f;
+	UPROPERTY(EditAnywhere, Category = "Map") float PoolSeconds = 4.f;
+	/** Weapons of these sets, and items with these perks, turn up FavorScale times as often. */
+	UPROPERTY(EditAnywhere, Category = "Map") TArray<FName> Favors;
+	UPROPERTY(EditAnywhere, Category = "Map") float FavorScale = 1.f;
 };
 
 USTRUCT()

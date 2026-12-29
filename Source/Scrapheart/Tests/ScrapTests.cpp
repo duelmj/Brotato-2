@@ -348,7 +348,7 @@ bool FScrapDifficultyTest::RunTest(const FString&)
 			TestTrue(M.Enemy.ToString() + TEXT(" is a mini boss in a real round"), Type != INDEX_NONE && B.Enemies[Type].bMiniBoss && B.Rounds.IsValidIndex(M.Round - 1));
 		}
 	}
-	for (const FScrapEnemyDef& E : B.Enemies) if (E.bMiniBoss) TestTrue(E.DisplayName + TEXT(" is met by the hardest level"), All.Last().MiniBosses.ContainsByPredicate([&E](const FScrapMiniBoss& M) { return M.Enemy == E.Id; }));
+	for (const FScrapEnemyDef& E : B.Enemies) if (E.bMiniBoss && E.Map.IsNone()) TestTrue(E.DisplayName + TEXT(" is met by the hardest level"), All.Last().MiniBosses.ContainsByPredicate([&E](const FScrapMiniBoss& M) { return M.Enemy == E.Id; }));
 	for (const FScrapRoundDef& R : B.Rounds) for (const FName& Id : R.Enemies) TestFalse("Mini bosses never come as normal enemies", B.Enemies[B.FindEnemyIndex(Id)].bMiniBoss);
 
 	UScrapSave* Save = NewObject<UScrapSave>(); // never written to disk
@@ -488,10 +488,90 @@ bool FScrapPerkTest::RunTest(const FString&)
 
 	for (const FScrapEnemyDef& E : B.Enemies)
 	{
-		if (E.IsProp()) { TestTrue("The data center is the one that is used", E.Id == B.DataCenterEnemy && E.Damage == 0.f && B.CountEnemyKinds() == B.Enemies.Num() - 1); continue; }
+		if (!E.Map.IsNone()) continue; // those stand in for these, see the map tests
+		if (E.IsProp()) { TestTrue("The data center is the one that is used", E.Id == B.DataCenterEnemy && E.Damage == 0.f); continue; }
 		const bool bInRounds = B.Rounds.ContainsByPredicate([&E](const FScrapRoundDef& R) { return R.Boss == E.Id || R.Enemies.Contains(E.Id); });
 		TestTrue(E.DisplayName + TEXT(" can be met"), bInRounds || E.bMiniBoss || B.DifficultyLevels.ContainsByPredicate([&E](const FScrapLevelDef& L) { return L.Boss == E.Id; }) || E.Id == B.BanditEnemy || B.DifficultyLevels.Last().Newcomers.ContainsByPredicate([&E](const FScrapNewcomer& N) { return N.Enemy == E.Id; }));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapMapTest, "Scrapheart.Maps.Rules", ScrapFlags)
+bool FScrapMapTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	if (!TestEqual("Three maps", B.Maps.Num(), 3)) return false;
+	TestTrue("The first map is the game as it was", B.Maps[0].Id == "Yard" && B.Maps[0].Swaps.IsEmpty() && B.Maps[0].Trap == EScrapTrap::None && B.Maps[0].Enemies.EnemyHP == 1.f && B.Maps[0].EventFromRound == 0);
+	TestEqual("It keeps the old records", UScrapSave::LevelKey("Rust", "Yard"), FName("Rust"));
+	TSet<FString> Names;
+	for (const FScrapEnemyDef& E : B.Enemies) TestTrue(E.DisplayName + TEXT(" has a name of its own"), !Names.Contains(E.DisplayName) && (Names.Add(E.DisplayName), true));
+	for (int32 i = 1; i < B.Maps.Num(); ++i)
+	{
+		const FScrapMapDef& M = B.Maps[i];
+		TSet<EScrapTrick> Tricks;
+		TSet<EScrapLook> Looks;
+		int32 Guns = 0, Things = 0;
+		for (const FScrapEnemyDef& E : B.Enemies)
+		{
+			if (E.Map != M.Id) continue;
+			Tricks.Add(E.Trick);
+			Looks.Add(E.Look);
+			TestTrue(E.DisplayName + TEXT(" stands in for exactly one"), M.Swaps.FilterByPredicate([&E](const FScrapSwap& S) { return S.To == E.Id; }).Num() == 1);
+			TestTrue(E.DisplayName + TEXT(" is described"), !E.Description.IsEmpty() && (E.Brain != EScrapBrain::Boss || !E.Outro.IsEmpty()));
+			TestNotNull(E.DisplayName + TEXT(" has a picture"), LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_Enemy_%s.T_Enemy_%s"), *E.Id.ToString(), *E.Id.ToString())));
+		}
+		TestTrue(M.DisplayName + TEXT(" has many different tricks"), Tricks.Num() >= 9 && Looks.Num() == 27);
+		// Every part of every machine was made again.
+		for (const TCHAR* Part : { TEXT("CrabBody"), TEXT("CrabLeg"), TEXT("Claw"), TEXT("MiteBody"), TEXT("MiteLeg"), TEXT("BruteBody"), TEXT("BruteArm"), TEXT("BruteLeg"), TEXT("TurretBody"), TEXT("RamBody"), TEXT("Wheel"), TEXT("BombBody"), TEXT("DroneBody"),
+			TEXT("Rotor"), TEXT("MedicBody"), TEXT("MortarBody"), TEXT("MortarBarrel"), TEXT("NestBody"), TEXT("BossBody"), TEXT("BossJaw"), TEXT("BossArm"), TEXT("BossTread"), TEXT("CaroBase"), TEXT("CaroTop"), TEXT("CaroHorse"), TEXT("DredgeBody"), TEXT("DredgeArm"),
+			TEXT("DredgeBucket"), TEXT("RexBody"), TEXT("RexHead"), TEXT("RexJaw"), TEXT("RexLeg"), TEXT("RexTail"), TEXT("LordBody"), TEXT("LordHead"), TEXT("LordArm"), TEXT("LordLeg"), TEXT("LordCane"), TEXT("LordCase"), TEXT("MagnetBody"), TEXT("MagnetHead"),
+			TEXT("SawWheel"), TEXT("SawYoke"), TEXT("SirenBody"), TEXT("SirenLamp"), TEXT("BoilerBody"), TEXT("BoilerCrown"), TEXT("BanditBody"), TEXT("SlinkerBody"), TEXT("RiotBody"), TEXT("RiotShield"), TEXT("OilerBody"), TEXT("LongshotBody"), TEXT("HatchBody"),
+			TEXT("PinballBody"), TEXT("DataCenterBody"), TEXT("WallPanel") })
+			TestNotNull(M.Prefix + Part, ScrapModels::Load(*(M.Prefix + Part)));
+		TestNotNull(M.DisplayName + TEXT(" has a postcard"), LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_Map_%s.T_Map_%s"), *M.Id.ToString(), *M.Id.ToString())));
+
+		// What is for sale.
+		for (const FScrapWeaponDef& W : B.Weapons) Guns += W.Map == M.Id;
+		for (const FScrapItemDef& I : B.Items) Things += I.Map == M.Id;
+		TestTrue(M.DisplayName + TEXT(" sells things of its own"), Guns >= 2 && Things >= 6);
+		int32 Own = 0;
+		for (int32 Seed = 1; Seed <= 60; ++Seed)
+		{
+			UScrapRun* Run = NewObject<UScrapRun>();
+			Run->MapId = M.Id;
+			Run->StartRun(Seed);
+			for (int32 Round = 1; Round <= 20; ++Round)
+			{
+				Run->OpenShop(Round);
+				for (const FScrapOffer& O : Run->Offers)
+				{
+					const FScrapWeaponDef* W = B.FindWeapon(O.Id);
+					const FScrapItemDef* I = B.FindItem(O.Id);
+					const FName From = W ? W->Map : I ? I->Map : FName();
+					if (!From.IsNone()) { ++Own; if (From != M.Id) AddError(O.Id.ToString() + TEXT(" is sold on the wrong map")); }
+					if (W && O.Tier < W->MinTier) AddError(O.Id.ToString() + TEXT(" is sold below its tier"));
+				}
+			}
+		}
+		TestTrue(M.DisplayName + TEXT(" offers them now and then"), Own > 60 && Own < 1600);
+	}
+	UScrapRun* Yard = NewObject<UScrapRun>();
+	Yard->MapId = "Yard";
+	Yard->StartRun(3);
+	for (int32 Round = 1; Round <= 200; ++Round)
+	{
+		Yard->OpenShop(FMath::Min(20, Round));
+		for (const FScrapOffer& O : Yard->Offers) if ((B.FindWeapon(O.Id) && !B.FindWeapon(O.Id)->Map.IsNone()) || (B.FindItem(O.Id) && !B.FindItem(O.Id)->Map.IsNone())) AddError(O.Id.ToString() + TEXT(" does not belong in the Scrapyard"));
+	}
+
+	UScrapSave* Save = NewObject<UScrapSave>();
+	FScrapBestRun Win;
+	Win.RunId = 1; Win.Character = "Pip"; Win.bWon = true; Win.Round = 20;
+	Save->RecordRun(EScrapMode::Rounds, false, Win, UScrapSave::LevelKey("Rust", "Hellforge"));
+	TestTrue("Maps keep their own badges", Save->GetWins("Rust", "Pip") == 0 && Save->GetWins(UScrapSave::LevelKey("Rust", "Hellforge"), "Pip") == 1 && Save->Progress("Badges") == 1.0);
+	TestTrue("A win counts for the difficulty and for the map", Save->Progress("WinsAt:Rust") == 1.0 && Save->Progress("WinsOn:Hellforge") == 1.0 && Save->Progress("WinsOn:Reactor") == 0.0 && Save->Progress("MapsWon") == 1.0);
+	Save->RecordRun(EScrapMode::Rounds, false, Win, UScrapSave::LevelKey("Normal", "Reactor"));
+	TestEqual("The first map stays untouched", Save->GetRecord(EScrapMode::Rounds, "Normal").Wins, 0);
 	return true;
 }
 
@@ -600,6 +680,14 @@ bool FScrapEnemyDamageTest::RunTest(const FString&)
 	TestEqual("It lowers the stat by 5", Run->GetStat(EScrapStat::EnemyDamage), -5.f);
 	TestEqual("Enemies hit 5% softer", Hit(Run), 95);
 
+	Run->StartRun(1, "Carter");
+	TestTrue("Carter has hot feet", Run->GetPerk(EScrapPerk::Trail) > 0.f && Run->GetPerk(EScrapPerk::HazardProof) > 0.f);
+	Run->StartRun(1, "Sievert");
+	const float Alone = Run->GetDamageMultiplier();
+	Run->Nearby = 5;
+	TestEqual("Sievert hits harder in a crowd", Run->GetDamageMultiplier(), Alone + 0.05f * Run->GetPerk(EScrapPerk::Crowd), 0.001f);
+	Run->Nearby = 50;
+	TestEqual("The crowd counts up to a limit", Run->GetDamageMultiplier(), Alone + 0.01f * UScrapRun::MostNearby * Run->GetPerk(EScrapPerk::Crowd), 0.001f);
 	Run->StartRun(1, "Leo");
 	TestTrue("Leo is here", Run->CharacterId == "Leo");
 	TestEqual("Enemies hit Leo 25% softer", Hit(Run), 75);
@@ -732,8 +820,10 @@ bool FScrapAwardTest::RunTest(const FString&)
 		for (const TCHAR* C : Counted) bKnown |= Key == C;
 		if (Key.StartsWith(TEXT("Kill:"))) bKnown = B.FindEnemyIndex(FName(Key.RightChop(5))) != INDEX_NONE;
 		if (Key.StartsWith(TEXT("WinsAt:"))) bKnown = B.DifficultyLevels.ContainsByPredicate([&Key](const FScrapLevelDef& L) { return L.Id.ToString() == Key.RightChop(7); });
+		if (Key.StartsWith(TEXT("WinsOn:"))) bKnown = B.Maps.ContainsByPredicate([&Key](const FScrapMapDef& M) { return M.Id.ToString() == Key.RightChop(7); });
+		bKnown |= Key == TEXT("MapsWon");
 		TestTrue(A.DisplayName + TEXT(" counts something real"), bKnown);
-		const float Most = Key == TEXT("Found:Items") ? Items : Key == TEXT("Found:Weapons") ? B.Weapons.Num() : Key == TEXT("Clankers") ? B.Characters.Num() : Key == TEXT("Badges") ? B.Characters.Num() * B.DifficultyLevels.Num() : MAX_flt;
+		const float Most = Key == TEXT("Found:Items") ? Items : Key == TEXT("Found:Weapons") ? B.Weapons.Num() : Key == TEXT("Clankers") ? B.Characters.Num() : Key == TEXT("MapsWon") ? B.Maps.Num() : Key == TEXT("Badges") ? B.Characters.Num() * B.DifficultyLevels.Num() * B.Maps.Num() : MAX_flt;
 		TestTrue(A.DisplayName + TEXT(" can be reached"), A.Target <= Most);
 		TestNotNull(A.DisplayName + TEXT(" has a picture"), LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *A.Picture, *A.Picture)));
 	}

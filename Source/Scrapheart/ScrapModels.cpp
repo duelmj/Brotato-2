@@ -1,5 +1,6 @@
 #include "ScrapModels.h"
 #include "Engine/StaticMesh.h"
+#include "Misc/PackageName.h"
 
 namespace
 {
@@ -19,3 +20,9 @@ EScrapModel ScrapModels::Find(const FString& Name)
 }
 
 UStaticMesh* ScrapModels::Load(const TCHAR* Name) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/SM_%s.SM_%s"), Name, Name)); }
+
+UStaticMesh* ScrapModels::LoadFor(const FString& Prefix, const TCHAR* Name)
+{
+	const FString Own = Prefix + Name;
+	return !Prefix.IsEmpty() && FPackageName::DoesPackageExist(TEXT("/Game/Models/SM_") + Own) ? Load(*Own) : Load(Name);
+}

@@ -18,6 +18,11 @@ public:
 	const FScrapCharacterDef* FindCharacter(FName Id) const;
 	const FScrapSpecialDef* FindSpecial(FName Id) const;
 	int32 FindEnemyIndex(FName Id) const;
+	/** The first map when the name is unknown. */
+	int32 FindMapIndex(FName Id) const;
+	const FScrapMapDef& FindMap(FName Id) const;
+	/** The enemy that does this one's job on a map. */
+	int32 FindLocalEnemy(FName Id, const FScrapMapDef& Map) const;
 	/** The easiest level when the name is unknown. */
 	int32 FindLevelIndex(FName Id) const;
 	/** Reads a per-tier list, repeating the last value if it is short. */
@@ -165,4 +170,5 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapCharacterDef> Characters;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapEnemyDef> Enemies;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapRoundDef> Rounds;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapMapDef> Maps;
 };

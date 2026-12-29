@@ -6,6 +6,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from kit import Model
 from models import MODELS
+for extra in ("fire", "nuke", "arms"):
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), extra + ".py")):
+        __import__(extra)
 
 args = sys.argv[sys.argv.index("--") + 1:]
 out, only = args[0], args[1:]
@@ -13,7 +16,7 @@ os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 total = 0
 for name, (fn, ground, ao) in MODELS.items():
-    if (only and name not in only) or name.startswith("Stat_"):
+    if (only and name not in only) or name.startswith(("Stat_", "Item_")):
         continue
     t = time.time()
     m = Model(name, ground, ao)

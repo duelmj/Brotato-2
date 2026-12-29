@@ -54,11 +54,27 @@ public:
 	/** The level this run is played on. Never Ending always uses the first. */
 	const FScrapLevelDef& GetLevel() const;
 	int32 GetLevelIndex() const { return RunLevel; }
+	/** Where this run is played, or the map picked on the menu. */
+	const FScrapMapDef& GetMap() const;
+	int32 GetMapIndex() const { return RunMap; }
+	/** The kind of enemy that does this one's job on this map. */
+	int32 Local(FName Enemy) const;
+	/** Shows this map behind the menus. */
+	void PreviewMap();
+	class AScrapArena* GetArena() const { return Arena; }
 
 	/** Fights the round you just lost again, with everything you own. The rest of the run sets no records. */
 	void ContinueRun();
 	/** False once cheats were enabled or a lost round was tried again. Only a new run counts again. */
-	bool CountsForStats() const { return !bCheats && !bContinued; }
+	bool CountsForStats() const { return !bCheats && !bContinued && WatchSkill == 0; }
+	/** Who plays the next run: 0 is you, 1 a good bot, 2 an expert bot. */
+	int32 NextPilot = 0;
+	/** True while a bot plays and you watch. */
+	bool IsWatching() const { return WatchSkill > 0 && Phase != EScrapPhase::MainMenu; }
+	bool IsExpertPilot() const { return WatchSkill > 1; }
+	float GetWatchSpeed() const { return WatchSpeed; }
+	/** 1, 2 or 4 times normal speed. */
+	void CycleWatchSpeed();
 	bool HasContinued() const { return bContinued; }
 	/** Moves what the run has counted to the lifetime stats, or throws it away if the run does not count. */
 	void Bank(bool bStore);
@@ -115,6 +131,7 @@ private:
 	void PlanDataCenters();
 	void SpawnDataCenter();
 	void FitArena();
+	void PlanMap();
 	/** Level ups first, then mystery boxes, then the shop or the fight. */
 	void NextStep();
 	bool StartLoot();
@@ -152,6 +169,10 @@ private:
 	float PhaseTime = 0.f;
 	float SpawnTimer = 0.f;
 	int32 RunLevel = 0;
+	int32 RunMap = 0;
+	float TrapIn = 0.f;
+	float EventIn = -1.f; // seconds until the sky falls, or below 0 when it will not
+	void TickMap(float Dt);
 	TArray<FName> MiniBosses; // still to come this round
 	int32 MiniBossesSent = 0;
 	float ScrapfallIn = 0.f;
@@ -173,6 +194,10 @@ private:
 	FString KilledBy;
 	bool bNewBadge = false;
 	bool bContinued = false;
+	int32 WatchSkill = 0;
+	float WatchSpeed = 1.f;
+	UPROPERTY() TObjectPtr<class AScrapPilot> Pilot;
+	void ApplyWatchSpeed();
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
 	TArray<float> BanditTimes; // seconds into the round
 	TArray<float> DataCenterTimes;
