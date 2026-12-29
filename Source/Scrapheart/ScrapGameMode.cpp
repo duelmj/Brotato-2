@@ -79,6 +79,7 @@ void AScrapGameMode::StartRun(FName Character)
 	RecordAbandoned();
 	Bank(false);
 	KilledBy.Reset();
+	HurtBy.Reset();
 	bNewBadge = false;
 	UScrapSave& Save = UScrapSave::Get();
 	Mode = Save.Mode;
@@ -87,7 +88,7 @@ void AScrapGameMode::StartRun(FName Character)
 	EndlessTime = 0.f;
 	RunId = FDateTime::UtcNow().GetTicks();
 	if (Character.IsNone()) Character = Save.LastCharacter;
-	Run->StartRun(static_cast<int32>(FDateTime::UtcNow().GetTicks() & 0x7fffffff), Character);
+	Run->StartRun(AScrapBot::NextSeed ? AScrapBot::NextSeed : static_cast<int32>(FDateTime::UtcNow().GetTicks() & 0x7fffffff), Character);
 	FitArena();
 	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
 	bNewBest = false;
@@ -536,6 +537,8 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 		return;
 	}
 
+	const TArray<FScrapEnemyDef>& Types = UScrapBalance::Get().Enemies;
+	HurtBy.FindOrAdd(Types.IsValidIndex(Source) ? Types[Source].Id : FName("Scrapfall")) += Taken;
 	P->NotifyHurt(From);
 	Swarm->Retaliate(Body);
 	AScrapAudio::Play(this, "Hurt");

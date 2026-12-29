@@ -22,6 +22,7 @@ class UScrapRun;
  *   -ScrapBotRuns=8         play this many runs, moving on to the next character each time
  *   -ScrapBotRound=20       begin at this round with gear a normal run would have
  *   -ScrapBotView=first     stay in one view (first or top) instead of switching
+ *   -ScrapBotQueue=file    play every line of a text file, see Tools/Playtest.py
  *   -ScrapBotSlot=2         use a separate save file, so several bots can run at once
  */
 UCLASS()
@@ -36,6 +37,12 @@ public:
 
 	/** Spends bolts the way a sensible player might. */
 	static void SpendWisely(UScrapRun& Run);
+	/** Not 0: the next run uses this for its luck, so two runs can be compared fairly. */
+	static int32 NextSeed;
+	/** How much stronger something makes this clanker, where 1 is about one percent. */
+	static float WorthOfStat(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft);
+	static float WorthOfItem(const UScrapRun& Run, const FScrapItemDef& Item, float Scale, int32 RoundsLeft);
+	static void ReportShops();
 
 private:
 	void Hold(const FKey& Key, bool bDown);
@@ -59,6 +66,15 @@ private:
 	bool PlayPauseMenu();
 	FVector ChooseDirection() const;
 	void ReportRound();
+	/** Starts the next line of the queue. False when there is none left. */
+	bool NextInQueue();
+
+	/** Lines of "tag character level view round full|trial gifts". A trial has no shops or level ups, so it shows what the gifts do. */
+	TArray<FString> Queue;
+	int32 QueueAt = 0;
+	bool bQueue = false, bTrial = false;
+	FString QueueTag;
+	float Survived = 0.f;
 
 	AScrapGameMode* Game = nullptr;
 	AScrapController* PC = nullptr;

@@ -10,6 +10,7 @@ UCLASS()
 class SCRAPHEART_API UScrapRun : public UObject
 {
 	GENERATED_BODY()
+	friend class AScrapBot; // it shops with the same numbers
 
 public:
 	static constexpr int32 MaxTier = 4;
@@ -42,6 +43,8 @@ public:
 	float GetCooldownMultiplier() const;
 	float GetRangeMultiplier() const;
 	float GetDamageTakenMultiplier() const;
+	/** How many times over a build item counts right now. */
+	int32 GetBuildSteps(const FScrapItemDef& Item) const;
 	/** What the Enemy Damage stat does to every hit, before armor. */
 	float GetEnemyDamageMultiplier() const;
 	/** True when this much of a stat is a good thing. */
@@ -151,6 +154,7 @@ private:
 	mutable float SetStats[static_cast<int32>(EScrapStat::Count)] = {};
 	mutable TArray<FScrapOwnedWeapon> SetsFor;
 	mutable FName SetsForCharacter;
+	mutable bool bSetsOld = true;
 	float Perks[static_cast<int32>(EScrapPerk::Count)] = {};
 	int32 FreeRerolls = 0;
 	float RerollBonus = 0.f; // % damage until the end of the next round

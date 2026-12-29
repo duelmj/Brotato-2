@@ -184,9 +184,17 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") int32 Tier = 1;
 	UPROPERTY(EditAnywhere, Category = "Item") int32 MaxOwned = 0;
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> Mods;
-	/** Lucky items: cards that raise this stat turn up this many percent more often. */
 	/** Its own picture. Empty uses the one for what it does. */
 	UPROPERTY(EditAnywhere, Category = "Item") FString Picture;
+	/** Build items: ForMods is gained for each weapon held of this kind: Melee, Gun or the Id of a set. */
+	UPROPERTY(EditAnywhere, Category = "Item") FName ForEach;
+	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> ForMods;
+	/** Build items: FromMods is gained for every FromPer of this stat. */
+	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat FromStat = EScrapStat::Count;
+	UPROPERTY(EditAnywhere, Category = "Item") float FromPer = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> FromMods;
+	bool IsBuild() const { return !ForMods.IsEmpty() || !FromMods.IsEmpty(); }
+	/** Lucky items: cards that raise this stat turn up this many percent more often. */
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat LuckStat = EScrapStat::Count;
 	UPROPERTY(EditAnywhere, Category = "Item") float LuckAmount = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapPerk Perk = EScrapPerk::None;

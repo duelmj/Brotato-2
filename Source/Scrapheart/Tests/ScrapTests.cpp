@@ -616,6 +616,38 @@ bool FScrapEnemyDamageTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapBuildTest, "Scrapheart.Run.BuildItems", ScrapFlags)
+bool FScrapBuildTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	auto Give = [](UScrapRun* Run, FName Id) { FScrapOffer O; O.Id = Id; return Run->Grant(O); };
+	UScrapRun* Run = NewRun();
+
+	// Counting weapons: it follows what is held, also when a weapon is sold.
+	Run->Weapons = { { "BigWrench", 1 }, { "Cleaver", 1 }, { "RivetGun", 1 } };
+	float Before = Run->GetStat(EScrapStat::Damage);
+	Give(Run, "Whetstone");
+	const float Each = B.FindItem("Whetstone")->ForMods[0].Amount;
+	TestEqual("Two hand weapons count twice", Run->GetStat(EScrapStat::Damage) - Before, Each * 2.f);
+	Run->SellWeapon(1);
+	TestEqual("Selling one takes its bonus away", Run->GetStat(EScrapStat::Damage) - Before, Each);
+
+	// One stat from another: it grows as that stat grows, and never goes below nothing.
+	Run->StartRun(1);
+	Before = Run->GetStat(EScrapStat::Damage);
+	Give(Run, "RammingSpeed");
+	const FScrapItemDef& Ram = *B.FindItem("RammingSpeed");
+	Run->AddStat(EScrapStat::Armor, 6.f - Run->GetStat(EScrapStat::Armor));
+	TestEqual("Armor becomes damage", Run->GetStat(EScrapStat::Damage) - Before, FMath::FloorToFloat(6.f / Ram.FromPer) * Ram.FromMods[0].Amount);
+	Run->AddStat(EScrapStat::Armor, -20.f);
+	TestEqual("Bad armor takes nothing", Run->GetStat(EScrapStat::Damage), Before);
+
+	int32 Builds = 0;
+	for (const FScrapItemDef& I : B.Items) if (I.IsBuild()) { ++Builds; TestTrue(I.DisplayName + TEXT(" explains itself"), UScrapRun::DescribeItem(I).Contains(TEXT("for e"))); }
+	TestTrue("There are plenty of build items", Builds >= 15);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapLootTest, "Scrapheart.Run.MysteryBoxesAndRarity", ScrapFlags)
 bool FScrapLootTest::RunTest(const FString&)
 {

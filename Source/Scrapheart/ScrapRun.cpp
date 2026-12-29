@@ -29,6 +29,7 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	BoltsEarned = 0;
 	DamageDealt = 0.f;
 	Items.Reset();
+	bSetsOld = true;
 	Offers.Reset();
 	Special = NAME_None;
 	for (const FName& Id : C.StartingItems) { FScrapOffer Gift; Gift.Id = Id; Grant(Gift); }
@@ -51,7 +52,8 @@ const FScrapCharacterDef& UScrapRun::GetCharacter() const
 /** Weapons change in many places, so this looks at what is held instead of being told. */
 void UScrapRun::RefreshSets() const
 {
-	if (SetsFor == Weapons && SetsForCharacter == CharacterId) return;
+	if (!bSetsOld && SetsFor == Weapons && SetsForCharacter == CharacterId) return;
+	bSetsOld = false;
 	SetsFor = Weapons;
 	SetsForCharacter = CharacterId;
 	for (float& S : SetStats) S = 0.f;
@@ -62,6 +64,32 @@ void UScrapRun::RefreshSets() const
 		for (const FScrapStatMod& M : Set.Mods) SetStats[static_cast<int32>(M.Stat)] += FMath::RoundToFloat(M.Amount * Steps * C.SetScale);
 	}
 	for (const FScrapStatMod& M : C.WeaponMods) SetStats[static_cast<int32>(M.Stat)] += M.Amount * Weapons.Num();
+
+	// Build items come last and are worked out together, so they never feed each other.
+	float Extra[static_cast<int32>(EScrapStat::Count)] = {};
+	for (const TPair<FName, int32>& Owned : Items)
+	{
+		const FScrapItemDef* I = UScrapBalance::Get().FindItem(Owned.Key);
+		if (!I || !I->IsBuild()) continue;
+		const int32 N = GetBuildSteps(*I) * Owned.Value;
+		for (const FScrapStatMod& M : I->ForMods) Extra[static_cast<int32>(M.Stat)] += M.Amount * N;
+		for (const FScrapStatMod& M : I->FromMods) Extra[static_cast<int32>(M.Stat)] += M.Amount * N;
+	}
+	for (int32 i = 0; i < static_cast<int32>(EScrapStat::Count); ++i) SetStats[i] += Extra[i];
+}
+
+int32 UScrapRun::GetBuildSteps(const FScrapItemDef& Item) const
+{
+	if (!Item.FromMods.IsEmpty())
+	{
+		const int32 S = static_cast<int32>(Item.FromStat);
+		return FMath::Max(0, FMath::FloorToInt((Stats[S] + SetStats[S]) / FMath::Max(0.1f, Item.FromPer) + 0.001f));
+	}
+	if (Item.ForEach != "Melee" && Item.ForEach != "Gun") return GetSetCount(Item.ForEach);
+	int32 Count = 0;
+	for (const FScrapOwnedWeapon& W : Weapons)
+		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Count += D->IsMelee() == (Item.ForEach == "Melee");
+	return Count;
 }
 
 int32 UScrapRun::GetSetCount(FName Set) const
@@ -110,6 +138,7 @@ void UScrapRun::AddStat(EScrapStat Stat, float Amount)
 {
 	const float OldMax = GetMaxHP();
 	Stats[static_cast<int32>(Stat)] += Amount;
+	bSetsOld = true;
 	if (Stat == EScrapStat::MaxHP)
 	{
 		// Gaining max HP also heals that much; losing it never kills.
@@ -575,6 +604,7 @@ EScrapBuyResult UScrapRun::Grant(const FScrapOffer& Offer, bool bForce)
 	else if (Item->Perk != EScrapPerk::None) Perks[static_cast<int32>(Item->Perk)] += Item->PerkAmount;
 	if (Item->Perk == EScrapPerk::FreeReroll) FreeRerolls += FMath::RoundToInt(Item->PerkAmount); // works right away
 	Items.FindOrAdd(Offer.Id)++;
+	bSetsOld = true;
 	return EScrapBuyResult::Bought;
 }
 
@@ -592,6 +622,8 @@ float UScrapRun::CardWeight(const FScrapItemDef& Item) const
 	const float Own = Item.Weight * (Item.bNeedsChicken || Item.Perk == EScrapPerk::Chicken ? GetCharacter().ChickenFavor : 1.f);
 	float Favor = 0.f;
 	for (const FScrapStatMod& M : Item.Mods) if (IsGood(M.Stat, M.Amount)) Favor += GetFavor(M.Stat);
+	// Build items lean towards those who can use them.
+	if (!Item.ForMods.IsEmpty()) Favor += GetBuildSteps(Item) >= 2 ? 60.f : -40.f;
 	return Own * (1.f + Favor / 100.f);
 }
 
@@ -668,6 +700,17 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
 {
 	FString Out = DescribeMods(Item.Mods, UpgradeScale(Item, Tier));
 	if (!Item.RoundMods.IsEmpty()) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("After every round:\n")) + DescribeMods(Item.RoundMods);
+	auto Add = [&Out](const FString& Line) { Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Line; };
+	if (!Item.ForMods.IsEmpty())
+	{
+		const FScrapSetDef* Set = UScrapBalance::Get().FindSet(Item.ForEach);
+		Add(DescribeMods(Item.ForMods) + (Set ? FString::Printf(TEXT("\nfor each weapon you hold\nfrom %s"), *Set->DisplayName) : Item.ForEach == "Melee" ? FString(TEXT("\nfor each hand weapon you hold")) : FString(TEXT("\nfor each gun you hold"))));
+	}
+	if (!Item.FromMods.IsEmpty())
+	{
+		const FString Name = StatName(Item.FromStat);
+		Add(DescribeMods(Item.FromMods) + FString::Printf(TEXT("\nfor every %d%s%s you have"), FMath::RoundToInt(Item.FromPer), Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name));
+	}
 	const int32 N = FMath::RoundToInt(Item.PerkAmount);
 	FString Perk;
 	switch (Item.Perk)

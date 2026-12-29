@@ -66,6 +66,8 @@ public:
 	FName GetToast() const { return Toasts.IsEmpty() ? NAME_None : Toasts[0]; }
 	/** What ended the run. */
 	const FString& GetKilledBy() const { return KilledBy; }
+	/** Damage taken this run from each kind of enemy, for balancing. */
+	TMap<FName, float> HurtBy;
 	/** The first win with this clanker on this difficulty. */
 	bool IsNewBadge() const { return bNewBadge; }
 

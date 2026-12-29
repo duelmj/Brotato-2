@@ -64,6 +64,11 @@ TArray<FString> UScrapBalance::Validate() const
 	auto Unique = [&](FName Id) { bool bTwice = false; Ids.Add(Id, &bTwice); if (bTwice) Problems.Add(FString::Printf(TEXT("Id '%s' is used twice"), *Id.ToString())); };
 	for (const FScrapWeaponDef& D : Weapons) Unique(D.Id);
 	for (const FScrapItemDef& D : Items) Unique(D.Id);
+	for (const FScrapItemDef& D : Items)
+	{
+		if (!D.ForMods.IsEmpty() && D.ForEach != "Melee" && D.ForEach != "Gun" && !FindSet(D.ForEach)) Problems.Add(FString::Printf(TEXT("Item '%s' counts an unknown kind of weapon"), *D.Id.ToString()));
+		if (!D.FromMods.IsEmpty() && (D.FromStat == EScrapStat::Count || D.FromPer <= 0.f)) Problems.Add(FString::Printf(TEXT("Item '%s' needs FromStat and FromPer"), *D.Id.ToString()));
+	}
 	for (const FScrapCharacterDef& D : Characters) Unique(D.Id);
 	TSet<FName> Awards;
 	for (const FScrapAchievementDef& D : Achievements)
@@ -106,7 +111,7 @@ TArray<FString> UScrapBalance::Validate() const
 	}
 	for (const FScrapItemDef& I : Items)
 	{
-		if (I.Mods.IsEmpty() && !I.IsLucky() && I.RoundMods.IsEmpty() && I.Perk == EScrapPerk::None) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
+		if (I.Mods.IsEmpty() && !I.IsLucky() && I.RoundMods.IsEmpty() && !I.IsBuild() && I.Perk == EScrapPerk::None) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
 	}
 	for (int32 R = 0; R < Rounds.Num(); ++R)
 	{

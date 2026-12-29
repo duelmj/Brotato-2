@@ -72,6 +72,7 @@ namespace
 	{
 		if (!I.Picture.IsEmpty()) return I.Picture;
 		if (I.Perk != EScrapPerk::None) return TEXT("Stat_") + StaticEnum<EScrapPerk>()->GetNameStringByValue(static_cast<int64>(I.Perk));
+		if (I.Mods.IsEmpty() && I.IsBuild()) return StatPicture(I.ForMods.IsEmpty() ? I.FromMods : I.ForMods);
 		if (I.Mods.IsEmpty() && !I.RoundMods.IsEmpty()) return StatPicture(I.RoundMods);
 		return I.IsLucky() ? TEXT("Lucky_") + StaticEnum<EScrapStat>()->GetNameStringByValue(static_cast<int64>(I.LuckStat)) : StatPicture(I.Mods);
 	}

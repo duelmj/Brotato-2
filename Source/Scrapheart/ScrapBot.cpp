@@ -1,6 +1,7 @@
 #include "ScrapBot.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Misc/FileHelper.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -29,6 +30,8 @@ namespace
 	const int32 TourStops[] = { 1, 5, 9, 13, 17, 20 };
 }
 
+int32 AScrapBot::NextSeed = 0;
+
 AScrapBot::AScrapBot()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -56,6 +59,8 @@ void AScrapBot::BeginPlay()
 	FParse::Value(Cmd, TEXT("ScrapBotStop="), StopAfter);
 	FParse::Value(Cmd, TEXT("ScrapBotRecord="), RecordFor);
 	FParse::Value(Cmd, TEXT("ScrapBotSlot="), Slot);
+	FString QueueFile;
+	if (FParse::Value(Cmd, TEXT("ScrapBotQueue="), QueueFile)) bQueue = FFileHelper::LoadFileToStringArray(Queue, *QueueFile);
 	FString Name;
 	if (FParse::Value(Cmd, TEXT("ScrapBotCharacter="), Name)) Character = FName(*Name);
 	float Speed = 1.f;
@@ -190,6 +195,8 @@ void AScrapBot::Tick(float Dt)
 	Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
 	if (!Game || !Player) return;
 	Run = Game->GetRun();
+	const EScrapPhase Phase0 = Game->GetPhase();
+	if (bTrial && Phase0 == EScrapPhase::Combat) Run->PendingLevels = Run->PendingBoxes = 0;
 	if (RealTime > 420.f) { Check(false, TEXT("finished in time")); Finish(TEXT("TIMEOUT")); return; }
 
 	const EScrapPhase Phase = Game->GetPhase();
@@ -228,6 +235,7 @@ void AScrapBot::Tick(float Dt)
 		break;
 
 	case EScrapPhase::Combat:
+		Survived += Dt;
 		if (!PC->IsPauseMenuOpen())
 		{
 			// Screenshots stall the game, so those frames are left out.
@@ -288,8 +296,20 @@ void AScrapBot::Tick(float Dt)
 				Finish(bNever ? TEXT("NEVER ENDING DONE") : TEXT("ENDLESS DONE"));
 				return;
 			}
-			if (Game->GetRound() >= 6 && FirstRound == 1) Check(UScrapSave::Get().GetTotal("DataCenters") > 0, FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"), UScrapSave::Get().GetTotal("Boxes")));
-			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0);
+			if (Game->GetRound() >= 6 && FirstRound == 1 && !bQueue) Check(UScrapSave::Get().GetTotal("DataCenters") > 0, FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"), UScrapSave::Get().GetTotal("Boxes")));
+			FString Owned;
+			for (const FScrapOwnedWeapon& W : Run->Weapons) Owned += FString::Printf(TEXT(" #%s:%d"), *W.Id.ToString(), W.Tier);
+			for (const TPair<FName, int32>& I : Run->Items) Owned += FString::Printf(TEXT(" %s*%d"), *I.Key.ToString(), I.Value);
+			FString Hurt;
+			for (const TPair<FName, float>& H : Game->HurtBy) Hurt += FString::Printf(TEXT(" %s:%.0f"), *H.Key.ToString(), H.Value);
+			UE_LOG(LogScrap, Display, TEXT("BOT HURT by=%s |%s"), Phase == EScrapPhase::GameOver ? *Game->GetKilledBy().Replace(TEXT(" "), TEXT("_")) : TEXT("-"), *Hurt);
+			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d level=%s view=%s tag=%s alive=%.0f dealt=%.0f earned=%d |%s"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0,
+				*UScrapSave::Get().PickedDifficulty.ToString(), Player->IsFirstPerson() ? TEXT("first") : TEXT("top"), QueueTag.IsEmpty() ? TEXT("-") : *QueueTag, Survived, Run->DamageDealt, Run->BoltsEarned, *Owned);
+			if (bQueue)
+			{
+				if (!NextInQueue()) { ReportShops(); Finish(TEXT("QUEUE DONE")); }
+				return;
+			}
 			if (bSurvive)
 			{
 				Check(Phase == EScrapPhase::Victory && !Game->WasBossKilled(), TEXT("outlasting the boss clock wins"));
@@ -379,6 +399,7 @@ void AScrapBot::TickMenus()
 			Check(Game->GetPhase() == EScrapPhase::Shop && Run->Bolts >= UScrapBalance::Get().NeverEndingBolts, TEXT("never ending starts in the shop with money"));
 			return;
 		}
+		if (bQueue) { if (!NextInQueue()) Finish(TEXT("QUEUE EMPTY")); return; }
 		if (!Character.IsNone() || FirstRound > 1) { Game->StartRunAt(FirstRound, Character); return; }
 		Tap(EKeys::Enter);
 		Check(UI->GetPage() == EScrapPage::Characters, TEXT("Enter opens character select"));
@@ -507,10 +528,13 @@ void AScrapBot::TickLevelUp()
 	if (bTour && Step == 1) { Shot(Game->IsEndless() ? TEXT("10_levelup_endless") : TEXT("10_levelup")); Step = 2; StepTime = 0.f; return; }
 	StepTime = 0.f;
 	if (Run->LevelChoices.Num() != 3) { Check(false, TEXT("three choices are offered")); return; }
-	const FScrapStatMod Mod = Run->LevelChoices[0].Mod;
+	int32 Pick = 0;
+	auto Gain = [this](int32 i) { const FScrapStatMod& M = Run->LevelChoices[i].Mod; return WorthOfStat(*Run, M.Stat, M.Amount, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())); };
+	if (!bTour) for (int32 i = 1; i < 3; ++i) if (Gain(i) > Gain(Pick)) Pick = i;
+	const FScrapStatMod Mod = Run->LevelChoices[Pick].Mod;
 	const float Before = Run->GetStat(Mod.Stat);
 	const int32 Pending = Run->PendingLevels;
-	if (bTour) Click(TEXT("Pick 1")); else Tap(EKeys::One);
+	if (bTour) Click(TEXT("Pick 1")); else Tap(Pick == 0 ? EKeys::One : Pick == 1 ? EKeys::Two : EKeys::Three);
 	if (Run->PendingLevels == Pending) return; // the screen ignores input for a moment
 	if (LevelsPicked++ == 0) Check(Run->GetStat(Mod.Stat) == Before + Mod.Amount && Run->PendingLevels == Pending - 1, TEXT("picking a level up raises that stat"));
 	if (Game->GetEndlessTime() != TimeAtLevelUp) Check(false, TEXT("the clock waits"));
@@ -600,13 +624,72 @@ void AScrapBot::TickTourShop()
 	}
 }
 
+bool AScrapBot::NextInQueue()
+{
+	while (Queue.IsValidIndex(QueueAt))
+	{
+		TArray<FString> Part;
+		Queue[QueueAt++].ParseIntoArrayWS(Part);
+		if (Part.Num() < 7) continue;
+		const UScrapBalance& B = UScrapBalance::Get();
+		QueueTag = Part[0];
+		UScrapSave& Save = UScrapSave::Get();
+		Save.PickedDifficulty = B.DifficultyLevels[FMath::Clamp(FCString::Atoi(*Part[2]), 1, B.DifficultyLevels.Num()) - 1].Id;
+		Save.bStartFirstPerson = Part[3] == TEXT("first");
+		bTrial = Part[5] == TEXT("trial");
+		NextSeed = FMath::Max(1, FCString::Atoi(*Part[6]));
+		FMath::RandInit(NextSeed);
+		FMath::SRandInit(NextSeed);
+		RealTime = Survived = PhaseTime = StepTime = 0.f;
+		Step = 0;
+		Game->StartRunAt(FCString::Atoi(*Part[4]), FName(*Part[1]));
+		// Gifts: Item*2, @Stat=5, #Weapon:Tier*6 (replaces the weapons held).
+		bool bCleared = false;
+		for (int32 i = 7; i < Part.Num(); ++i)
+		{
+			FString Name = Part[i], Count;
+			if (Name.StartsWith(TEXT("@")))
+			{
+				FString Stat, Amount;
+				Name.RightChop(1).Split(TEXT("="), &Stat, &Amount);
+				const int64 Which = StaticEnum<EScrapStat>()->GetValueByNameString(Stat);
+				if (Which == INDEX_NONE) Check(false, TEXT("unknown stat ") + Name); else Run->AddStat(static_cast<EScrapStat>(Which), FCString::Atof(*Amount));
+				continue;
+			}
+			int32 Times = 1;
+			if (FString Left; Name.Split(TEXT("*"), &Left, &Count)) { Name = Left; Times = FCString::Atoi(*Count); }
+			FScrapOffer Offer;
+			if (Name.StartsWith(TEXT("#")))
+			{
+				FString Id, Tier;
+				Name.RightChop(1).Split(TEXT(":"), &Id, &Tier);
+				Offer.Kind = EScrapOfferKind::Weapon;
+				Offer.Id = FName(*Id);
+				Offer.Tier = FMath::Clamp(FCString::Atoi(*Tier), 1, UScrapRun::MaxTier);
+				if (!bCleared) Run->Weapons.Reset();
+				bCleared = true;
+			}
+			else
+			{
+				Offer.Kind = EScrapOfferKind::Item;
+				Offer.Id = FName(*Name);
+				if (const FScrapItemDef* I = B.FindItem(Offer.Id)) Offer.Tier = FMath::Max(1, I->Tier); else { Check(false, TEXT("unknown item ") + Name); continue; }
+			}
+			for (int32 n = 0; n < Times; ++n) if (Run->Grant(Offer, true) != EScrapBuyResult::Bought) Check(false, TEXT("could not give ") + Name);
+		}
+		Run->HP = Run->GetMaxHP();
+		return true;
+	}
+	return false;
+}
+
 void AScrapBot::TickPlainShop()
 {
 	if (StepTime < 0.3f) return;
 	StepTime = 0.f;
 	if (Step++ == 0)
 	{
-		SpendWisely(*Run);
+		if (!bTrial) SpendWisely(*Run);
 		return;
 	}
 	if (bPictures && Step < 6) { Shot(FString::Printf(TEXT("shop%02d"), Game->GetRound())); return; }
@@ -614,66 +697,6 @@ void AScrapBot::TickPlainShop()
 	Tap(EKeys::Enter);
 	if (bNever) Check(Game->GetPhase() == EScrapPhase::Combat && Game->IsEndless(), TEXT("leaving the only shop starts the fight"));
 	else if (Game->GetPhase() != EScrapPhase::Combat || Game->GetRound() != Round + 1) Check(false, TEXT("Enter starts the next round"));
-}
-
-void AScrapBot::SpendWisely(UScrapRun& Run)
-{
-	const UScrapBalance& B = UScrapBalance::Get();
-	static const float Worth[] = { 0.9f, 1.f, 1.6f, 1.f, 1.f, 0.8f, 0.3f, 2.4f, 1.1f, 0.6f, 0.03f, 0.12f, 0.6f, 0.25f, 0.6f, 9.f, 25.f, -1.1f };
-	static_assert(UE_ARRAY_COUNT(Worth) == static_cast<int32>(EScrapStat::Count));
-
-	for (int32 Turn = 0; Turn < 40; ++Turn)
-	{
-		for (int32 i = 0; i < Run.Weapons.Num(); ++i) if (Run.TryCombine(i)) i = -1;
-
-		const bool bFull = Run.Weapons.Num() >= Run.GetMaxWeapons();
-		int32 Weakest = 0;
-		for (int32 i = 1; i < Run.Weapons.Num(); ++i) if (Run.Weapons[i].Tier < Run.Weapons[Weakest].Tier) Weakest = i;
-
-		int32 Best = INDEX_NONE;
-		float BestScore = 0.f;
-		bool bSwap = false;
-		for (int32 i = 0; i < Run.Offers.Num(); ++i)
-		{
-			const FScrapOffer& O = Run.Offers[i];
-			if (O.bSold || O.Price > Run.Bolts) continue;
-			float Score = 0.f;
-			bool bNeedsRoom = false;
-			if (O.Kind == EScrapOfferKind::Weapon)
-			{
-				const float Power = UScrapBalance::ForTier(B.WeaponTierDamage, O.Tier);
-				const bool bPair = O.Tier < UScrapRun::MaxTier && Run.Weapons.Contains(FScrapOwnedWeapon{ O.Id, O.Tier });
-				if (bPair) Score = 24.f * Power;
-				else if (!bFull) Score = 26.f * Power;
-				// Weapons that share a set with the ones held are worth a little more.
-				if (const FScrapWeaponDef* W = B.FindWeapon(O.Id); W && Score > 0.f) for (const FName& Set : W->Sets) Score += 1.5f * FMath::Min(5, Run.GetSetCount(Set));
-				else if (O.Tier > Run.Weapons[Weakest].Tier) { Score = 12.f * Power; bNeedsRoom = true; }
-			}
-			else if (O.Kind == EScrapOfferKind::Special) Score = 40.f;
-			else if (const FScrapItemDef* I = B.FindItem(O.Id))
-			{
-				for (const FScrapStatMod& M : I->Mods) Score += M.Amount * UScrapRun::UpgradeScale(*I, O.Tier) * Worth[static_cast<int32>(M.Stat)];
-				// Rough guesses at what the other effects are worth, at their usual size.
-				static const float Perks[] = { 0.f, 0.05f, -4.f, 1.f, 22.f, 16.f, 18.f, 0.5f, 0.1f, 16.f, 0.12f, 1.f, 6.f, 1.4f, 0.4f, 0.5f, 0.f,
-					70.f, 0.6f, 0.6f, 24.f, 22.f, 26.f, 0.5f, 1.2f, 25.f, 0.2f, 3.f, 0.5f, 1.4f, 0.f, 15.f, 1.6f, 0.45f, 1.2f, 1.3f, 0.7f, 0.8f, 20.f, 0.9f, 0.1f, 18.f, 0.08f };
-				static_assert(UE_ARRAY_COUNT(Perks) == static_cast<int32>(EScrapPerk::Count));
-				Score += I->PerkAmount * Perks[static_cast<int32>(I->Perk)];
-				if (I->Perk == EScrapPerk::Gadget) Score += I->PerkAmount * 0.12f * (Run.GetPerk(EScrapPerk::Sentry) + Run.GetPerk(EScrapPerk::Orbit) + Run.GetPerk(EScrapPerk::Mines));
-				if (I->Perk == EScrapPerk::Loner) Score += I->PerkAmount * Run.GetEmptySlots();
-				if (I->bNeedsChicken) Score *= 0.6f + 0.4f * Run.GetPerk(EScrapPerk::Chicken);
-				for (const FScrapStatMod& M : I->RoundMods) Score += M.Amount * 8.f * Worth[static_cast<int32>(M.Stat)];
-			}
-			Score /= O.Price;
-			if (Score > BestScore) { BestScore = Score; Best = i; bSwap = bNeedsRoom; }
-		}
-		if (Best != INDEX_NONE && BestScore > 0.25f)
-		{
-			if (bSwap) Run.SellWeapon(Weakest);
-			if (Run.TryBuy(Best) == EScrapBuyResult::WeaponsFull) break;
-			continue;
-		}
-		if (Run.Bolts < Run.GetRerollCost() + 18 || !Run.TryReroll()) break;
-	}
 }
 
 /** Opens and uses the pause menu once. True while it is busy doing so. */

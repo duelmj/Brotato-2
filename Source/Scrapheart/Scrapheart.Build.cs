@@ -5,6 +5,8 @@ public class Scrapheart : ModuleRules
 	public Scrapheart(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// Files are built in changing groups, so private names in one may match locals in another. That is harmless.
+		CppCompileWarningSettings.ShadowVariableWarningLevel = WarningLevel.Off;
 		PublicIncludePaths.Add(ModuleDirectory);
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings"
