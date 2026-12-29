@@ -4,7 +4,7 @@
 #   -Seconds   stop here and report whatever has finished
 param([int]$Runs = 4, [int]$Copies = 4, [int]$Seconds = 75, [string]$Extra = '')
 . "$PSScriptRoot\Run.ps1"
-$names = 'Pip','Bulwark','Zipper','Tallow','Hoarder','Fuse','LoneGear','Magpie','Octave','Knuckles','Tinker','Gambit','Matchbox'
+$names = 'Pip','Bulwark','Zipper','Tallow','Hoarder','Fuse','LoneGear','Magpie','Octave','Knuckles','Tinker','Gambit','Matchbox','Cooper'
 $list = [ordered]@{}
 for ($i = 0; $i -lt $Copies; $i++) {
 	$who = $names[[int][math]::Floor($i * $names.Count / $Copies)]

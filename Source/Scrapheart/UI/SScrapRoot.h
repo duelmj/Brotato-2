@@ -61,7 +61,15 @@ private:
 	void SetMode(EScrapMode Mode);
 	/** Counted from 0. */
 	void SetDifficulty(int32 Index);
+	/** The Achievements page has four tabs: achievements, win badges, records and lifetime stats. */
 	TSharedRef<SWidget> BuildAchievements();
+	TSharedRef<SWidget> BuildAwards();
+	TSharedRef<SWidget> BuildBadges();
+	TSharedRef<SWidget> BuildRecords();
+	TSharedRef<SWidget> BuildLifetime();
+	TSharedRef<SWidget> BuildToast();
+	void OpenAwards(int32 Tab);
+	void TurnAwardTab(int32 By);
 	TSharedRef<SWidget> BuildKeys();
 	/** Takes the next key for the button being changed. */
 	void CaptureKey(const FKey& Key);
@@ -94,6 +102,7 @@ private:
 	EScrapPage Page = EScrapPage::None;
 	FName Picked;
 	int32 HelpTab = 0;
+	int32 AwardTab = 0;
 	int32 RecordView = 0; // both, first person, overhead
 	int32 RecordDifficulty = 0;
 	EScrapMode RecordMode = EScrapMode::Rounds;

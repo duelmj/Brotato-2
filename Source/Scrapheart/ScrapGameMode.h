@@ -42,7 +42,7 @@ public:
 	const FScrapRoundDef& GetWave() const;
 	int32 GetScore() const;
 	void GoToMainMenu();
-	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0);
+	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0, int32 Source = INDEX_NONE);
 	void OnBossKilled();
 	void UseSpecial();
 	/** The multipliers for this run: its view and its level together. */
@@ -56,9 +56,17 @@ public:
 	/** False once cheats were enabled or a lost round was tried again. Only a new run counts again. */
 	bool CountsForStats() const { return !bCheats && !bContinued; }
 	bool HasContinued() const { return bContinued; }
+	/** Moves what the run has counted to the lifetime stats, or throws it away if the run does not count. */
+	void Bank(bool bStore);
+	/** The achievement being announced, or none. Several take turns. */
+	FName GetToast() const { return Toasts.IsEmpty() ? NAME_None : Toasts[0]; }
+	/** What ended the run. */
+	const FString& GetKilledBy() const { return KilledBy; }
+	/** The first win with this clanker on this difficulty. */
+	bool IsNewBadge() const { return bNewBadge; }
 
 	// Cheats must be enabled first, which cannot be undone for that run. A new run starts without them.
-	void EnableCheats() { bCheats = true; }
+	void EnableCheats();
 	bool HasCheats() const { return bCheats; }
 	void SetRapidFire(bool bOn) { bRapidFire = bOn && bCheats; }
 	bool HasRapidFire() const { return bRapidFire; }
@@ -81,6 +89,8 @@ public:
 	/** Seconds left in the round. */
 	float GetTimeLeft() const { return TimeLeft; }
 	bool IsBossRound() const;
+	/** The final boss of the chosen difficulty. */
+	const struct FScrapEnemyDef* GetBoss() const;
 	/** A boss round is also won by outlasting the clock. */
 	bool WasBossKilled() const { return bBossKilled; }
 	bool IsNewBest() const { return bNewBest; }
@@ -143,6 +153,13 @@ private:
 	bool bNoDamage = false;
 	bool bRapidFire = false;
 	bool bCheats = false;
+	void NoteRound();
+	void NoteWin();
+	TArray<FName> Toasts;
+	float ToastTime = 0.f;
+	float BankIn = 1.f;
+	FString KilledBy;
+	bool bNewBadge = false;
 	bool bContinued = false;
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
 	TArray<float> BanditTimes; // seconds into the round

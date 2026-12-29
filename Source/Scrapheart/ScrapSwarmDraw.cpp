@@ -145,7 +145,135 @@ void AScrapSwarm::DrawGun(const FTransform& Base, const FScrapWeaponDef& W, int3
 	}
 }
 
+void AScrapSwarm::DrawChickens()
+{
+	const UScrapRun* Run = Game->GetRun();
+	const bool bLaser = Run->GetPerk(EScrapPerk::ChickenLaser) > 0.f, bFire = Run->GetPerk(EScrapPerk::ChickenFire) > 0.f;
+	const float Size = 1.15f * (1.f + FMath::Min(1.1f, Run->GetPerk(EScrapPerk::ChickenDamage) / 220.f));
+	const float Now = GetWorld()->GetTimeSeconds();
+	for (int32 i = 0; i < Chickens.Num(); ++i)
+	{
+		const FScrapChicken& C = Chickens[i];
+		if (FVector::DistSquared2D(C.Pos, CameraPos) < FMath::Square(95.f)) continue;
+		const float Run01 = FMath::Min(1.f, C.Vel.Size() / 300.f);
+		const FTransform Base(FRotator(0, C.Yaw, 0), C.Pos + FVector(0, 0, (7.f * FMath::Abs(FMath::Sin(C.Step)) * Run01 + 16.f * C.Peck) * Size), FVector(Size));
+		FRig P{ *this, Base };
+		P.Paint.Paint = bFire ? FLinearColor(0.8f, 0.3f, 0.1f) : FLinearColor(0.68f, 0.68f, 0.72f);
+		P.Paint.Accent = bLaser ? FLinearColor(1.f, 0.06f, 0.03f) : FLinearColor(1.f, 0.45f, 0.05f);
+		P.Paint.Glow = bLaser ? 2.2f : 1.1f;
+		const float Nod = 5.f * FMath::Sin(C.Step * 2.f) * Run01;
+		P.Part(EScrapModel::ChickenBody, FVector(0, 0, 26), FRotator(-26.f * C.Peck + 2.f * FMath::Sin(Now * 3.f + i), 0, 4.f * FMath::Sin(C.Step) * Run01));
+		P.Part(EScrapModel::ChickenHead, FVector(26 + Nod + 20.f * C.Peck, 0, 60 - 22.f * C.Peck), FRotator(-42.f * C.Peck, Run01 > 0.1f ? 0.f : 24.f * FMath::Sin(FMath::FloorToFloat(Now * 1.4f + i) * 2.3f), 0));
+		for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::ChickenLeg, FVector(0, S * 9, 26), FRotator(38.f * FMath::Sin(C.Step + (S > 0 ? PI : 0.f)) * Run01, 0, 0));
+		if (bLaser) DrawLight(EScrapSprite::Glow, Base.TransformPosition(FVector(38, 0, 72)), 60.f, P.Paint.Accent, 0.6f);
+		if (bFire) DrawLight(EScrapSprite::Glow, Base.TransformPosition(FVector(-6, 0, 40)), 130.f, Hot, 0.3f);
+	}
+	FScrapPaint P;
+	for (const FScrapEgg& G : Eggs)
+	{
+		const float A = G.Age / 1.1f;
+		P.Glow = 1.f + 2.5f * A;
+		DrawModel(EScrapModel::Egg, FTransform(FRotator(8.f * FMath::Sin(G.Age * 38.f * A), 0, 0), G.Pos + FVector(0, 0, 17), FVector(1.2f + 0.3f * A)), P);
+		DrawLight(EScrapSprite::Glow, G.Pos + FVector(0, 0, 25), 80.f, Hot, 0.2f + 0.6f * A);
+	}
+	if (Game->GetPhase() == EScrapPhase::Combat && Run->GetPerk(EScrapPerk::Aura) > 0.f)
+		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), AuraRadius * 2.f, FLinearColor(0.3f, 0.7f, 1.f), 0.16f, 0.f, true);
+}
+
 void AScrapSwarm::DrawBoss(const FScrapEnemy& E, const FTransform& Base)
+{
+	const EScrapLook Look = DefOf(E).Look;
+	if (Look == EScrapLook::Boss) { DrawCompactor(E, Base); return; }
+	const bool bAngry = E.HP < E.MaxHP * 0.5f || E.bAngered;
+	const bool bMoving = !E.Vel.IsNearlyZero();
+	FRig P{ *this, Base };
+	P.Paint.Paint = DefOf(E).Color;
+	P.Paint.Glow = 0.9f + 0.9f * E.Charge + (bAngry ? 0.25f + 0.25f * FMath::Sin(E.Age * 9.f) : 0.f);
+	P.Paint.Flash = E.Flash * 0.035f;
+	const float Now = E.Age;
+
+	if (Look == EScrapLook::Carousel)
+	{
+		P.Paint.Accent = bAngry ? Danger : FLinearColor(1.f, 0.75f, 0.2f);
+		const bool bSlam = E.State == 1;
+		const float Up = bSlam ? 45.f * E.Charge - 20.f * E.Lunge : 0.f, Lean = E.State == 3 ? 7.f : 0.f;
+		const FRotator Tilt(-Lean, 0, Lean * FMath::Sin(Now * 14.f));
+		P.Part(EScrapModel::CaroBase, FVector(0, 0, Up), Tilt);
+		P.Part(EScrapModel::CaroTop, FVector(0, 0, 330 + Up * 1.4f), FRotator(Tilt.Pitch, E.BeepIn, Tilt.Roll));
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float T = E.BeepIn + 60.f * i;
+			P.Part(EScrapModel::CaroHorse, FRotator(0, T, 0).Vector() * (128.f + (E.State == 3 ? 22.f : 0.f)) + FVector(0, 0, 165 + Up + 24.f * FMath::Sin(FMath::DegreesToRadians(T * 2.f + 70.f * i))), FRotator(0, T + 90.f, E.State == 3 ? -18.f : 0.f));
+		}
+		DrawLight(EScrapSprite::Glow, Base.TransformPosition(FVector(0, 0, 330)), 560.f, P.Paint.Accent, 0.2f + 0.35f * E.Charge);
+		return;
+	}
+	if (Look == EScrapLook::Dredger)
+	{
+		P.Paint.Accent = bAngry ? Danger : FLinearColor(1.f, 0.6f, 0.1f);
+		const float Rattle = 1.6f * FMath::Sin(Now * 31.f);
+		P.Part(EScrapModel::DredgeBody, FVector(0, 0, Rattle - 10.f * E.Lunge), FRotator(-4.f * E.Lunge, 0, 0));
+		for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::BossTread, FVector(bMoving ? 3.f * FMath::Sin(Now * 24.f + S) : 0.f, S * 156, 0));
+		// The arm rises before it digs and slaps down with it. The bucket hangs from its end.
+		const float Raise = (E.State == 1 || E.State == 2 ? 42.f * E.Charge : E.State == 3 ? 14.f : 5.f * FMath::Sin(Now * 1.7f)) - 34.f * E.Lunge;
+		const FVector Shoulder(118, -62, 236 + Rattle);
+		P.Part(EScrapModel::DredgeArm, Shoulder, FRotator(Raise, 0, 0));
+		P.Part(EScrapModel::DredgeBucket, Shoulder + FRotator(Raise, 0, 0).RotateVector(FVector(196, 0, 42)), FRotator(Raise * 0.4f + (E.State == 4 || E.State == 5 ? 40.f * E.Lunge : 0.f), 0, 0));
+		if (E.State == 3 && E.Charge >= 1.f)
+		{
+			// The hook and its chain
+			const FVector From = Base.TransformPosition(Shoulder + FVector(196, 0, 10)), To = Player->GetActorLocation();
+			const FVector Line = To - From;
+			const int32 Links = FMath::Clamp(FMath::RoundToInt(Line.Size() / 55.f), 1, 40);
+			for (int32 i = 0; i <= Links; ++i) Draw(EScrapShape::Cube, FTransform(Line.Rotation(), From + Line * i / Links), FVector::ZeroVector, FVector(36, i % 2 ? 6 : 15, i % 2 ? 15 : 6), FLinearColor(0.5f, 0.5f, 0.55f), 0.3f, NoTurn, false);
+		}
+		if (FMath::FRand() < GetWorld()->GetDeltaSeconds() * (bAngry ? 9.f : 5.f)) Puff(Base.TransformPosition(FVector(-100, 84, 375)), 1, 110.f, 70.f, FLinearColor(0.06f, 0.055f, 0.055f));
+		return;
+	}
+	if (Look == EScrapLook::Rex)
+	{
+		P.Paint.Accent = bAngry ? Danger : FLinearColor(0.5f, 1.f, 0.15f);
+		const bool bAir = E.State == 3;
+		const float Pace = Now * 7.f, Crouch = E.State == 2 ? 60.f * E.Charge : 26.f * E.Lunge;
+		const float Bob = bMoving && !bAir ? 9.f * FMath::Abs(FMath::Sin(Pace)) : 2.f * FMath::Sin(Now * 2.f);
+		const float Pitch = bAir ? 14.f : E.State == 1 ? 12.f * E.Charge - 16.f * E.Lunge : E.State == 4 ? -6.f : 0.f;
+		const FTransform Hips(FRotator(Pitch, 0, 0), FVector(0, 0, 232 + Bob - Crouch));
+		const FTransform Torso = Hips * Base;
+		FRig Q{ *this, Torso, P.Paint };
+		Q.Part(EScrapModel::RexBody);
+		const float Open = E.State == 4 ? 12.f + 26.f * E.Charge : bAir ? 30.f : 9.f + 6.f * FMath::Sin(Now * 3.f);
+		Q.Part(EScrapModel::RexHead, FVector(156, 0, 140), FRotator((E.State == 4 ? 14.f : 0.f) - Pitch * 0.6f, 5.f * FMath::Sin(Now * 1.3f), 0));
+		Q.Part(EScrapModel::RexJaw, FVector(162, 0, 130), FRotator(-Open - Pitch * 0.6f, 5.f * FMath::Sin(Now * 1.3f), 0));
+		Q.Part(EScrapModel::RexTail, FVector(-104, 0, 14), FRotator(-Pitch, 16.f * FMath::Sin(Now * 2.4f) + (E.State == 5 ? 70.f * FMath::Sin(Now * 11.f) : 0.f), 0));
+		for (const float S : { -1.f, 1.f })
+			P.Part(EScrapModel::RexLeg, FVector(0, S * 82, 230 - (bAir ? 0.f : Crouch * 0.25f)), FRotator(bAir ? 32.f * S : bMoving ? 26.f * FMath::Sin(Pace) * S : 0.f, 0, 0), FVector(1, 1, bAir ? 1.f : 1.f - Crouch / 330.f));
+		DrawLight(EScrapSprite::Glow, Torso.TransformPosition(FVector(0, 0, 112)), 420.f, P.Paint.Accent, 0.3f + 0.45f * E.Charge);
+		if (E.State == 4 && E.Charge >= 1.f) DrawLight(EScrapSprite::Star, Torso.TransformPosition(FVector(330, 0, 120)), 260.f, Hot, 0.9f);
+		return;
+	}
+
+	// The Landlord
+	P.Paint.Accent = E.HP < E.MaxHP * 0.33f ? Danger : FLinearColor(1.f, 0.8f, 0.3f);
+	const float Swing = bMoving ? FMath::Sin(Now * 6.f) : 0.f, Bob = 7.f * FMath::Abs(Swing) + 2.f * FMath::Sin(Now * 2.f);
+	const float Shrink = E.State == 7 ? 1.f - 0.85f * FMath::Square(E.Charge) : 1.f;
+	const FTransform Whole = FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(Shrink)) * Base;
+	FRig Q{ *this, Whole, P.Paint };
+	Q.Part(EScrapModel::LordBody, FVector(0, 0, 120 + Bob), FRotator(-6.f * E.Lunge - (E.State == 3 ? 12.f : 0.f), 0, 3.f * Swing));
+	Q.Part(EScrapModel::LordHead, FVector(6.f + (E.State == 3 ? 40.f : 0.f), 0, 326 + Bob * 1.3f), FRotator(-10.f * E.Lunge, 6.f * FMath::Sin(Now * 1.1f), 4.f * FMath::Sin(Now * 1.7f)));
+	for (const float S : { -1.f, 1.f })
+	{
+		Q.Part(EScrapModel::LordLeg, FVector(0, S * 58, 120), FRotator(24.f * Swing * S, 0, 0));
+		const bool bKey = S > 0;
+		const float Raise = bKey ? (E.State == 1 || E.State == 5 ? 75.f * E.Charge : 0.f) - 25.f * E.Lunge : (E.State == 2 ? -50.f * E.Charge : E.State == 3 ? 62.f : E.State == 4 ? 55.f * E.Lunge : 0.f);
+		const FRotator Arm(Raise - 9.f * Swing * S, 0, 0);
+		const FVector Shoulder(10, S * 146, 286 + Bob);
+		Q.Part(EScrapModel::LordArm, Shoulder, Arm);
+		Q.Part(bKey ? EScrapModel::LordCane : EScrapModel::LordCase, Shoulder + Arm.RotateVector(FVector(102, 0, -100)), FRotator(bKey ? Raise * 0.7f : Raise * 0.5f, 0, 0));
+		DrawLight(EScrapSprite::Glow, Whole.TransformPosition(FVector(70, S * 34, 398 + Bob)), 130.f, P.Paint.Accent, 0.3f + 0.4f * E.Charge);
+	}
+}
+
+void AScrapSwarm::DrawCompactor(const FScrapEnemy& E, const FTransform& Base)
 {
 	const bool bAngry = E.HP < E.MaxHP * 0.5f;
 	FRig P{ *this, Base };
@@ -174,10 +302,10 @@ void AScrapSwarm::DrawBoss(const FScrapEnemy& E, const FTransform& Base)
 void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 {
 	const FScrapEnemyDef& D = DefOf(E);
-	if (D.Look == EScrapLook::Boss) { DrawBoss(E, FTransform(FRotator(0, E.Yaw, 0), E.Pos, FVector(D.Radius / 190.f))); return; }
+	if (D.Brain == EScrapBrain::Boss) { DrawBoss(E, FTransform(FRotator(0, E.Yaw, 0), E.Pos, FVector(D.Radius / 190.f))); return; }
 
 	// The size each model was built at, so changing Radius in the settings file still scales the picture.
-	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190, 110, 110, 90, 120, 42, 38, 62, 55, 45, 75, 50 };
+	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190, 110, 110, 90, 120, 42, 38, 62, 55, 45, 75, 50, 190, 190, 190, 190 };
 	// Machines unfold with a little overshoot when they arrive.
 	const float In = FMath::Clamp(E.Age / 0.32f, 0.f, 1.f);
 	const float Grow = (In < 1.f ? 1.f + 1.9f * FMath::Cube(In - 1.f) + 0.9f * FMath::Square(In - 1.f) : 1.f) * E.Scale * D.Radius / BuiltRadius[static_cast<int32>(D.Look)];
@@ -431,6 +559,7 @@ void AScrapSwarm::DrawGadgets()
 	for (int32 i = 0; i < Blades; ++i)
 		DrawModel(EScrapModel::SawBlade, FTransform(FRotator(0, OrbitTurn * 6.f, 0), Player->GetActorLocation() + FRotator(0, OrbitTurn + 360.f * i / Blades, 0).Vector() * OrbitRadius - FVector(0, 0, 25), FVector(2.f)), P);
 
+	DrawChickens();
 	for (const FScrapSlash& S : Slashes)
 	{
 		const float A = S.Age / 0.2f, Left = 1.f - A;

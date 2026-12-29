@@ -123,6 +123,13 @@ public:
 	FRandomStream Rng;
 	bool bStandingStill = false; // kept up to date by the player
 	bool bHurtNext = false; // the next round starts at 1 HP
+	/** Things done since they were last added to the lifetime stats. Names that start with "Best" keep the highest. */
+	TMap<FName, double> Tally;
+	void Count(FName What, double Amount = 1.0) { Tally.FindOrAdd(What) += Amount; }
+	void Best(FName What, double Value) { double& V = Tally.FindOrAdd(What); V = FMath::Max(V, Value); }
+	int32 RoundHits = 0; // times hurt this round
+	int32 RunRerolls = 0; // paid ones, this run
+	int32 GetEmptySlots() const { return FMath::Max(0, GetMaxWeapons() - Weapons.Num()); }
 	int32 Bubbles = 0; // hits that will still be blocked this round
 
 private:
@@ -132,6 +139,8 @@ private:
 	mutable FName SetsForCharacter;
 	float Perks[static_cast<int32>(EScrapPerk::Count)] = {};
 	int32 FreeRerolls = 0;
+	float RerollBonus = 0.f; // % damage until the end of the next round
+	int32 KillsTowardsHP = 0;
 	void RollOffers();
 	int32 RollTier();
 	float CardWeight(const FScrapItemDef& Item) const;

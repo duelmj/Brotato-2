@@ -65,6 +65,13 @@ TArray<FString> UScrapBalance::Validate() const
 	for (const FScrapWeaponDef& D : Weapons) Unique(D.Id);
 	for (const FScrapItemDef& D : Items) Unique(D.Id);
 	for (const FScrapCharacterDef& D : Characters) Unique(D.Id);
+	TSet<FName> Awards;
+	for (const FScrapAchievementDef& D : Achievements)
+	{
+		bool bTwice = false;
+		Awards.Add(D.Id, &bTwice);
+		if (bTwice || D.Target <= 0.f || D.Key.IsNone() || D.DisplayName.IsEmpty()) Problems.Add(FString::Printf(TEXT("Achievement '%s' is repeated or incomplete"), *D.Id.ToString()));
+	}
 	for (const FScrapSpecialDef& D : Specials)
 	{
 		Unique(D.Id);
@@ -76,6 +83,8 @@ TArray<FString> UScrapBalance::Validate() const
 	for (const FScrapLevelDef& L : DifficultyLevels)
 	{
 		Unique(L.Id);
+		const int32 Boss = FindEnemyIndex(L.Boss);
+		if (Boss == INDEX_NONE || Enemies[Boss].Brain != EScrapBrain::Boss) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has no final boss"), *L.Id.ToString()));
 		if (L.Enemies.EnemyHP <= 0 || L.Enemies.EnemyDamage < 0 || L.Enemies.EnemySpeed <= 0 || L.Enemies.EnemyCount <= 0 || L.Score <= 0 || L.RushScale <= 0) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has a zero or negative number"), *L.Id.ToString()));
 		for (const FScrapMiniBoss& M : L.MiniBosses)
 			if (FindEnemyIndex(M.Enemy) == INDEX_NONE || !Rounds.IsValidIndex(M.Round - 1)) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has an unknown mini boss or round"), *L.Id.ToString()));

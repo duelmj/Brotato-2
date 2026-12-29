@@ -488,8 +488,133 @@ bool FScrapPerkTest::RunTest(const FString&)
 	for (const FScrapEnemyDef& E : B.Enemies)
 	{
 		const bool bInRounds = B.Rounds.ContainsByPredicate([&E](const FScrapRoundDef& R) { return R.Boss == E.Id || R.Enemies.Contains(E.Id); });
-		TestTrue(E.DisplayName + TEXT(" can be met"), bInRounds || E.bMiniBoss || E.Id == B.BanditEnemy || B.DifficultyLevels.Last().Newcomers.ContainsByPredicate([&E](const FScrapNewcomer& N) { return N.Enemy == E.Id; }));
+		TestTrue(E.DisplayName + TEXT(" can be met"), bInRounds || E.bMiniBoss || B.DifficultyLevels.ContainsByPredicate([&E](const FScrapLevelDef& L) { return L.Boss == E.Id; }) || E.Id == B.BanditEnemy || B.DifficultyLevels.Last().Newcomers.ContainsByPredicate([&E](const FScrapNewcomer& N) { return N.Enemy == E.Id; }));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapBossTest, "Scrapheart.Difficulty.Bosses", ScrapFlags)
+bool FScrapBossTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	TSet<FName> Bosses;
+	TSet<EScrapLook> Looks;
+	for (const FScrapLevelDef& L : B.DifficultyLevels)
+	{
+		const int32 Type = B.FindEnemyIndex(L.Boss);
+		if (!TestTrue(L.DisplayName + TEXT(" has a final boss"), Type != INDEX_NONE && B.Enemies[Type].Brain == EScrapBrain::Boss)) continue;
+		Bosses.Add(L.Boss);
+		Looks.Add(B.Enemies[Type].Look);
+		TestTrue(B.Enemies[Type].DisplayName + TEXT(" has parting words"), !B.Enemies[Type].Outro.IsEmpty() && !B.Enemies[Type].Description.IsEmpty());
+	}
+	TestTrue("No two difficulties share a boss, or its looks", Bosses.Num() == B.DifficultyLevels.Num() && Looks.Num() == Bosses.Num());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapChickenTest, "Scrapheart.Run.ChickenAndLaterItems", ScrapFlags)
+bool FScrapChickenTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	auto Give = [&B](UScrapRun* Run, EScrapPerk Perk)
+	{
+		const FScrapItemDef* I = B.Items.FindByPredicate([Perk](const FScrapItemDef& D) { return D.Perk == Perk; });
+		FScrapOffer O;
+		O.Id = I->Id;
+		Run->Grant(O);
+		return I->PerkAmount;
+	};
+	// Chicken upgrades are only for chicken owners, and a chicken stays a rare find.
+	int32 Upgrades = 0, Chickens = 0, Cards = 0, CooperCards = 0, CooperAll = 0;
+	UScrapRun* Run = NewRun(7);
+	for (int32 i = 0; i < 1500; ++i)
+	{
+		Run->OpenShop(12);
+		for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id); I && !I->bUpgrade) { ++Cards; Upgrades += I->bNeedsChicken; Chickens += I->Perk == EScrapPerk::Chicken; }
+	}
+	TestEqual("No chicken upgrades without a chicken", Upgrades, 0);
+	TestTrue("A chicken can turn up, but rarely", Chickens > 0 && Chickens < Cards / 40);
+	Run->StartRun(7, "Cooper");
+	TestTrue("Cooper brings a chicken", Run->CharacterId == "Cooper" && Run->GetPerk(EScrapPerk::Chicken) == 1.f);
+	for (int32 i = 0; i < 1500; ++i)
+	{
+		Run->OpenShop(12);
+		for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id); I && !I->bUpgrade) { ++CooperAll; CooperCards += I->bNeedsChicken; }
+	}
+	TestTrue("Cooper sees plenty of chicken upgrades", CooperCards > CooperAll / 10);
+
+	Run->StartRun(1);
+	const float Plain = Run->GetDamageMultiplier();
+	const float Moving = Give(Run, EScrapPerk::Momentum);
+	TestEqual("Moving hits harder", Run->GetDamageMultiplier(), Plain + Moving / 100.f, 0.001f);
+	Run->bStandingStill = true;
+	TestEqual("Not while standing", Run->GetDamageMultiplier(), Plain, 0.001f);
+	const float Slot = Give(Run, EScrapPerk::Loner);
+	TestEqual("Empty slots help", Run->GetDamageMultiplier(), Plain + Slot * Run->GetEmptySlots() / 100.f, 0.001f);
+
+	Run->StartRun(1);
+	const float Hoard = Give(Run, EScrapPerk::Hoard);
+	Run->Bolts = 100;
+	TestEqual("Bolts in the pocket help", Run->GetDamageMultiplier(), Plain + 0.1f, 0.001f);
+	Run->Bolts = 100000;
+	TestEqual("Up to a limit", Run->GetDamageMultiplier(), Plain + Hoard / 100.f, 0.001f);
+
+	Run->StartRun(1);
+	const float Dice = Give(Run, EScrapPerk::RerollPower);
+	Run->Bolts = 100000;
+	Run->OpenShop(3);
+	Run->TryReroll();
+	TestEqual("A paid reroll powers the next round", Run->GetDamageMultiplier(), Plain + Dice / 100.f, 0.001f);
+	Run->EndRound();
+	TestEqual("And only that one", Run->GetDamageMultiplier(), Plain, 0.001f);
+
+	Run->StartRun(1);
+	const float Max = Run->GetMaxHP(), Trophy = Give(Run, EScrapPerk::KillHP);
+	for (int32 i = 0; i < B.KillsPerHP * 2; ++i) Run->AddKill(false);
+	TestEqual("Kills build Max HP", Run->GetMaxHP(), Max + 2.f * Trophy);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapAwardTest, "Scrapheart.Save.AchievementsAndStats", ScrapFlags)
+bool FScrapAwardTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	UScrapSave* Save = NewObject<UScrapSave>();
+	TestEqual("Nothing to begin with", Save->CheckAchievements().Num(), 0);
+	Save->AddTally({ { FName("Kills"), 60.0 }, { FName("BestHit"), 900.0 }, { FName("Item:A"), 2.0 }, { FName("Item:B"), 1.0 } });
+	Save->AddTally({ { FName("Kills"), 60.0 }, { FName("BestHit"), 400.0 } });
+	TestEqual("Counters add up", Save->GetTotal("Kills"), 120.0);
+	TestEqual("Bests keep the highest", Save->GetTotal("BestHit"), 900.0);
+	TestEqual("Different things are counted once", Save->Progress("Found:Items"), 2.0);
+	TestEqual("The favourite is the most common", Save->Favourite(TEXT("Item:")), FString(TEXT("A")));
+	const TArray<FName> New = Save->CheckAchievements();
+	TestTrue("Reaching a number completes it", New.Contains("FirstScrap") && New.Contains("SpringCleaning") && !New.Contains("HeavyIndustry"));
+	TestEqual("Only once", Save->CheckAchievements().Num(), 0);
+
+	FScrapBestRun Win;
+	Win.RunId = 1; Win.Character = "Pip"; Win.bWon = true; Win.Round = 20;
+	Save->RecordRun(EScrapMode::Rounds, true, Win, "Rust");
+	TestTrue("A win gives that badge and no other", Save->GetWins("Rust", "Pip") == 1 && Save->GetWins("Normal", "Pip") == 0 && Save->Progress("Badges") == 1.0);
+	TestTrue("And its achievement", Save->CheckAchievements().Contains("WinRust"));
+
+	// A key with a typing mistake would never complete, so every key must be one the game counts.
+	static const TCHAR* const Counted[] = { TEXT("Kills"), TEXT("Rounds"), TEXT("Wins"), TEXT("Badges"), TEXT("Clankers"), TEXT("BossOutlasted"), TEXT("BossClean"), TEXT("MiniBosses"), TEXT("Elites"), TEXT("Bandits"), TEXT("CleanRounds"),
+		TEXT("CloseShaves"), TEXT("WinMelee"), TEXT("WinFewWeapons"), TEXT("WinNoSpecial"), TEXT("WinNoRerolls"), TEXT("WinFirstPerson"), TEXT("WinOverhead"), TEXT("BestWeapons"), TEXT("BestTier"), TEXT("BestSet"), TEXT("BestBoltsHeld"), TEXT("BoltsEarned"),
+		TEXT("BestLevel"), TEXT("BestHit"), TEXT("BestEndless"), TEXT("BestNever"), TEXT("ChickenKills"), TEXT("BestChickens"), TEXT("Found:Items"), TEXT("Found:Weapons"), TEXT("Specials"), TEXT("Deaths"), TEXT("Metres") };
+	int32 Items = 0;
+	for (const FScrapItemDef& I : B.Items) Items += !I.bUpgrade;
+	for (const FScrapAchievementDef& A : B.Achievements)
+	{
+		const FString Key = A.Key.ToString();
+		bool bKnown = false;
+		for (const TCHAR* C : Counted) bKnown |= Key == C;
+		if (Key.StartsWith(TEXT("Kill:"))) bKnown = B.FindEnemyIndex(FName(Key.RightChop(5))) != INDEX_NONE;
+		if (Key.StartsWith(TEXT("WinsAt:"))) bKnown = B.DifficultyLevels.ContainsByPredicate([&Key](const FScrapLevelDef& L) { return L.Id.ToString() == Key.RightChop(7); });
+		TestTrue(A.DisplayName + TEXT(" counts something real"), bKnown);
+		const float Most = Key == TEXT("Found:Items") ? Items : Key == TEXT("Found:Weapons") ? B.Weapons.Num() : Key == TEXT("Clankers") ? B.Characters.Num() : Key == TEXT("Badges") ? B.Characters.Num() * B.DifficultyLevels.Num() : MAX_flt;
+		TestTrue(A.DisplayName + TEXT(" can be reached"), A.Target <= Most);
+		TestNotNull(A.DisplayName + TEXT(" has a picture"), LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *A.Picture, *A.Picture)));
+	}
+	for (const FScrapLevelDef& L : B.DifficultyLevels) TestNotNull(L.DisplayName + TEXT(" has a badge"), LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_Badge_%s.T_Badge_%s"), *L.Id.ToString(), *L.Id.ToString())));
 	return true;
 }
 

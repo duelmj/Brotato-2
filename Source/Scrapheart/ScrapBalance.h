@@ -87,6 +87,7 @@ public:
 
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapWeaponDef> Weapons;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapSetDef> Sets;
+	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapAchievementDef> Achievements;
 	const FScrapSetDef* FindSet(FName Id) const { return Sets.FindByPredicate([Id](const FScrapSetDef& D) { return D.Id == Id; }); }
 
 	/** Bolt Bandits: chance for one to visit a round, from this round on. */
@@ -103,6 +104,14 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineDamage = 18.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineDamagePerRound = 7.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineSeconds = 5.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenDamage = 9.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenDamagePerRound = 3.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenCooldown = 0.5f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenRunSpeed = 760.f;
+	/** It never chases things further from you than this. */
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenRange = 1150.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float AirstrikeSeconds = 6.f;
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") int32 KillsPerHP = 40;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamage = 5.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamagePerRound = 2.2f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") int32 InterestMax = 40;

@@ -163,7 +163,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	if (Phase == EScrapPhase::RoundClear) P.Text(TEXT("ROUND CLEARED"), FVector2D(Mid.X, Size.Y * 0.3f), 58, ScrapStyle::Gold, 0.5f);
 	else if (bBoss && Game->GetPhaseTime() < 3.5f)
 	{
-		P.Text(TEXT("THE COMPACTOR"), FVector2D(Mid.X, Size.Y * 0.28f), 62, ScrapStyle::Orange, 0.5f);
+		P.Text(Game->GetBoss() ? Game->GetBoss()->DisplayName.ToUpper() : FString(TEXT("THE BOSS")), FVector2D(Mid.X, Size.Y * 0.28f), 62, ScrapStyle::Orange, 0.5f);
 		P.Text(FString::Printf(TEXT("Destroy it, or survive until the clock runs out. Jump over its shockwaves with %s."), *ScrapKeys::Hint("Jump", bPad)), FVector2D(Mid.X, Size.Y * 0.28f + 92), 22, ScrapStyle::Cream, 0.5f, false);
 	}
 	else if (bEndless)

@@ -215,6 +215,38 @@ def enemy(look, c):
         for s in SIDES:
             place("BossTread", c, at=(0, s * 156, 0))
             place("BossArm", c, at=(40, s * 222, 256))
+    elif look == "Carousel":
+        place("CaroBase", c, (1, 0.8, 0.25))
+        place("CaroTop", c, (1, 0.8, 0.25), at=(0, 0, 330))
+        for i in range(6):
+            t = math.radians(60 * i + 30)
+            place("CaroHorse", c, (1, 0.5, 0.1), at=(128 * math.cos(t), 128 * math.sin(t), 160 + 16 * math.sin(2.1 * i)), rot=(0, 0, 60 * i + 120))
+    elif look == "Dredger":
+        place("DredgeBody", c, (1, 0.6, 0.1))
+        for s in SIDES:
+            place("BossTread", c, at=(0, s * 156, 0))
+        place("DredgeArm", c, at=(118, -62, 236))
+        place("DredgeBucket", c, at=(314, -62, 278))
+    elif look == "Rex":
+        place("RexBody", c, (0.5, 1, 0.2), at=(0, 0, 232))
+        place("RexHead", c, (0.5, 1, 0.2), at=(156, 0, 372))
+        place("RexJaw", c, (0.5, 1, 0.2), at=(162, 0, 362), rot=(0, 16, 0))
+        place("RexTail", c, (0.5, 1, 0.2), at=(-104, 0, 246), rot=(0, 0, 18))
+        for s in SIDES:
+            place("RexLeg", c, at=(0, s * 82, 230), rot=(0, 10 * s, 0))
+    elif look == "Landlord":
+        place("LordBody", c, (0.3, 1, 0.4), at=(0, 0, 120))
+        place("LordHead", c, (0.3, 1, 0.4), at=(6, 0, 326))
+        for s in SIDES:
+            place("LordLeg", c, at=(0, s * 58, 120))
+            place("LordArm", c, at=(10, s * 146, 286))
+        place("LordCane", c, at=(112, 146, 186))
+        place("LordCase", c, at=(112, -146, 186))
+    elif look == "Chicken":
+        place("ChickenBody", c, (1, 0.45, 0.05), at=(0, 0, 26))
+        place("ChickenHead", c, (1, 0.45, 0.05), at=(26, 0, 60))
+        for s in SIDES:
+            place("ChickenLeg", c, at=(0, s * 9, 26))
     elif look == "Magnet":
         place("MagnetBody", c)
         place("MagnetHead", c, at=(6, 0, 184))
@@ -285,7 +317,7 @@ if args[0] == "sheet":
             line = next(l for l in rows("Characters") if field(l, "Id") == name[5:])
             character(name[5:], field(line, "Shell"), field(line, "Trim"))
         elif name.startswith("Look_"):
-            enemy(name[5:], next(field(l, "Color") for l in rows("Enemies") if field(l, "Look") == name[5:]))
+            enemy(name[5:], next(field(l, "Color") for l in rows("Enemies") if field(l, "Look") == name[5:]) if name != "Look_Chicken" else (0.62, 0.62, 0.66))
         elif name.startswith("Gun_"):
             line = next(l for l in rows("Weapons") if field(l, "Shape") == name[4:])
             gun(name[4:], field(line, "Color"))
@@ -318,7 +350,7 @@ else:  # after the font, names such as Gun_HighNoon make only those pictures
         gun(field(line, "Shape"), field(line, "Color"))
         shoot(os.path.join(folder, f"T_Gun_{field(line, 'Id')}.png"), 256, 160, yaw=68, pitch=20)
     for name in MODELS:
-        if name.startswith("Stat_") and (not only or name in only):
+        if name.startswith(("Stat_", "Badge_")) and (not only or name in only):
             clear()
             place(name)
             shoot(os.path.join(folder, f"T_{name}.png"), 160, 160, yaw=24, pitch=14)

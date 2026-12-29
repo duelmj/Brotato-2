@@ -111,6 +111,7 @@ void AScrapPlayer::OnJumped_Implementation()
 	Super::OnJumped_Implementation();
 	Squash = -0.22f;
 	AScrapAudio::Play(this, "Jump");
+	if (AScrapGameMode* Game = GetGame(); Game && Game->GetRun() && Game->GetPhase() == EScrapPhase::Combat) Game->GetRun()->Count("Jumps");
 }
 
 void AScrapPlayer::Landed(const FHitResult& Hit)
@@ -153,6 +154,7 @@ void AScrapPlayer::Tick(float Dt)
 	MenuBlend = FMath::FInterpConstantTo(MenuBlend, bMenu ? 1.f : 0.f, Dt, bMenu ? 100.f : 1.5f);
 	if (bMenu) BodyYaw = MenuYaw + 18.f + 9.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 0.7f);
 	GetCharacterMovement()->MaxWalkSpeed = Game->GetRun()->GetMoveSpeed() * Game->GetSwarm()->GetPlayerSlow();
+	if (Game->GetPhase() == EScrapPhase::Combat) Game->GetRun()->Count("Metres", Vel.Size() * Dt / 100.f);
 	Game->GetRun()->bStandingStill = Vel.SizeSquared() < 900.f;
 	GetCharacterMovement()->JumpZVelocity = UScrapBalance::Get().JumpSpeed;
 

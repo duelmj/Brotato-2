@@ -61,6 +61,22 @@ public:
 	FScrapRecord GetRecord(EScrapMode RunMode, FName RunDifficulty) const;
 	void ResetSettings();
 
+	/** Adds what a run counted to the lifetime stats. Names that start with "Best" keep the highest. */
+	void AddTally(const TMap<FName, double>& Tally);
+	double GetTotal(FName What) const { return Totals.FindRef(What); }
+	/** Wins at one difficulty with one clanker, in either view. */
+	int32 GetWins(FName RunDifficulty, FName Character) const { return GetRecord(EScrapMode::Rounds, RunDifficulty).WinsBy.FindRef(Character); }
+	/** How many different things were counted with this in front of their name, such as "Item:". */
+	int32 CountKinds(const TCHAR* Prefix) const;
+	/** The one counted most, without the prefix. */
+	FString Favourite(const TCHAR* Prefix, double* OutCount = nullptr) const;
+	/** Where a lifetime total or achievement key stands: a counter, or one of Runs, Wins, Badges, Clankers, WinsAt:<difficulty>, Found:Items, Found:Weapons, Found:Enemies. */
+	double Progress(FName Key) const;
+	bool IsCompleted(FName Achievement) const { return Completed.Contains(Achievement); }
+	int32 NumCompleted() const;
+	/** Marks everything that has just been reached, and returns it. */
+	TArray<FName> CheckAchievements();
+
 	UPROPERTY() float MouseSensitivity = 1.f;
 	UPROPERTY() float FieldOfView = 95.f;
 	UPROPERTY() int32 RenderHeight = 1080;
@@ -81,6 +97,10 @@ public:
 	/** Never ending mode, in seconds. */
 	UPROPERTY() TMap<FName, float> LongestBy;
 	UPROPERTY() TMap<FString, FScrapRecord> Records;
+	/** Lifetime counters. */
+	UPROPERTY() TMap<FName, double> Totals;
+	/** Achievements, with the day they were completed. */
+	UPROPERTY() TMap<FName, int64> Completed;
 	UPROPERTY() EScrapMode Mode = EScrapMode::Rounds;
 	/** There is only one for now. */
 	/** The level picked for the 20 round mode. */

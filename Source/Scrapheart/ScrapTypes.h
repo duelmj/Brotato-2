@@ -70,7 +70,30 @@ enum class EScrapPerk : uint8
 	Discount,   // % off in the shop
 	Learning,   // % more experience
 	BigGame,    // % damage to elites and bosses
-	Gadget,     // % damage from sentries, mines and orbiting blades
+	Gadget,     // % damage from sentries, mines, orbiting blades and chickens
+	Chicken,       // robot chickens that fight with you
+	ChickenDamage, // % more chicken damage, and a bigger chicken
+	ChickenSpeed,  // % faster running and pecking
+	ChickenEggs,   // exploding eggs
+	ChickenFire,   // pecks set things on fire
+	ChickenLaser,  // laser eyes
+	ChickenBolts,  // % chance of an extra bolt from its kills
+	ChickenHeal,   // % chance its kills repair 1 HP
+	KillHP,     // Max HP for every so many kills
+	KitPower,   // % more from repair kits
+	Execute,    // scraps weak enemies outright below this % of health
+	BoltZap,    // % chance a picked up bolt zaps something
+	Hoard,      // % damage for bolts held, up to this much
+	Loner,      // % damage for each empty weapon slot
+	Retaliate,  // explosion when hurt
+	Momentum,   // % damage while moving
+	FirstBlood, // % damage to undamaged enemies
+	SlowHit,    // % chance to slow
+	DoubleBolt, // % chance a bolt counts twice
+	CritBlast,  // % chance a critical hit explodes
+	RerollPower, // % damage next round for each paid reroll
+	Airstrike,  // shells from above
+	Aura,       // slows enemies near you
 	Count UMETA(Hidden)
 };
 
@@ -83,7 +106,7 @@ UENUM()
 enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler, Runner, Cloaker, Guard, Oiler, Sniper, Spawner, Roller };
 
 UENUM()
-enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler, Bandit, Slinker, Riot, Oiler, Longshot, Hatch, Pinball };
+enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler, Bandit, Slinker, Riot, Oiler, Longshot, Hatch, Pinball, Carousel, Dredger, Rex, Landlord };
 
 USTRUCT()
 struct FScrapStatMod
@@ -162,6 +185,10 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") float LuckAmount = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapPerk Perk = EScrapPerk::None;
 	UPROPERTY(EditAnywhere, Category = "Item") float PerkAmount = 0.f;
+	/** Below 1 it turns up less often than others of its tier. */
+	UPROPERTY(EditAnywhere, Category = "Item") float Weight = 1.f;
+	/** Only offered to those who have a chicken. */
+	UPROPERTY(EditAnywhere, Category = "Item") bool bNeedsChicken = false;
 	/** Gained again at the end of every round. */
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> RoundMods;
 	bool IsLucky() const { return LuckAmount > 0.f && LuckStat != EScrapStat::Count; }
@@ -221,6 +248,20 @@ struct FScrapNewcomer
 	UPROPERTY(EditAnywhere, Category = "Difficulty") FName Enemy;
 };
 
+/** Something to be proud of. There is no reward. Done when what Key counts reaches Target. See UScrapSave::Progress. */
+USTRUCT()
+struct FScrapAchievementDef
+{
+	GENERATED_BODY()
+	/** Saved under this, so never rename it. */
+	UPROPERTY(EditAnywhere, Category = "Achievement") FName Id;
+	UPROPERTY(EditAnywhere, Category = "Achievement") FString DisplayName;
+	UPROPERTY(EditAnywhere, Category = "Achievement") FString Description;
+	UPROPERTY(EditAnywhere, Category = "Achievement") FName Key;
+	UPROPERTY(EditAnywhere, Category = "Achievement") float Target = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Achievement") FString Picture;
+};
+
 /** One of the levels you pick before a 20 round run. */
 USTRUCT()
 struct FScrapLevelDef
@@ -247,6 +288,8 @@ struct FScrapLevelDef
 	UPROPERTY(EditAnywhere, Category = "Difficulty") float RushSeconds = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Difficulty") float RushScale = 2.f;
 	UPROPERTY(EditAnywhere, Category = "Difficulty") int32 RushFromRound = 7;
+	/** The final boss of this level. */
+	UPROPERTY(EditAnywhere, Category = "Difficulty") FName Boss;
 	/** The boss fights as if it were already below half health. */
 	UPROPERTY(EditAnywhere, Category = "Difficulty") bool bAngryBoss = false;
 };
@@ -267,6 +310,8 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> WeaponMods;
 	/** Multiplies weapon set bonuses. */
 	UPROPERTY(EditAnywhere, Category = "Character") float SetScale = 1.f;
+	/** Things for chickens turn up this many times as often. */
+	UPROPERTY(EditAnywhere, Category = "Character") float ChickenFavor = 1.f;
 	/** The shop only offers hand weapons. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bMeleeOnly = false;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;
@@ -290,6 +335,8 @@ struct FScrapEnemyDef
 	UPROPERTY(EditAnywhere, Category = "Enemy") FName Id;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FString DisplayName;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FString Description;
+	/** Shown on the victory screen. Final bosses only. */
+	UPROPERTY(EditAnywhere, Category = "Enemy") FString Outro;
 	/** Has its own name, health bar and reward, and only comes on harder difficulties. */
 	UPROPERTY(EditAnywhere, Category = "Enemy") bool bMiniBoss = false;
 	/** Below 1, another enemy from the round often comes instead. */

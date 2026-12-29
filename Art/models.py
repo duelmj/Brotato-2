@@ -1,5 +1,6 @@
 """Every model in Scrapheart. Sizes match the numbers in Config/DefaultGame.ini."""
 from math import cos, pi, sin, radians
+import math
 from kit import *
 
 SIDES = (-1, 1)
@@ -1777,3 +1778,602 @@ def Stat_Gadget(m):  # a remote control
     m.pop()
     m.pipe([(0, -14, 22), (0, -22, 42)], 1.8, STEEL, seg=5)
     m.ball((0, -22, 43), 7, HOT, seg=8, rings=6)
+
+
+# ------------------------------------------------------------------ the other final bosses, all built 190 cm in radius
+
+CREAM = Mat((0.85, 0.72, 0.50), wear=1.6)
+
+
+@model()
+def CaroBase(m):  # a round deck on wheels with a grinning drum in the middle
+    m.cyl((0, 0, 38), 176, 26, PAINT, seg=32, bevel=6)
+    m.ring((0, 0, 44), 188, 14, 20, BRASS, seg=32)
+    m.cyl((0, 0, 18), 140, 24, DARK, seg=24)
+    for i in range(8):
+        a = math.radians(45 * i + 22.5)
+        m.cyl((150 * math.cos(a), 150 * math.sin(a), 16), 16, 20, RUBBER, rot=(90, 0, 45 * i + 22.5), seg=12)
+    m.cyl((0, 0, 190), 66, 290, CREAM, seg=24, bevel=4)
+    for i in range(8):
+        a = math.radians(45 * i + 22.5)
+        m.box((64 * math.cos(a), 64 * math.sin(a), 118), (8, 22, 120), PAINT, rot=(0, 0, 45 * i + 22.5), bevel=2)
+    m.ring((0, 0, 60), 76, 14, 16, BRASS, seg=24)
+    m.ring((0, 0, 186), 74, 12, 14, BRASS, seg=24)
+    for s in SIDES:  # the face
+        m.cyl((60, s * 27, 268), 19, 18, BRASS, "x", seg=16)
+        m.ball((69, s * 27, 268), 28, EYE, seg=14, rings=10)
+        m.box((74, s * 27, 296), (12, 40, 9), PAINT_DARK, rot=(s * -22, 0, 0), bevel=2)
+    m.ball((74, 0, 246), 24, RED, seg=12, rings=8)
+    m.box((62, 0, 214), (18, 78, 30), BLACK, bevel=6)
+    for i in range(6):
+        m.box((72, -30 + 12 * i, 221), (5, 10, 13), BONE, bevel=1.5)
+        m.box((72, -30 + 12 * i, 207), (5, 10, 10), BONE, bevel=1.5)
+
+
+@model(ground=False)
+def CaroTop(m):  # the striped roof, turning
+    n = 12
+    for i in range(n):
+        m.push((0, 0, 0), (0, 0, 360 / n * i))
+        m.box((92, 0, 34), (190, 50, 7), PAINT if i % 2 else CREAM, rot=(0, 17, 0), bevel=1.5)
+        m.box((178, 0, -8), (9, 92, 32), CREAM if i % 2 else PAINT, bevel=3)
+        m.ball((186, 0, -10), 17, EYE, seg=8, rings=6)
+        m.pop()
+    m.cyl((0, 0, 48), 40, 46, BRASS, r2=16, seg=18)
+    m.ball((0, 0, 86), 34, BRASS, seg=14, rings=10)
+    m.cone((0, 0, 118), 9, 46, BRASS)
+    m.ring((0, 0, 8), 172, 8, 8, BRASS, seg=24)
+
+
+@model(ground=False)
+def CaroHorse(m):  # a cross metal pony on a pole. The pole is at the origin, the saddle at height 0
+    m.cyl((0, 0, 20), 5, 270, BRASS, seg=10)
+    m.ball((0, 0, 0), (92, 40, 44), WHITE, seg=14, rings=10)
+    m.cyl((40, 0, 28), 14, 52, WHITE, (0, 32, 0), r2=11, seg=12)
+    m.box((64, 0, 50), (44, 20, 22), WHITE, rot=(0, 22, 0), bevel=6)
+    for s in SIDES:
+        m.cone((50, s * 7, 68), 5, 16, WHITE)
+        m.ball((66, s * 10, 55), 8, EYE, seg=8, rings=6)
+        m.cyl((30, s * 13, -30), 5.5, 44, WHITE, (0, -28, 0), seg=8)
+        m.cyl((-32, s * 13, -30), 5.5, 44, WHITE, (0, 24, 0), seg=8)
+        m.box((42, s * 13, -51), (13, 11, 10), DARK, bevel=2)
+        m.box((-41, s * 13, -51), (13, 11, 10), DARK, bevel=2)
+    for i in range(4):
+        m.box((24 + 8 * i, 0, 36 + 10 * i), (15, 6, 15), RED, rot=(0, 40, 0), bevel=2)
+    m.box((-52, 0, -4), (34, 8, 12), RED, rot=(0, -48, 0), bevel=3)
+    m.box((-4, 0, 20), (34, 42, 8), RED, bevel=3)
+
+
+@model()
+def DredgeBody(m):  # an excavator cab with a bad temper
+    m.cyl((0, 0, 104), 118, 24, STEEL, seg=26)
+    m.box((-30, 0, 176), (300, 236, 124), PAINT, bevel=14, taper=(0.95, 0.95))
+    m.box((-150, 0, 182), (74, 250, 110), PAINT_DARK, bevel=16)            # counterweight
+    for i in range(7):
+        m.box((-188, -99 + 33 * i, 182), (8, 17, 84), HAZARD if i % 2 else DARK, rot=(22, 0, 0), bevel=1.5)
+    m.box((40, 60, 296), (150, 120, 140), PAINT, bevel=12, taper=(0.86, 0.9))    # cab
+    m.box((112, 60, 304), (12, 92, 74), BLACK, bevel=6)
+    for s in SIDES:
+        m.ball((118, 60 + s * 23, 306), (20, 36, 36), EYE, seg=14, rings=10)
+        m.box((124, 60 + s * 23, 334), (12, 48, 12), PAINT_DARK, rot=(s * -20, 0, 0), bevel=3)
+    m.box((126, 60, 240), (20, 104, 30), BLACK, bevel=5)
+    for i in range(7):
+        m.cone((136, 18 + 14 * i, 236), 7, 22, BONE, seg=6)
+    m.box((36, 60, 372), (160, 130, 12), PAINT_DARK, bevel=4)
+    m.cyl((10, 60, 390), 16, 24, HOT, seg=12)
+    m.box((-70, -40, 256), (140, 130, 40), PAINT_DARK, bevel=8)
+    for i in range(5):
+        m.box((-120 + 25 * i, -40, 279), (10, 104, 8), DARK, bevel=2)
+    m.cyl((-100, 84, 300), 18, 130, RUST, seg=12)
+    m.ring((-100, 84, 360), 24, 7, 12, DARK, seg=12)
+    m.box((112, -62, 196), (50, 64, 90), STEEL, bevel=6)                    # boom mount
+    m.cyl((118, -62, 236), 26, 84, STEEL, "y", seg=16)
+
+
+@model(ground=False)
+def DredgeArm(m):  # shoulder at the origin. The bucket hangs at (196, 0, 42)
+    m.box((58, 0, 72), (46, 40, 190), PAINT, rot=(0, 38, 0), bevel=8)
+    m.cyl((114, 0, 142), 24, 56, STEEL, "y", seg=14)
+    m.box((158, 0, 92), (36, 32, 150), PAINT, rot=(0, 142, 0), bevel=7)
+    m.cyl((46, 0, 116), 11, 130, PALE, (0, 40, 0), seg=10)
+    m.cyl((156, 0, 138), 9, 100, PALE, (0, 130, 0), seg=10)
+    m.cyl((196, 0, 42), 18, 60, STEEL, "y", seg=12)
+    m.pipe([(20, 22, 34), (56, 26, 96), (108, 26, 128), (150, 22, 96)], 6, BLACK, seg=6)
+
+
+@model(ground=False)
+def DredgeBucket(m):  # hinge at the origin
+    m.box((-8, 0, -34), (14, 128, 74), PAINT_DARK, rot=(0, -14, 0), bevel=4)
+    m.box((22, 0, -74), (86, 128, 14), PAINT_DARK, rot=(0, 10, 0), bevel=4)
+    for s in SIDES:
+        m.box((20, s * 62, -44), (78, 10, 66), PAINT, bevel=4)
+    for i in range(5):
+        m.cone((74, -48 + 24 * i, -66), 11, 40, PALE, (0, 100, 0), seg=6)
+    m.box((14, 0, -58), (56, 108, 26), RUST_DARK, bevel=8)
+
+
+@model(ground=False)
+def RexBody(m):  # hips at the origin
+    m.ball((10, 0, 10), (240, 170, 176), PAINT, seg=20, rings=14)
+    m.ball((92, 0, 62), (140, 126, 140), PAINT, seg=18, rings=12)
+    m.cyl((132, 0, 112), 44, 90, PAINT_DARK, (0, 28, 0), r2=36, seg=16)       # neck
+    for i in range(5):                                                       # belly plates
+        m.box((22 + 22 * i, 0, -66 + 13 * i), (26, 92 - 6 * i, 16), PALE, rot=(0, -28, 0), bevel=4)
+    m.ring((66, 0, 30), 88, 12, 22, STEEL, (0, 62, 0), seg=20)
+    m.cyl((-4, 0, 88), 46, 40, STEEL, seg=18)                                # the reactor
+    m.ball((-4, 0, 112), 78, HOT, seg=16, rings=10)
+    for i in range(4):
+        m.push((-4, 0, 112), (0, 0, 45 * i))
+        m.pipe([(-42, 0, -8), (-32, 0, 26), (0, 0, 44), (32, 0, 26), (42, 0, -8)], 5, STEEL, seg=6)
+        m.pop()
+    for s in SIDES:
+        m.cyl((-70, s * 40, 96), 17, 80, CREAM, (s * -14, -14, 0), r2=22, seg=14)   # cooling towers
+        m.cyl((-80, s * 50, 134), 16, 4, HOT, (s * -14, -14, 0), seg=14, bevel=0)
+        m.pipe([(118, s * 56, 56), (146, s * 66, 34), (172, s * 60, 44)], 9, STEEL)    # little arms
+        for k in (-7, 7):
+            m.cone((182, s * 60 + k, 46), 5, 22, BONE, "x", seg=6)
+        m.box((30, s * 82, 30), (70, 8, 50), HAZARD, bevel=4)
+        m.bolts([(x, s * 88, z) for x in (6, 54) for z in (14, 46)], 5, STEEL, "y")
+
+
+@model(ground=False)
+def RexHead(m):  # neck joint at the origin
+    m.box((46, 0, 34), (120, 96, 62), PAINT, bevel=16, taper=(0.86, 0.8))
+    m.box((112, 0, 20), (96, 78, 42), PAINT, bevel=12)
+    m.ball((-6, 0, 24), 90, PAINT_DARK, seg=14, rings=10)
+    for s in SIDES:
+        m.ball((62, s * 42, 52), (34, 22, 28), EYE, seg=12, rings=8)
+        m.box((64, s * 44, 70), (56, 20, 12), PAINT_DARK, rot=(0, 16, 0), bevel=4)
+        m.cyl((158, s * 18, 36), 7, 8, BLACK, "x", seg=10)
+        for i in range(6):
+            m.cone((72 + 15 * i, s * 33, -8), 7, 24, BONE, (180, 0, 0), seg=6)
+    for i in range(4):
+        m.cone((40 - 26 * i, 0, 76 - 8 * i), 13, 40, ACCENT, (0, -20 - 8 * i, 0), seg=4)
+
+
+@model(ground=False)
+def RexJaw(m):  # hinge at the origin
+    m.box((66, 0, -8), (150, 70, 22), PAINT_DARK, bevel=8)
+    m.box((62, 0, 6), (120, 46, 8), HOT, bevel=2)
+    for s in SIDES:
+        for i in range(6):
+            m.cone((58 + 15 * i, s * 27, 12), 6, 20, BONE, seg=6)
+
+
+@model(ground=False)
+def RexLeg(m):  # hip at the origin, foot 230 below
+    m.ball((0, 0, -30), (112, 66, 140), PAINT, seg=16, rings=10)
+    m.cyl((-10, 0, -118), 21, 100, STEEL, (0, 26, 0), seg=12)
+    m.ball((14, 0, -86), 50, DARK, seg=12, rings=8)
+    m.cyl((-22, 0, -176), 17, 74, STEEL, (0, -22, 0), seg=12)
+    m.box((14, 0, -216), (104, 70, 28), PAINT_DARK, bevel=8)
+    for i in (-1, 0, 1):
+        m.cone((78, 24 * i, -218), 11, 40, BONE, "x", seg=6)
+
+
+@model(ground=False)
+def RexTail(m):  # root at the origin, pointing back
+    for i in range(6):
+        r = 56 - 8.5 * i
+        m.cyl((-26 - 36 * i, 0, 5 * i), r, 40, PAINT if i % 2 else PAINT_DARK, "x", r2=r - 4, seg=14)
+        m.cone((-26 - 36 * i, 0, 5 * i + r + 8), 10, 34 - 3 * i, ACCENT, seg=4)
+    m.ball((-236, 0, 30), 34, STEEL, seg=12, rings=8)
+    for a in range(4):
+        m.cone((-236, 24 * math.cos(math.radians(90 * a)), 30 + 24 * math.sin(math.radians(90 * a))), 7, 26, PALE, (-90 + 90 * a, 0, 0), seg=6)
+
+
+@model(ground=False)
+def LordBody(m):  # a walking safe hung with other people's keys. Hips at the origin
+    m.box((0, 0, 96), (190, 236, 210), PAINT, bevel=30, taper=(0.86, 0.92))
+    m.box((88, 0, 100), (24, 150, 150), PAINT_DARK, bevel=8)                      # the safe door
+    m.ring((102, 0, 112), 48, 8, 12, BRASS, "x", seg=24)
+    m.cyl((104, 0, 112), 20, 18, STEEL, "x", seg=18)
+    for i in range(3):
+        m.cyl((112, 0, 112), 4.5, 88, STEEL, (60 * i, 0, 0), seg=8)
+    m.pipe([(96, -78, 34), (108, -36, 10), (110, 0, 4), (108, 36, 10), (96, 78, 34)], 4, STEEL, seg=6)
+    for i in range(6):                                                               # keys
+        m.ring((112, -50 + 20 * i, 2 + abs(i - 2.5) * 6), 7, 2.4, 3, BRASS, "x", seg=10)
+        m.box((112, -50 + 20 * i, -14 + abs(i - 2.5) * 6), (3, 4, 24), BRASS, bevel=0.5)
+    for s in SIDES:
+        m.ball((0, s * 122, 170), 76, PAINT_DARK, seg=14, rings=10)
+        m.ring((0, s * 134, 170), 34, 7, 14, HAZARD, "y", seg=18)
+    m.box((-96, 0, 100), (14, 120, 120), STEEL, bevel=6)                         # a safe door behind
+    m.ring((-104, 0, 100), 34, 7, 10, BRASS, "x", seg=18)
+
+
+@model(ground=False)
+def LordHead(m):  # a small house with a nasty look. Neck at the origin
+    brick = Mat((0.42, 0.13, 0.07), wear=2.0)
+    roof = Mat((0.06, 0.16, 0.17), wear=1.8)
+    m.cyl((0, 0, 4), 34, 16, STEEL, seg=16)
+    m.box((4, 0, 58), (108, 132, 96), brick, bevel=5)
+    for i in range(4):                                                              # mortar lines
+        m.box((4, 0, 28 + 20 * i), (110, 134, 2.5), PALE, bevel=0)
+    m.poly((4, 0, 104), [(-66, 0), (66, 0), (0, 62)], 104, brick, bevel=2)
+    for s in SIDES:
+        m.box((4, s * 42, 136), (132, 106, 11), roof, rot=(s * -43, 0, 0), bevel=3)
+        m.box((58, s * 34, 72), (8, 42, 40), WHITE, bevel=2)                          # windows for eyes
+        m.box((61, s * 34, 72), (6, 34, 32), EYE, bevel=1)
+        m.box((65, s * 34, 72), (3, 4, 32), WHITE, bevel=0)
+        m.box((64, s * 34, 96), (12, 52, 10), roof, rot=(s * -20, 0, 0), bevel=2)      # angry shutters
+    m.box((58, 0, 31), (8, 40, 44), BLACK, bevel=3)                                 # the door is the mouth
+    for i in range(4):
+        m.box((63, -13.5 + 9 * i, 48), (5, 8, 11), BONE, bevel=1)
+        m.box((63, -13.5 + 9 * i, 14), (5, 8, 9), BONE, bevel=1)
+    m.cyl((60, 0, 122), 13, 6, EYE, "x", seg=16)
+    m.box((-24, 36, 158), (24, 24, 62), brick, bevel=3)                             # chimney
+    m.box((-24, 36, 190), (30, 30, 8), PALE, bevel=2)
+    m.box((-24, 36, 194), (17, 17, 4), HOT, bevel=0)
+
+
+@model(ground=False)
+def LordArm(m):  # shoulder at the origin, reaching forwards and down. The hand is at (92, 0, -92)
+    m.cyl((30, 0, -34), 30, 84, PAINT, (0, 140, 0), r2=26, seg=14)
+    m.ball((56, 0, -64), 52, PAINT_DARK, seg=12, rings=8)
+    m.cyl((74, 0, -78), 24, 48, PAINT, (0, 126, 0), seg=14)
+    m.cyl((86, 0, -88), 29, 14, WHITE, (0, 126, 0), seg=14)
+    m.ball((102, 0, -100), 50, CREAM, seg=12, rings=8)
+    m.ring((112, 0, -112), 13, 4, 8, BRASS, "x", seg=12)
+
+
+@model(ground=False)
+def LordLeg(m):  # hip at the origin, sole 120 below
+    m.cyl((0, 0, -50), 32, 90, PAINT_DARK, seg=14)
+    m.box((20, 0, -106), (106, 58, 28), BLACK, bevel=10)
+    m.box((14, 0, -94), (60, 60, 14), WHITE, bevel=5)
+
+
+@model(ground=False)
+def LordCane(m):  # a door key as tall as a car. Held at the origin
+    m.cyl((0, 0, -62), 10, 220, BRASS, seg=14)
+    for a in (0, 120, 240):
+        m.ring((0, 27 * math.sin(math.radians(a)), 74 + 27 * math.cos(math.radians(a))), 27, 9, 14, BRASS, "x", seg=18)
+    m.ring((0, 0, 42), 17, 7, 12, STEEL, seg=14)
+    for z, l in ((-160, 44), (-138, 30), (-118, 44)):
+        m.box((l / 2 + 4, 0, z), (l, 14, 15), BRASS, bevel=2)
+
+
+@model(ground=False)
+def LordCase(m):  # a briefcase that does not quite close. Held at the origin
+    m.pipe([(0, -20, -14), (0, -18, 2), (0, 18, 2), (0, 20, -14)], 5, DARK, seg=6)
+    m.box((0, 0, -58), (42, 128, 88), Mat((0.22, 0.09, 0.03), wear=1.8), bevel=8)
+    m.box((0, 0, -44), (45, 130, 5), BRASS, bevel=1)
+    for s in SIDES:
+        m.box((22, s * 34, -44), (6, 14, 20), BRASS, bevel=2)
+        m.box((0, s * 60, -58), (46, 12, 92), BRASS, bevel=4)
+    for i in range(4):
+        m.box((4, -36 + 24 * i, -12), (3, 18, 26), Mat((0.15, 0.55, 0.22), wear=1), rot=(12 - 9 * i, 0, 0), bevel=0)
+
+
+# ------------------------------------------------------------------ the robot chicken
+
+@model(ground=False)
+def ChickenBody(m):  # hips at the origin. About 50 long
+    m.ball((0, 0, 14), (54, 38, 38), PAINT, seg=16, rings=10)
+    m.dome((0, 0, 20), (44, 34, 15), PAINT_LIGHT)
+    m.cyl((20, 0, 26), 11, 24, PAINT, (0, 34, 0), r2=8, seg=12)
+    m.ring((1, 0, 14), 20.5, 2.5, 4, STEEL, "x", seg=18)
+    m.bolts([(1, s * 20.5, 14) for s in SIDES], 3, BRASS, "y")
+    for s in SIDES:
+        m.box((-5, s * 19, 15), (29, 5, 17), PAINT_DARK, rot=(s * -8, -10, 0), bevel=2.5)
+        m.box((-14, s * 20.5, 11), (17, 3, 8), ACCENT, rot=(s * -8, -18, 0), bevel=1.5)
+    for i in (-1, 0, 1):
+        m.box((-29, 5 * i, 28), (20, 4, 8), ACCENT if i else PAINT_DARK, rot=(0, 52, 14 * i), bevel=1.5)
+    m.cyl((-21, 0, 27), 4, 9, BRASS, (0, -30, 0), seg=8)              # the wind-up key
+    m.ring((-24, 0, 35), 7, 2.4, 3, BRASS, "y", seg=12)
+
+
+@model(ground=False)
+def ChickenHead(m):  # neck at the origin
+    m.ball((2, 0, 8), (24, 21, 23), PAINT, seg=14, rings=10)
+    m.cone((19, 0, 7), 5.5, 17, HAZARD, "x", seg=6)
+    m.box((14, 0, 1), (10, 6, 3), HAZARD, bevel=1)
+    m.box((12, 0, -5), (4, 5, 9), RED, bevel=2)
+    for i, h in enumerate((9, 13, 10)):
+        m.box((8 - 7 * i, 0, 20 + h / 5), (6, 4, h), RED, rot=(0, -10 * i, 0), bevel=2)
+    for s in SIDES:
+        m.cyl((7, s * 9.5, 11), 5, 3, STEEL, "y", seg=12)
+        m.ball((8, s * 10.6, 11), 7, EYE, seg=10, rings=6)
+        m.box((8, s * 11, 15.5), (11, 3, 3), PAINT_DARK, rot=(0, 20, 0), bevel=1)
+
+
+@model(ground=False)
+def ChickenLeg(m):  # hip at the origin, foot 26 below
+    m.cyl((0, 0, -11), 2.4, 24, HAZARD, seg=8)
+    m.ball((0, 0, -3), 9, PAINT_DARK, seg=8, rings=6)
+    for a in (-32, 0, 32):
+        m.box((7 * math.cos(math.radians(a)), 7 * math.sin(math.radians(a)), -24), (15, 3, 3.4), HAZARD, rot=(0, 0, a), bevel=1)
+    m.box((-5, 0, -24), (8, 3, 3.4), HAZARD, bevel=1)
+
+
+@model(ground=False)
+def Egg(m):
+    m.lathe((0, 0, 0), [(1, -14), (8, -11), (11, -3), (10, 5), (6, 12), (1, 15)], CREAM, seg=14)
+    m.ring((0, 0, 0), 12, 2, 5, HAZARD, seg=14)
+    m.ball((0, 0, 15), 5, HOT, seg=8, rings=6)
+
+
+@model(ground=False)
+def Char_Cooper(m):  # welding goggles, straw hat, tool belt and a sack of feed
+    straw = Mat((0.80, 0.55, 0.16), wear=2.0)
+    m.lathe((-2, 0, 138), [(50, 0), (51, 3), (26, 5), (23, 20), (15, 25), (1, 26)], straw, seg=20)
+    m.ring((-2, 0, 146), 26.5, 3, 7, RED, seg=18)
+    m.box((-20, 20, 164), (3, 5, 24), WHITE, rot=(-24, -16, 0), bevel=1)          # a feather
+    m.ring((0, 0, 133), 37, 3, 7, DARK, seg=20)
+    for s in SIDES:
+        m.cyl((33, s * 11, 134), 9.5, 8, BRASS, "x", seg=14)
+        m.cyl((37, s * 11, 134), 7, 3, CYAN, "x", seg=14, bevel=0)
+    m.ring((0, 0, 20), 41, 5, 10, Mat((0.25, 0.11, 0.04), wear=1.8), seg=20)
+    for a in (-50, 0, 50, 130, 230):
+        m.push((0, 0, 0), (0, 0, a))
+        m.box((41, 0, 15), (10, 14, 16), Mat((0.25, 0.11, 0.04), wear=1.8), bevel=2)
+        m.pop()
+    m.box((44, 32, 30), (4, 5, 24), STEEL, rot=(0, 0, 40), bevel=1)
+    m.ball((-42, 0, 62), (32, 52, 58), CREAM, seg=12, rings=8)
+    m.cyl((-42, 0, 92), 9, 10, CREAM, r2=15, seg=12)
+    m.ring((-42, 0, 88), 11, 3, 5, RED, seg=12)
+
+
+# ------------------------------------------------------------------ pictures for the chicken and later items
+
+FEATHER = Mat((0.72, 0.72, 0.78), wear=1.4)
+
+
+def hen(m, at=(0, 0, 0), eye=None, scale=1.0, body=None):
+    body = body or FEATHER
+    m.push(at, None, scale)
+    m.ball((0, 0, 0), (40, 44, 42), body, seg=16, rings=10)
+    m.cone((26, 0, -3), 9, 24, HAZARD, "x", seg=6)
+    m.ball((19, 0, -15), (8, 8, 14), RED, seg=8, rings=6)
+    for i, h in enumerate((14, 20, 14)):
+        m.box((0, -9 + 9 * i, 24), (9, 8, h), RED, bevel=3)
+    for s in SIDES:
+        m.ball((17, s * 13, 6), 11, eye or Mat((1, 0.75, 0.1), glow=0.7), seg=10, rings=6)
+        m.box((20, s * 13, 14), (6, 15, 4), DARK, rot=(s * -24, 0, 0), bevel=1)
+    m.pop()
+
+
+@picture
+def Stat_Chicken(m):
+    hen(m, (0, 0, -4), scale=1.3)
+
+
+@picture
+def Stat_ChickenDamage(m):
+    hen(m, (0, -10, -6), scale=1.0)
+    for i in (0, 1):
+        m.poly((10, 28, 4 + 18 * i), [(-12, -6), (0, 6), (12, -6), (12, 2), (0, 14), (-12, 2)], 6, HOT, bevel=1)
+
+
+@picture
+def Stat_ChickenSpeed(m):  # one small running shoe
+    m.box((0, 0, -20), (26, 66, 9), WHITE, bevel=4)
+    m.box((0, -14, -4), (24, 36, 28), RED, bevel=8)
+    m.box((0, 14, -10), (24, 36, 16), RED, bevel=7)
+    for i in range(3):
+        m.box((0, 2 + 8 * i, 2 - 3 * i), (26, 3, 4), WHITE, rot=(-20, 0, 0), bevel=1)
+    for i in range(3):
+        m.box((0, -44, -14 + 13 * i), (4, 22, 3), CYAN, bevel=1)
+
+
+@picture
+def Stat_ChickenEggs(m):
+    m.lathe((0, 0, -4), [(1, -30), (17, -24), (24, -8), (22, 9), (13, 25), (1, 31)], Mat((0.85, 0.74, 0.55), wear=1.5), seg=18)
+    m.box((22, -4, 0), (4, 4, 20), BLACK, rot=(28, 0, 0), bevel=0.5)
+    m.box((22, 5, 2), (4, 4, 16), BLACK, rot=(-34, 0, 0), bevel=0.5)
+    m.pipe([(0, 0, 26), (0, 6, 38), (0, 16, 40)], 2, WOOD, seg=6)
+    m.star((0, 18, 41), 9, 3, HOT, "x", points=8, inner=0.5)
+
+
+@picture
+def Stat_ChickenFire(m):  # a drumstick with a flame
+    m.push((0, -4, -6), (-38, 0, 0))
+    m.ball((0, 0, 10), (34, 38, 46), Mat((0.62, 0.22, 0.04), wear=1.6), seg=14, rings=10)
+    m.cyl((0, 0, -20), 5, 30, BONE, seg=10)
+    for s in SIDES:
+        m.ball((0, s * 5, -36), 11, BONE, seg=8, rings=6)
+    m.pop()
+    m.cone((8, 14, 30), 10, 30, HOT, seg=8)
+    m.cone((10, 4, 26), 7, 20, HAZARD, seg=8)
+
+
+@picture
+def Stat_ChickenLaser(m):
+    hen(m, (-6, 0, 6), eye=Mat((1, 0.02, 0.02), glow=1.0), scale=1.0)
+    for s in SIDES:
+        m.box((22, s * 26, -10), (4, 5, 46), Mat((1, 0.05, 0.03), glow=1.0), rot=(s * 40, 0, 0), bevel=1)
+
+
+@picture
+def Stat_ChickenBolts(m):
+    hen(m, (-4, -10, 6), scale=0.9)
+    m.cyl((12, 22, -20), 15, 9, GOLD, "x", seg=6)
+    m.cyl((18, 22, -20), 7, 6, DARK, "x", seg=12, bevel=0)
+
+
+@picture
+def Stat_ChickenHeal(m):
+    hen(m, (-4, -10, 6), scale=0.9)
+    g = Mat((0.1, 0.8, 0.25), wear=1.2)
+    m.box((14, 22, -20), (9, 30, 10), g, bevel=2)
+    m.box((14, 22, -20), (9, 10, 30), g, bevel=2)
+
+
+@picture
+def Stat_KillHP(m):  # a cup with a heart
+    m.lathe((0, 0, 4), [(8, -18), (20, -8), (24, 8), (26, 24), (22, 24), (4, 2)], GOLD, seg=18)
+    m.cyl((0, 0, -20), 5, 16, GOLD)
+    m.box((0, 0, -31), (26, 34, 9), DARK, bevel=2)
+    for s in SIDES:
+        m.ring((0, s * 28, 12), 11, 4, 5, GOLD, "x", seg=14)
+        m.ball((25, s * 5, 14), 11, RED, seg=10, rings=6)
+    m.cone((25, 0, 6), 9, 13, RED, (180, 0, 0), seg=8)
+
+
+@picture
+def Stat_KitPower(m):
+    m.box((0, 0, -6), (30, 62, 40), WHITE, bevel=6)
+    m.ring((0, 0, 17), 13, 4, 7, DARK, "x", seg=14)
+    m.box((16, 0, -6), (4, 26, 9), RED, bevel=1)
+    m.box((16, 0, -6), (4, 9, 26), RED, bevel=1)
+    m.poly((18, 25, 12), [(-10, -6), (0, 6), (10, -6), (10, 2), (0, 14), (-10, 2)], 5, GREEN, bevel=1)
+
+
+@picture
+def Stat_Execute(m):  # a rubber stamp
+    m.ball((0, 0, 26), 24, WOOD, seg=14, rings=8)
+    m.cyl((0, 0, 8), 6, 26, WOOD, seg=12)
+    m.box((0, 0, -8), (30, 50, 14), WOOD, bevel=4)
+    m.box((0, 0, -18), (28, 46, 6), RED, bevel=1)
+    for a in (45, -45):
+        m.box((4, 0, -33), (3, 40, 6), RED, rot=(a * 0.4, 0, 0), bevel=1)
+
+
+@picture
+def Stat_BoltZap(m):
+    m.cyl((0, -6, -8), 24, 14, GOLD, "x", seg=6)
+    m.cyl((4, -6, -8), 11, 12, DARK, "x", seg=14, bevel=0)
+    m.poly((12, 18, 10), [(4, 30), (-12, 0), (-1, 0), (-6, -28), (14, 8), (3, 8)], 8, CYAN, bevel=1)
+
+
+@picture
+def Stat_Hoard(m):  # a mattress with money sticking out
+    m.push((0, 0, -4), (-8, 0, 0))
+    m.box((0, 0, 0), (34, 76, 26), WHITE, bevel=8)
+    for i in range(5):
+        m.box((0, -28 + 14 * i, 0), (35, 4, 27), Mat((0.1, 0.3, 0.6), wear=1.3), bevel=1)
+    for i in range(3):
+        m.cyl((6, -20 + 18 * i, 18), 10, 5, GOLD, "x", seg=6)
+    m.pop()
+
+
+@picture
+def Stat_Loner(m):  # an empty holster
+    leather = Mat((0.30, 0.12, 0.03), wear=1.9)
+    m.box((0, 0, 24), (14, 76, 12), leather, bevel=3)
+    m.box((8, 0, 24), (4, 18, 18), BRASS, bevel=2)
+    m.push((2, 14, -8), (-12, 0, 0))
+    m.box((0, 0, 4), (16, 30, 44), leather, bevel=5, taper=(1, 1.3))
+    m.box((0, 0, 27), (10, 26, 4), BLACK, bevel=1)
+    m.pop()
+
+
+@picture
+def Stat_Retaliate(m):  # a cracked parcel, bursting
+    m.star((-6, 0, 0), 42, 5, HOT, "x", points=12, inner=0.62)
+    m.box((4, 0, -2), (28, 38, 34), WOOD, rot=(8, 0, 0), bevel=3)
+    m.box((19, 0, -2), (2, 8, 35), RED, rot=(8, 0, 0), bevel=0)
+    m.box((19, 0, 0), (3, 39, 7), RED, rot=(8, 0, 0), bevel=0)
+
+
+@picture
+def Stat_Momentum(m):  # a ball bearing
+    m.ring((0, 0, 0), 36, 7, 15, STEEL, "x", seg=26)
+    m.ring((0, 0, 0), 18, 7, 15, STEEL, "x", seg=20)
+    for i in range(9):
+        a = 2 * pi * i / 9
+        m.ball((2, 23.5 * cos(a), 23.5 * sin(a)), 12, ACCENT, seg=10, rings=6)
+
+
+@picture
+def Stat_FirstBlood(m):  # a doormat with a boot on it
+    m.box((0, 0, -26), (40, 78, 7), WOOD, bevel=2)
+    m.box((22, 0, -24), (3, 60, 4), HAZARD, bevel=0)
+    m.box((0, -8, 4), (26, 26, 48), RUST_DARK, bevel=6)
+    m.box((0, 8, -14), (28, 48, 18), RUST_DARK, bevel=7)
+    m.box((0, 8, -21), (30, 52, 5), BLACK, bevel=1)
+
+
+@picture
+def Stat_SlowHit(m):  # a tub of grease
+    m.cyl((0, 0, -10), 27, 36, Mat((0.1, 0.3, 0.6), wear=1.4), seg=20)
+    m.box((26, 0, -10), (4, 30, 18), WHITE, bevel=1)
+    m.dome((0, 0, 8), (50, 50, 18), HAZARD)
+    for y, h in ((-20, 18), (6, 26), (20, 12)):
+        m.box((24, y, 6 - h / 2), (7, 9, h), HAZARD, bevel=3)
+
+
+@picture
+def Stat_DoubleBolt(m):
+    m.push(rot=(38, 0, 0))
+    m.cyl((0, 0, 0), 8, 50, STEEL, seg=12)
+    for s in SIDES:
+        m.cyl((0, 0, s * 28), 18, 13, GOLD, seg=6)
+    for i in range(5):
+        m.ring((0, 0, -14 + 7 * i), 10, 2.5, 3, PALE, seg=14)
+    m.pop()
+
+
+@picture
+def Stat_CritBlast(m):  # a valve with a gauge about to go
+    m.cyl((0, 0, -20), 10, 30, BRASS, seg=14)
+    m.ring((0, 0, -8), 15, 5, 7, STEEL, seg=14)
+    m.star((-4, 0, 14), 34, 4, HOT, "x", points=10, inner=0.7)
+    m.cyl((4, 0, 14), 21, 9, DARK, "x", seg=22)
+    m.cyl((9, 0, 14), 17, 3, WHITE, "x", seg=22, bevel=0)
+    m.box((12, 6, 17), (2, 16, 3), RED, rot=(28, 0, 0), bevel=0)
+
+
+@picture
+def Stat_RerollPower(m):  # two dice
+    for y, z, a, spots in ((-14, -8, 14, ((0, 0), (-9, -9), (9, 9), (9, -9), (-9, 9))), (18, 14, -20, ((-8, -8), (0, 0), (8, 8)))):
+        m.push((0, y, z), (a, 0, 0))
+        m.box((0, 0, 0), (32, 34, 34), RED, bevel=6)
+        for u, v in spots:
+            m.cyl((16, u, v), 3.6, 2, WHITE, "x", seg=10, bevel=0)
+        m.pop()
+
+
+@picture
+def Stat_Airstrike(m):  # a shell falling on a target
+    m.push((0, 8, 12), (-28, 0, 0))
+    m.lathe((0, 0, 0), [(1, -26), (8, -18), (12, -4), (11, 12), (6, 20), (5, 24)], Mat((0.15, 0.3, 0.12), wear=1.5), seg=14)
+    m.ring((0, 0, 4), 13, 3, 5, HAZARD, seg=14)
+    for a in (0, 90):
+        m.box((0, 0, 24), (3, 26, 13), STEEL, rot=(0, 0, a), bevel=1)
+    m.pop()
+    m.ring((0, -8, -28), 24, 4, 3, RED, (0, 24, 0), seg=20)
+    m.ring((0, -8, -28), 11, 4, 3, RED, (0, 24, 0), seg=16)
+
+
+@picture
+def Stat_Aura(m):  # wet cement with a footprint
+    m.box((0, 0, -20), (54, 80, 12), WOOD, bevel=2)
+    m.box((2, 0, -15), (46, 70, 9), PALE, bevel=2)
+    m.box((4, -4, -10), (28, 15, 2), DARK, rot=(0, 0, 20), bevel=1)
+    m.box((0, 24, 6), (4, 5, 44), WOOD, rot=(6, 0, 0), bevel=1)
+    m.box((3, 22, 22), (4, 38, 20), HAZARD, rot=(6, 0, 0), bevel=2)
+    m.box((6, 22, 22), (2, 26, 4), DARK, rot=(6, 0, 0), bevel=0)
+
+
+# ------------------------------------------------------------------ win badges, one for each difficulty
+
+def badge(m, metal, sides, gem):
+    m.cyl((0, 0, 0), 38, 9, DARK, "x", seg=sides)
+    m.cyl((4, 0, 0), 33, 9, metal, "x", seg=sides)
+    m.gear((8, 0, 0), 23, 7, metal, "x", teeth=8 + sides)
+    m.ball((13, 0, 0), (12, 21, 21), gem, seg=14, rings=8)
+    for s in SIDES:
+        m.box((-5, s * 13, -40), (4, 17, 28), gem, rot=(s * 14, 0, 0), bevel=1)
+
+
+@picture
+def Badge_Normal(m): badge(m, Mat((0.42, 0.19, 0.07), metal=0.5, wear=1.5), 6, Mat((0.15, 0.75, 0.3), wear=1))
+
+
+@picture
+def Badge_Loose(m): badge(m, STEEL, 8, Mat((0.1, 0.45, 0.95), wear=1))
+
+
+@picture
+def Badge_Rust(m): badge(m, GOLD, 10, Mat((0.95, 0.35, 0.03), wear=1))
+
+
+@picture
+def Badge_Meltdown(m): badge(m, Mat((0.75, 0.80, 0.88), metal=0.6, wear=1.2), 12, Mat((0.95, 0.04, 0.05), glow=0.3, wear=1))
+
+
+@picture
+def Badge_Total(m):
+    badge(m, Mat((0.10, 0.08, 0.13), metal=0.6, wear=1.4), 16, Mat((0.75, 0.15, 1.0), glow=0.6, wear=1))
+    m.star((-3, 0, 0), 47, 5, GOLD, "x", points=16, inner=0.78)

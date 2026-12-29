@@ -386,10 +386,17 @@ void AScrapBot::TickMenus()
 		switch (Step++)
 		{
 		case 0: Check(Click(TEXT("Achievements")) && Save.GetRecord(EScrapMode::Rounds, Save.PickedDifficulty).Top.Num() > 0, TEXT("the finished run is on the achievements screen")); break;
-		case 1: Click(TEXT("Record 20 rounds")); break;
-		case 2: Check(Click(TEXT("Record ") + UScrapBalance::Get().DifficultyLevels.Last().DisplayName), TEXT("each difficulty has its own records")); break;
-		case 3: Shot(TEXT("14_achievements")); break;
-		case 4: Finish(TEXT("TOUR DONE")); break;
+		case 1: Shot(TEXT("16_awards")); break;
+		case 2: Check(Save.GetTotal("Kills") > 0 && Save.GetTotal("Rounds") > 0 && Save.GetTotal("Deaths") > 0 && Save.IsCompleted("FirstScrap"), TEXT("the run was added to the lifetime stats and achievements")); break;
+		case 3: Check(Click(TEXT("Tab Lifetime stats")), TEXT("the stats tab opens")); break;
+		case 4: Shot(TEXT("17_stats")); break;
+		case 5: Check(Click(TEXT("Tab Win badges")), TEXT("the badges tab opens")); break;
+		case 6: Shot(TEXT("18_badges")); break;
+		case 7: Click(TEXT("Tab Records")); break;
+		case 8: Click(TEXT("Record 20 rounds")); break;
+		case 9: Check(Click(TEXT("Record ") + UScrapBalance::Get().DifficultyLevels.Last().DisplayName), TEXT("each difficulty has its own records")); break;
+		case 10: Shot(TEXT("14_achievements")); break;
+		case 11: Finish(TEXT("TOUR DONE")); break;
 		default: break;
 		}
 		return;
@@ -442,7 +449,7 @@ void AScrapBot::TickMenus()
 		Check(UI->GetPage() == EScrapPage::None, TEXT("B goes back"));
 		break;
 	case 18: Check(Click(TEXT("Achievements")) && UI->GetPage() == EScrapPage::Achievements, TEXT("Achievements opens")); break;
-	case 19: Shot(TEXT("12_achievements_empty")); break;
+	case 19: Check(Click(TEXT("Tab Records")), TEXT("the records tab opens")); break;
 	case 20: Check(Click(TEXT("Record Never ending")), TEXT("each mode has its own records")); break;
 	case 21: Check(Click(TEXT("Close")) && UI->GetPage() == EScrapPage::None, TEXT("Achievements closes")); break;
 	case 22: Check(Click(TEXT("Settings")), TEXT("Settings opens again")); break;
@@ -625,10 +632,13 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 			{
 				for (const FScrapStatMod& M : I->Mods) Score += M.Amount * UScrapRun::UpgradeScale(*I, O.Tier) * Worth[static_cast<int32>(M.Stat)];
 				// Rough guesses at what the other effects are worth, at their usual size.
-				static const float Perks[] = { 0.f, 0.05f, -4.f, 1.f, 22.f, 16.f, 18.f, 0.5f, 0.1f, 16.f, 0.12f, 1.f, 6.f, 1.4f, 0.4f, 0.5f, 0.f };
+				static const float Perks[] = { 0.f, 0.05f, -4.f, 1.f, 22.f, 16.f, 18.f, 0.5f, 0.1f, 16.f, 0.12f, 1.f, 6.f, 1.4f, 0.4f, 0.5f, 0.f,
+					70.f, 0.6f, 0.6f, 24.f, 22.f, 26.f, 0.5f, 1.2f, 25.f, 0.2f, 3.f, 0.5f, 1.4f, 0.f, 15.f, 1.6f, 0.45f, 1.2f, 1.3f, 0.7f, 0.8f, 20.f, 0.9f };
 				static_assert(UE_ARRAY_COUNT(Perks) == static_cast<int32>(EScrapPerk::Count));
 				Score += I->PerkAmount * Perks[static_cast<int32>(I->Perk)];
 				if (I->Perk == EScrapPerk::Gadget) Score += I->PerkAmount * 0.12f * (Run.GetPerk(EScrapPerk::Sentry) + Run.GetPerk(EScrapPerk::Orbit) + Run.GetPerk(EScrapPerk::Mines));
+				if (I->Perk == EScrapPerk::Loner) Score += I->PerkAmount * Run.GetEmptySlots();
+				if (I->bNeedsChicken) Score *= 0.6f + 0.4f * Run.GetPerk(EScrapPerk::Chicken);
 				for (const FScrapStatMod& M : I->RoundMods) Score += M.Amount * 8.f * Worth[static_cast<int32>(M.Stat)];
 			}
 			Score /= O.Price;
@@ -652,6 +662,8 @@ bool AScrapBot::PlayPauseMenu()
 	switch (PauseStep++)
 	{
 	case 0: ReleaseAll(); Tap(EKeys::Escape); break;
+	// A level up can come in the very same frame and win. Then try again, but not forever.
+	case 10: if (!PC->IsPauseMenuOpen() && ++PauseRetries <= 3) PauseStep = 0; break;
 	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
 	case 22: if (bTour) Check(Click(TEXT("Help")) && UI->GetPage() == EScrapPage::Help, TEXT("Help opens from the pause menu")); break;
 	case 24: if (bTour) Shot(TEXT("09_help_weapons")); break;

@@ -78,6 +78,7 @@ struct FScrapHostileShot
 	float Life = 4.f;
 	float Damage = 1.f;
 	float Radius = 20.f;
+	int32 Source = INDEX_NONE; // the kind of enemy it came from
 };
 
 /** An explosion that is about to happen. Hostile ones show a marker on the ground first. */
@@ -91,6 +92,9 @@ struct FScrapBlast
 	float Age = 0.f;
 	bool bHostile = false;
 	bool bLobbed = false;
+	bool bOil = false; // leaves a puddle
+	bool bChicken = false; // an egg
+	int32 Source = INDEX_NONE;
 };
 
 /** A shockwave rolling outwards along the floor. Jump over it. */
@@ -101,6 +105,7 @@ struct FScrapRing
 	float Speed = 850.f;
 	float Damage = 1.f;
 	bool bHit = false;
+	int32 Source = INDEX_NONE;
 };
 
 struct FScrapFlash { FVector Pos; float Radius = 100.f; float Age = 0.f; FLinearColor Color; };
@@ -147,6 +152,20 @@ struct FScrapSlash
 };
 struct FScrapSentry { FVector Pos; float Yaw = 0.f; float Wait = 0.f; float Recoil = 0.f; };
 struct FScrapMine { FVector Pos; float Age = 0.f; };
+/** A robot chicken. Nothing can hurt it, and it knows. */
+struct FScrapChicken
+{
+	FVector Pos = FVector::ZeroVector;
+	FVector Vel = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Wait = 0.f; // until the next peck
+	float Peck = 0.f; // 1 at the moment of a peck
+	float EggIn = 2.f;
+	float ZapIn = 1.f;
+	float Step = 0.f;
+	uint32 Target = 0;
+};
+struct FScrapEgg { FVector Pos; float Age = 0.f; };
 /** Oil on the floor. It slows you, never the machines. */
 struct FScrapPuddle { FVector Pos; float Radius = 120.f; float Age = 0.f; float Turn = 0.f; };
 
@@ -171,7 +190,8 @@ struct FScrapPop
  * Simulates and draws everything that comes in crowds: enemies, shots, bolts and debris.
  * They are plain structs drawn with instancing, so a hundred enemies cost a handful of draw calls.
  *   ScrapSwarm.cpp       shots, damage, drops and the main tick
- *   ScrapSwarmBrains.cpp how each enemy and the boss behaves
+ *   ScrapSwarmBrains.cpp how each enemy and The Compactor behaves
+ *   ScrapSwarmBosses.cpp the other final bosses
  *   ScrapSwarmDraw.cpp   how everything looks
  */
 UCLASS()
@@ -195,6 +215,9 @@ public:
 	const TArray<FScrapSentry>& GetSentries() const { return Sentries; }
 	const TArray<FScrapMine>& GetMines() const { return Mines; }
 	int32 BanditsCaught = 0; // for tests
+	const TArray<FScrapChicken>& GetChickens() const { return Chickens; }
+	/** The explosion of an item that pays back damage. */
+	void Retaliate(const FVector& Pos);
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);
 	void Puff(const FVector& Pos, int32 Count, float Force, float Size, const FLinearColor& Color = FLinearColor(0.085f, 0.075f, 0.075f));
 	void Shockwave(const FVector& Pos, float Radius, const FLinearColor& Color);
@@ -257,6 +280,14 @@ private:
 	void Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt);
 	void ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);
+	void ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);
+	void ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);
+	void ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);
+	void ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);
+	/** A fan or circle of shots from the edge of a boss. */
+	void BossShots(const FScrapEnemy& E, int32 Count, float FirstYaw, float Step, float Speed, float DamageScale);
+	void BossHelpers(const FScrapEnemy& E, std::initializer_list<const TCHAR*> Names);
 	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread);
 	void AddHostileShot(const FVector& Pos, const FVector& Vel, float Damage, float Radius);
 	void AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom = nullptr);
@@ -267,7 +298,11 @@ private:
 	void TickHazards(float Dt);
 	void TickDrops(float Dt);
 	void TickGadgets(float Dt);
+	void TickChickens(float Dt);
 	void DrawGadgets();
+	void DrawChickens();
+	/** Lightning to the nearest enemy. */
+	void Zap(const FVector& From, float Range, float Damage, const FLinearColor& Color);
 	float GadgetDamage(float Base, float PerRound) const;
 	/** Fire, slowing and other things that come with a hit. */
 	void AddHitEffects(FScrapEnemy& E, float Burn, float Slow, float Damage);
@@ -285,6 +320,7 @@ private:
 	void DrawEverything();
 	void DrawEnemy(const FScrapEnemy& E);
 	void DrawBoss(const FScrapEnemy& E, const FTransform& Base);
+	void DrawCompactor(const FScrapEnemy& E, const FTransform& Base);
 	void FlushBatches();
 	static int32 GetNumBatches();
 	static constexpr float ScorchSeconds = 9.f;
@@ -310,16 +346,23 @@ private:
 	TArray<FScrapSentry> Sentries;
 	TArray<FScrapMine> Mines;
 	TArray<FScrapPuddle> Puddles;
+	TArray<FScrapChicken> Chickens;
+	TArray<FScrapEgg> Eggs;
+	bool bByChicken = false; // a chicken is dealing the damage right now
+	float AirstrikeIn = 2.f;
 	float MineIn = 0.f;
 	float OrbitTurn = 0.f;
 	static constexpr float PuddleSeconds = 7.f;
 	static constexpr float OrbitRadius = 185.f;
+	static constexpr float AuraRadius = 430.f;
 	FVector CameraPos = FVector::ZeroVector;
 	int32 BoltStreak = 0;
 	float BoltStreakTime = 0.f;
 	/** Enemies waiting to join, so nothing is added to the list while it is being walked. */
 	TArray<TPair<int32, FVector>> SpawnQueue;
 	TArray<TPair<uint32, float>> Thorns;
+	/** The kind of enemy whose turn it is, so its attacks can be blamed on it. */
+	int32 Acting = INDEX_NONE;
 	uint32 NextUid = 1;
 	FVector BombPos = FVector::ZeroVector;
 	float BombFall = 0.f; // seconds until the bomb lands

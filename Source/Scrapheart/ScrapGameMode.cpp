@@ -44,6 +44,7 @@ void AScrapGameMode::BeginPlay()
 void AScrapGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
 	RecordAbandoned();
+	if (Run) Bank(true);
 	Super::EndPlay(Reason);
 }
 
@@ -61,6 +62,7 @@ void AScrapGameMode::SetPhase(EScrapPhase NewPhase)
 {
 	Phase = NewPhase;
 	PhaseTime = 0.f;
+	Bank(true);
 	UE_LOG(LogScrap, Display, TEXT("Phase: %s (round %d, HP %.0f, bolts %d)"), *UEnum::GetValueAsString(Phase), Round, Run->HP, Run->Bolts);
 	if (AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0))) PC->OnPhaseChanged();
 	if (Audio) Audio->OnPhaseChanged(Phase, IsBossRound());
@@ -74,6 +76,9 @@ void AScrapGameMode::PreviewCharacter(FName Character)
 void AScrapGameMode::StartRun(FName Character)
 {
 	RecordAbandoned();
+	Bank(false);
+	KilledBy.Reset();
+	bNewBadge = false;
 	UScrapSave& Save = UScrapSave::Get();
 	Mode = Save.Mode;
 	RunLevel = Mode == EScrapMode::Rounds ? UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) : 0;
@@ -85,6 +90,8 @@ void AScrapGameMode::StartRun(FName Character)
 	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
 	bNewBest = false;
 	ClearCheats();
+	Run->Count("RunsStarted");
+	Run->Count(FName(TEXT("As:") + Run->CharacterId.ToString()));
 	bRunFirstPerson = Save.bStartFirstPerson;
 	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFirstPerson(bRunFirstPerson);
 	if (Mode == EScrapMode::Rounds) { StartRound(1); return; }
@@ -220,6 +227,7 @@ void AScrapGameMode::ClearCheats()
 void AScrapGameMode::ContinueRun()
 {
 	if (Phase != EScrapPhase::GameOver || bEndless) return;
+	Bank(true);
 	bContinued = true;
 	bNewBest = false;
 	StartRound(Round);
@@ -276,10 +284,58 @@ void AScrapGameMode::UndoStatCheats()
 	StatCheats.Reset();
 }
 
+void AScrapGameMode::EnableCheats()
+{
+	Bank(true); // everything up to now was honest
+	bCheats = true;
+}
+
+void AScrapGameMode::Bank(bool bStore)
+{
+	UScrapSave& Save = UScrapSave::Get();
+	if (CountsForStats() && !Run->Tally.IsEmpty()) Save.AddTally(Run->Tally);
+	Run->Tally.Reset();
+	Toasts.Append(Save.CheckAchievements());
+	if (bStore) Save.Store();
+}
+
+/** Called when a round has been survived. */
+void AScrapGameMode::NoteRound()
+{
+	Run->Count("Rounds");
+	Run->Best("BestRound", Round);
+	if (Run->RoundHits == 0) Run->Count("CleanRounds");
+	if (Run->HP > 0.f && Run->HP <= 3.f) Run->Count("CloseShaves");
+	Run->Best("BestWeapons", Run->Weapons.Num());
+	Run->Best("BestChickens", Run->GetPerk(EScrapPerk::Chicken));
+	for (const FScrapOwnedWeapon& W : Run->Weapons) Run->Best("BestTier", W.Tier);
+	for (const FScrapSetDef& S : UScrapBalance::Get().Sets) Run->Best("BestSet", Run->GetSetCount(S.Id));
+	int32 Items = 0;
+	for (const TPair<FName, int32>& I : Run->Items) Items += I.Value;
+	Run->Best("BestItems", Items);
+}
+
+/** Notes how the 20 rounds were won, before the win itself is recorded. */
+void AScrapGameMode::NoteWin()
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	bNewBadge = CountsForStats() && UScrapSave::Get().GetWins(GetLevel().Id, Run->CharacterId) == 0;
+	if (!bBossKilled) Run->Count("BossOutlasted");
+	else if (Run->RoundHits == 0) Run->Count("BossClean");
+	if (Run->Weapons.Num() <= 2) Run->Count("WinFewWeapons");
+	if (Run->Special.IsNone()) Run->Count("WinNoSpecial");
+	if (Run->RunRerolls == 0) Run->Count("WinNoRerolls");
+	Run->Count(bRunFirstPerson ? "WinFirstPerson" : "WinOverhead");
+	bool bMelee = !Run->Weapons.IsEmpty();
+	for (const FScrapOwnedWeapon& O : Run->Weapons) if (const FScrapWeaponDef* W = B.FindWeapon(O.Id)) bMelee &= W->IsMelee();
+	if (bMelee) Run->Count("WinMelee");
+}
+
 bool AScrapGameMode::Record(bool bWon)
 {
 	bWonRun |= bWon;
 	if (!CountsForStats()) return false;
+	if (bEndless) Run->Best(Mode == EScrapMode::NeverEnding ? "BestNever" : "BestEndless", EndlessTime);
 	FScrapBestRun Entry;
 	Entry.RunId = RunId;
 	Entry.Character = Run->CharacterId;
@@ -297,6 +353,14 @@ bool AScrapGameMode::IsBossRound() const
 {
 	const TArray<FScrapRoundDef>& Rounds = UScrapBalance::Get().Rounds;
 	return !bEndless && Mode == EScrapMode::Rounds && Rounds.IsValidIndex(Round - 1) && !Rounds[Round - 1].Boss.IsNone();
+}
+
+const FScrapEnemyDef* AScrapGameMode::GetBoss() const
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	int32 Type = B.FindEnemyIndex(GetLevel().Boss);
+	if (Type == INDEX_NONE) Type = B.FindEnemyIndex(B.Rounds.Last().Boss);
+	return B.Enemies.IsValidIndex(Type) ? &B.Enemies[Type] : nullptr;
 }
 
 void AScrapGameMode::StartRound(int32 NewRound)
@@ -345,6 +409,7 @@ void AScrapGameMode::LeaveShop()
 void AScrapGameMode::GoToMainMenu()
 {
 	RecordAbandoned();
+	Bank(false);
 	bEndless = false;
 	EndlessTime = 0.f;
 	Mode = EScrapMode::Rounds;
@@ -399,7 +464,7 @@ void AScrapGameMode::UseSpecial()
 	P->AddShake(0.4f);
 }
 
-void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 AttackerUid)
+void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 AttackerUid, int32 Source)
 {
 	AScrapPlayer* P = GetScrapPlayer();
 	if (Phase != EScrapPhase::Combat || !P || bNoDamage) return;
@@ -424,6 +489,7 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 	}
 
 	P->NotifyHurt(From);
+	Swarm->Retaliate(Body);
 	AScrapAudio::Play(this, "Hurt");
 	P->AddShake(0.35f + 0.5f * FMath::Min(1.f, Taken / Run->GetMaxHP() * 3.f));
 	Swarm->Pop(Above, FString::Printf(TEXT("-%d"), FMath::RoundToInt(Taken)), FLinearColor(1.f, 0.15f, 0.1f), 1.4f);
@@ -445,6 +511,10 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 		Swarm->Shockwave(Body, 380.f, FLinearColor(1.f, 0.35f, 0.05f));
 		AScrapAudio::Play(this, "BigExplode", nullptr, 0.7f);
 		Swarm->Burst(Body, FLinearColor(1.f, 0.35f, 0.05f), 16, 520.f, 3.f);
+		const TArray<FScrapEnemyDef>& Kinds = UScrapBalance::Get().Enemies;
+		KilledBy = Kinds.IsValidIndex(Source) ? Kinds[Source].DisplayName : FString(TEXT("Falling scrap"));
+		Run->Count("Deaths");
+		Run->Count(FName(TEXT("Death:") + (Kinds.IsValidIndex(Source) ? Kinds[Source].Id.ToString() : FString(TEXT("Scrapfall")))));
 		bNewBest = Record(false);
 		SetPhase(EScrapPhase::GameOver);
 	}
@@ -518,7 +588,8 @@ void AScrapGameMode::SpawnElite()
 
 void AScrapGameMode::SpawnBoss()
 {
-	const int32 Type = UScrapBalance::Get().FindEnemyIndex(UScrapBalance::Get().Rounds[Round - 1].Boss);
+	const FScrapEnemyDef* Boss = GetBoss();
+	const int32 Type = Boss ? UScrapBalance::Get().FindEnemyIndex(Boss->Id) : INDEX_NONE;
 	if (Type != INDEX_NONE) Swarm->WarnThenSpawn(Type, FVector(1250, 0, 0));
 }
 
@@ -547,6 +618,13 @@ void AScrapGameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	PhaseTime += Dt;
+	if (Phase != EScrapPhase::MainMenu) Run->Count("Seconds", Dt);
+	if (!Toasts.IsEmpty())
+	{
+		if (ToastTime == 0.f) AScrapAudio::Play(this, "Combine", nullptr, 0.8f, 1.25f);
+		if ((ToastTime += Dt) > (Toasts.Num() > 4 ? 1.6f : 3.6f)) { Toasts.RemoveAt(0); ToastTime = 0.f; }
+	}
+	if ((BankIn -= Dt) <= 0.f) { BankIn = 2.f; Bank(false); }
 	if (bFreeMoney) Run->Bolts = 999999;
 	if (bNoDamage) Run->HP = Run->GetMaxHP();
 	if (Phase == EScrapPhase::Combat)
@@ -614,8 +692,10 @@ void AScrapGameMode::Tick(float Dt)
 	else if (Phase == EScrapPhase::RoundClear && PhaseTime > (IsBossRound() ? 3.2f : 1.8f))
 	{
 		Run->EarnBolts(Swarm->TakeLeftoverBolts());
+		NoteRound();
 		if (Round >= GetRoundCount())
 		{
+			NoteWin();
 			bNewBest = Record(true);
 			SetPhase(EScrapPhase::Victory);
 		}

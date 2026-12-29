@@ -24,6 +24,20 @@ UScrapSave& UScrapSave::Get()
 			Save->ResetSettings();
 		}
 		if (Save->Version < 1) { Save->Version = 1; Save->bStartFirstPerson = true; }
+		if (Save->Version < 2)
+		{
+			// Lifetime stats are newer than the records, so start them from what the records know.
+			Save->Version = 2;
+			for (const TPair<FString, FScrapRecord>& R : Save->Records)
+			{
+				TMap<FName, double> Known;
+				Known.Add("BestLevel", R.Value.HighestLevel);
+				Known.Add("BestRound", R.Value.BestRound);
+				Known.Add(R.Key.StartsWith(TEXT("Never")) ? "BestNever" : "BestEndless", R.Value.Longest);
+				Save->AddTally(Known);
+				for (const TPair<FName, int32>& W : R.Value.RoundBy) Save->Totals.FindOrAdd(FName(TEXT("As:") + W.Key.ToString())) += 1.0;
+			}
+		}
 		Save->AddToRoot();
 		Loaded = Save;
 	}
@@ -53,6 +67,81 @@ void UScrapSave::Store() { if (IsRooted()) UGameplayStatics::SaveGameToSlot(this
 FString UScrapSave::RecordKey(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson)
 {
 	return FString::Printf(TEXT("%s|%s|%s"), RunMode == EScrapMode::Rounds ? TEXT("Rounds") : TEXT("NeverEnding"), *RunDifficulty.ToString(), bFirstPerson ? TEXT("First") : TEXT("Overhead"));
+}
+
+void UScrapSave::AddTally(const TMap<FName, double>& Tally)
+{
+	for (const TPair<FName, double>& T : Tally)
+	{
+		if (T.Value <= 0.0) continue;
+		double& V = Totals.FindOrAdd(T.Key);
+		V = T.Key.ToString().StartsWith(TEXT("Best")) ? FMath::Max(V, T.Value) : V + T.Value;
+	}
+}
+
+int32 UScrapSave::CountKinds(const TCHAR* Prefix) const
+{
+	int32 Kinds = 0;
+	for (const TPair<FName, double>& T : Totals) if (T.Key.ToString().StartsWith(Prefix)) ++Kinds;
+	return Kinds;
+}
+
+FString UScrapSave::Favourite(const TCHAR* Prefix, double* OutCount) const
+{
+	FString Name;
+	double Most = 0.0;
+	for (const TPair<FName, double>& T : Totals)
+		if (T.Value > Most && T.Key.ToString().StartsWith(Prefix)) { Most = T.Value; Name = T.Key.ToString().RightChop(FCString::Strlen(Prefix)); }
+	if (OutCount) *OutCount = Most;
+	return Name;
+}
+
+double UScrapSave::Progress(FName Key) const
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	const FString Name = Key.ToString();
+	if (Name.StartsWith(TEXT("WinsAt:"))) return GetRecord(EScrapMode::Rounds, FName(Name.RightChop(7))).Wins;
+	if (Name == TEXT("Found:Items")) return CountKinds(TEXT("Item:"));
+	if (Name == TEXT("Found:Weapons")) return CountKinds(TEXT("Gun:"));
+	if (Name == TEXT("Found:Enemies")) return CountKinds(TEXT("Kill:"));
+	if (Name == TEXT("Runs"))
+	{
+		double Runs = 0.0;
+		for (const TPair<FString, FScrapRecord>& R : Records) Runs += R.Value.Runs;
+		return Runs;
+	}
+	if (Name == TEXT("Wins") || Name == TEXT("Badges") || Name == TEXT("Clankers"))
+	{
+		int32 Won = 0, Badges = 0;
+		TSet<FName> Who;
+		for (const FScrapLevelDef& L : B.DifficultyLevels)
+		{
+			const FScrapRecord R = GetRecord(EScrapMode::Rounds, L.Id);
+			Won += R.Wins;
+			for (const TPair<FName, int32>& W : R.WinsBy) if (W.Value > 0) { ++Badges; Who.Add(W.Key); }
+		}
+		return Name == TEXT("Wins") ? Won : Name == TEXT("Badges") ? Badges : Who.Num();
+	}
+	return GetTotal(Key);
+}
+
+int32 UScrapSave::NumCompleted() const
+{
+	int32 Done = 0;
+	for (const FScrapAchievementDef& A : UScrapBalance::Get().Achievements) if (IsCompleted(A.Id)) ++Done;
+	return Done;
+}
+
+TArray<FName> UScrapSave::CheckAchievements()
+{
+	TArray<FName> New;
+	for (const FScrapAchievementDef& A : UScrapBalance::Get().Achievements)
+	{
+		if (IsCompleted(A.Id) || Progress(A.Key) < A.Target) continue;
+		Completed.Add(A.Id, FDateTime::UtcNow().ToUnixTimestamp());
+		New.Add(A.Id);
+	}
+	return New;
 }
 
 FScrapRecord UScrapSave::GetRecord(EScrapMode RunMode, FName RunDifficulty) const

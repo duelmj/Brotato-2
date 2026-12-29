@@ -13,6 +13,7 @@ void AScrapSwarm::AddHostileShot(const FVector& Pos, const FVector& Vel, float D
 	S.Vel = Vel;
 	S.Damage = Damage;
 	S.Radius = Radius;
+	S.Source = Acting;
 	HostileShots.Add(S);
 	AScrapAudio::PlayAt(this, "EnemyShoot", Pos);
 }
@@ -33,6 +34,7 @@ void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float
 	B.Damage = Damage;
 	B.Delay = Delay;
 	B.bHostile = bHostile;
+	B.Source = Acting;
 	if (LobbedFrom)
 	{
 		B.bLobbed = true;
@@ -49,6 +51,7 @@ void AScrapSwarm::AddRing(const FVector& Pos, float Damage, float Speed)
 	R.Pos = FVector(Pos.X, Pos.Y, 0);
 	R.Damage = Damage;
 	R.Speed = Speed;
+	R.Source = Acting;
 	Rings.Add(R);
 	AScrapAudio::PlayAt(this, "Slam", Pos);
 	Puff(R.Pos + FVector(0, 0, 30), 9, 520.f, 90.f, FLinearColor(0.17f, 0.13f, 0.10f));
@@ -63,6 +66,7 @@ void AScrapSwarm::TickEnemies(float Dt)
 	const float Head = PlayerPos.Z + Player->GetHalfHeight();
 
 	const bool bStun = Game->GetRun()->IsSpecialActive(EScrapSpecial::Stun);
+	const float Aura = FMath::Min(0.6f, Game->GetRun()->GetPerk(EScrapPerk::Aura) / 100.f);
 	for (FScrapEnemy& E : Enemies)
 	{
 		const FScrapEnemyDef& D = DefOf(E);
@@ -83,8 +87,11 @@ void AScrapSwarm::TickEnemies(float Dt)
 		E.HealFlash = FMath::Max(0.f, E.HealFlash - Dt * 2.f);
 		E.Lunge = FMath::Max(0.f, E.Lunge - Dt * 4.f);
 
+		Acting = E.Type;
 		Think(E, D, Dt);
+		Acting = INDEX_NONE;
 		if (E.SlowTime > 0.f) { E.SlowTime -= Dt; E.Vel *= D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.8f : 0.5f; }
+		if (Aura > 0.f && FVector::DistSquared2D(E.Pos, PlayerPos) < FMath::Square(AuraRadius + RadiusOf(E))) E.Vel *= 1.f - Aura * (D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.4f : 1.f);
 		if (E.HasteTime > 0.f) { E.HasteTime -= Dt; E.Vel *= 1.4f; }
 		E.Knock *= FMath::Exp(-7.f * Dt);
 		E.Pos += (E.Vel + E.Knock) * FVector(1, 1, 0) * Dt;
@@ -95,7 +102,7 @@ void AScrapSwarm::TickEnemies(float Dt)
 		{
 			E.AttackCooldown = B.EnemyAttackCooldown;
 			E.Lunge = 1.f;
-			Game->HitPlayer(E.Damage, E.Pos, E.Uid);
+			Game->HitPlayer(E.Damage, E.Pos, E.Uid, E.Type);
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}
 	}
@@ -556,9 +563,6 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
  */
 void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist)
 {
-	enum { Walk, Slam, Rev, Charge, Volley, Rain, Summon };
-	static const int32 Order[] = { Slam, Volley, Rev, Rain, Slam, Summon };
-
 	const bool bAngry = Game->GetLevel().bAngryBoss || E.HP < E.MaxHP * 0.5f;
 	const bool bEnraged = E.Age > UScrapBalance::Get().BossEnrageSeconds;
 	const float Haste = bEnraged ? 1.7f : bAngry ? 1.25f : 1.f;
@@ -570,12 +574,26 @@ void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, c
 		Shockwave(E.Pos, 900.f, FLinearColor(1.f, 0.05f, 0.03f));
 		Player->AddShake(0.9f);
 	}
+	E.Vel = FVector::ZeroVector;
+	switch (D.Look)
+	{
+	case EScrapLook::Carousel: ThinkCarousel(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	case EScrapLook::Dredger: ThinkDredger(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	case EScrapLook::Rex: ThinkRex(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	case EScrapLook::Landlord: ThinkLandlord(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	default: ThinkCompactor(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	}
+}
+
+void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
+{
+	enum { Walk, Slam, Rev, Charge, Volley, Rain, Summon };
+	static const int32 Order[] = { Slam, Volley, Rev, Rain, Slam, Summon };
 	if (FMath::FRand() < Dt * (bAngry ? 11.f : 6.f)) // chimney smoke
 		Puff(E.Pos + FRotator(0, E.Yaw, 0).RotateVector(FVector(-130, FMath::RandBool() ? 86 : -86, 470)), 1, 130.f, 80.f, bAngry ? FLinearColor(0.12f, 0.04f, 0.03f) : FLinearColor(0.06f, 0.055f, 0.055f));
 	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; };
 	const float Limit = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E);
 
-	E.Vel = FVector::ZeroVector;
 	switch (E.State)
 	{
 	case Walk:
