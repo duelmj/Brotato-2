@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScrapTypes.h"
+#include "UI/ScrapStyle.h"
 #include "Widgets/SCompoundWidget.h"
 
 class AScrapController;
@@ -94,6 +95,7 @@ private:
 	TSharedRef<SWidget> BuildEnd(bool bWon);
 	TSharedRef<SWidget> MakeButton(const FString& Label, bool bPrimary, TFunction<void()> Action, bool bEnabled = true, int32 FontSize = 20, float Width = 320.f, const FString& TestName = FString()) const;
 	TSharedRef<SWidget> Dim(TSharedRef<SWidget> Content, float Opacity) const;
+	TSharedRef<SWidget> Frame(const FString& Title, TSharedRef<SWidget> Top, TSharedRef<SWidget> Body, const FString& Note, TSharedRef<SWidget> Bottom, float Opacity, const FLinearColor& Color = ScrapStyle::Orange) const;
 
 	void Buy(int32 Index);
 	void Reroll();
@@ -116,6 +118,7 @@ private:
 	EScrapPage Page = EScrapPage::None;
 	FName Picked;
 	int32 HelpTab = 0;
+	int32 GuideTab = 0;
 	int32 AwardTab = 0;
 	int32 Rarity = 0; // 0 shows every item
 	int32 RecordView = 0; // both, first person, overhead

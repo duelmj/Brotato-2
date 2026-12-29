@@ -1,6 +1,6 @@
-"""Turns saved playtests into the strategy guide and the playtest log. Nothing in here is used by the game.
+"""Turns saved playtests into the strategy guide and the playtest log. It also writes the guide shown on the Help screen.
 
-    python Tools/Guide.py       reads Saved/Guide/*, writes "Strategy Guide.html" and "Playtest Log.csv"
+    python Tools/Guide.py       reads Saved/Guide/*, writes "Strategy Guide.html", "Playtest Log.csv" and Source/Scrapheart/UI/ScrapGuideText.inl
 
 Saved/Guide holds: plays.json (balanced runs on every map and level), level5.json (extra tries on the hardest level),
 plans.json (runs that stick to one plan),
@@ -88,9 +88,53 @@ def slow(i): return i in SLOW or "LuckStat=" in ITEMS[i]
 def grade(e, cuts): return "SABCD"[sum(e < c for c in cuts)]
 
 
+def for_game(plays, plans, five, eff):
+    """The same advice as cards for the Help screen: section, picture, name, small line, main line, footnote, frame colour, id."""
+    rows = []
+    def card(section, image, name, kind, text, foot="", tier=1, id=""): rows.append((section, image, name, kind, text, foot, tier, id))
+    rule_pics = ["Stat_MaxHP", "Gun_RivetGun", "Stat_StartHurt", "Stat_Crowd", "Gun_DinnerGong", "Stat_Damage", "Stat_Dodge", "Stat_Interest", "Stat_Speed", field(SPECIALS["IronBubble"], "Picture"), "Stat_Rage", "Stat_Discount"]
+    for (a, b), pic in zip(NOTES["rules"], rule_pics, strict=True): card(0, pic, a, "", b)
+    for l in range(1, 6):
+        runs = [r for r in plays if r["level"] == l]; won = [r["bench"]["10"] for r in runs if r["won"] and "10" in r.get("bench", {})]
+        mid = lambda k: sorted(x.get(k, 0) for x in won)[len(won) // 2]
+        card(1, "Badge_" + ["Normal", "Loose", "Rust", "Meltdown", "Total"][l - 1], f"{l}. {LEVELS[l - 1]}", f"The test bot won {rate(runs):.0f}%", NOTES["levels"][l - 1],
+            f"Winners after round 10: {mid('MaxHP')} Max HP, {mid('Damage'):+}% Damage, {mid('Armor')} Armor" if len(won) >= 3 else "", min(l, 4))
+    around = {(l, m): mean(logs([r for r in plans if r["level"] == l and r["map"] == m])) for l in (3, 4) for m in MAPS}
+    for c in CHARS:
+        score = {s: mean([math.log(max(5, r["alive"])) - around[r["level"], r["map"]] for r in plans if r["who"] == c and r["tag"] == "S:" + s]) for s in PLANS}
+        mine = [[r for r in plays + five if r["who"] == c and r["level"] == l] for l in range(1, 6)]
+        card(2, "Char_" + c, NAME[c], "Best plans: " + ", ".join(PLANS[s].lower() for s in sorted(score, key=lambda s: -score[s])[:2]), NOTES["clankers"].get(c, ""),
+            "Bot wins on difficulty 1 to 5: " + ", ".join(f"{rate(x):.0f}%" for x in mine))
+    TIER = dict(S=4, A=3, B=2, C=1, D=1)
+    for kind, section, table, cuts in (("w", 3, GUNS, NOTES["weapon_cuts"]), ("i", 4, ITEMS, NOTES["item_cuts"])):
+        if kind == "w": card(3, "Gun_NukeLauncher", "", "Grade S", "", "Very rare. Buy it if you ever see it.", 4, "NukeLauncher")
+        for i in sorted((i for i in table if (kind, i) in eff and i != "NukeLauncher" and "bUpgrade=True" not in table[i] and not (kind == "i" and slow(i))), key=lambda i: -eff[kind, i][0]):
+            g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", f"Clankers lasted {abs(eff[kind, i][0]):.0f}% {'longer' if eff[kind, i][0] >= 0 else 'shorter'}" + (" than with the average weapon" if kind == "w" else " with it"), TIER[g], i)
+    for i in sorted((i for i in ITEMS if ("i", i) in eff and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
+        card(4, "", "", "Investment, not graded", "", NOTES["slow"].get(i, NOTES["slow_lucky"] if "LuckStat=" in ITEMS[i] else ""), 1, i)
+    for s in SPECIALS:
+        some = [r for r in plays if r["round"] >= 12 and "$" + s in r["kit"]]
+        card(5, field(SPECIALS[s], "Picture"), NAME[s], f"Special. The bot won {rate(some):.0f}% with it" if len(some) > 9 else "Special", NOTES["specials"].get(s, ""), "", 4)
+    for s in SETS:
+        guns = [g for g in GUNS if '"' + s + '"' in (re.search(r"Sets=\(([^)]*)\)", GUNS[g]) or [0, ""])[1]]
+        card(5, "Gun_" + guns[0], NAME[s], "Weapon set", NOTES["sets"].get(s, ""), ", ".join(NAME[g] for g in guns))
+    for m, n in MAPS.items():
+        hurt = collections.Counter()
+        for r in plays + plans:
+            if r["map"] == m:
+                for k, v in r["hurt"].items(): hurt[k] += v
+        card(6, "Map_" + m, n, "Map", NOTES["maps"][m], "", 4)
+        for k, v in [x for x in hurt.most_common() if x[0] in FOES][:5]:
+            card(6, "Enemy_" + k, NAME[k], f"{n}: {100 * v / sum(hurt.values()):.0f}% of all damage", NOTES["foes"].get(k) or NOTES["foes_by_brain"].get(field(FOES[k], "Brain"), ""))
+    text = "// Written by Tools/Guide.py from the playtests. Change Tools/guide_notes.json instead.\n"
+    for r in rows: text += "{ " + ", ".join(str(x) if isinstance(x, int) else f"TEXT({json.dumps(x)})" for x in r) + " },\n"
+    open(os.path.join(ROOT, "Source", "Scrapheart", "UI", "ScrapGuideText.inl"), "w", encoding="utf-8", newline="\n").write(text)
+
+
 def main():
     plays, plans, gear, mapgear, five = load("plays.json"), load("plans.json"), load("gear.json"), load("mapgear.json"), load("level5.json")
     eff = effects(gear); eff.update({k: v for k, v in effects(mapgear).items() if k not in eff})
+    for_game(plays, plans, five, eff)
     out = []; add = out.append
     def section(key, title, lead=""): add(f'<section id="{key}"><h2>{H(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else ""))
 

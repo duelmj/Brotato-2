@@ -3,6 +3,7 @@
 #include "Engine/Texture2D.h"
 #include "ScrapBalance.h"
 #include "ScrapModels.h"
+#include "ScrapPad.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
 
@@ -858,6 +859,16 @@ bool FScrapArtTest::RunTest(const FString&)
 		TestTrue(TEXT("Character model for ") + C.Id.ToString(), ScrapModels::Find(TEXT("Char_") + C.Id.ToString()) != EScrapModel::None);
 	}
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapPadTest, "Scrapheart.Logic.Controller", ScrapFlags)
+bool FScrapPadTest::RunTest(const FString&)
+{
+	TArray<FString> Problems;
+	const bool bFound = ScrapPad::SelfTest(Problems);
+	AddInfo(bFound ? TEXT("Checked every button of the connected controller.") : TEXT("SKIPPED: no controller needs the direct route."));
+	for (const FString& P : Problems) AddError(P);
+	return Problems.IsEmpty();
 }
 
 #endif

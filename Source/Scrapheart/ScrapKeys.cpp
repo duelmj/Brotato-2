@@ -9,10 +9,10 @@ namespace
 const TArray<ScrapKeys::FAction>& ScrapKeys::All()
 {
 	static const TArray<FAction> Actions = {
-		{ "MoveUp", TEXT("Move forward"), { EKeys::W, EKeys::Up, FKey(), FKey() }, true },
-		{ "MoveDown", TEXT("Move back"), { EKeys::S, EKeys::Down, FKey(), FKey() }, true },
-		{ "MoveLeft", TEXT("Move left"), { EKeys::A, EKeys::Left, FKey(), FKey() }, true },
-		{ "MoveRight", TEXT("Move right"), { EKeys::D, EKeys::Right, FKey(), FKey() }, true },
+		{ "MoveUp", TEXT("Move forward"), { EKeys::W, EKeys::Up, FKey(), EKeys::Gamepad_DPad_Up }, true },
+		{ "MoveDown", TEXT("Move back"), { EKeys::S, EKeys::Down, FKey(), EKeys::Gamepad_DPad_Down }, true },
+		{ "MoveLeft", TEXT("Move left"), { EKeys::A, EKeys::Left, FKey(), EKeys::Gamepad_DPad_Left }, true },
+		{ "MoveRight", TEXT("Move right"), { EKeys::D, EKeys::Right, FKey(), EKeys::Gamepad_DPad_Right }, true },
 		{ "Jump", TEXT("Jump"), { EKeys::SpaceBar, FKey(), EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_LeftShoulder } },
 		{ "Fire", TEXT("Fire"), { EKeys::LeftMouseButton, FKey(), EKeys::Gamepad_RightTrigger, FKey() } },
 		{ "AutoFire", TEXT("Auto-fire on or off"), { EKeys::LeftShift, EKeys::RightShift, EKeys::Gamepad_FaceButton_Left, FKey() } },

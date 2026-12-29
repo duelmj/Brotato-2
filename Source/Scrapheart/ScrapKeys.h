@@ -11,7 +11,7 @@ namespace ScrapKeys
 		FName Id;
 		const TCHAR* Label;
 		FKey Defaults[NumSlots];
-		bool bStick = false; // the controller always uses the left stick
+		bool bStick = false; // the left stick always works too, so only the spare controller slot can change
 	};
 	const TArray<FAction>& All();
 	FKey Get(FName Id, int32 Slot);

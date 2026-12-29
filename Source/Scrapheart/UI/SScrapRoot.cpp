@@ -24,6 +24,7 @@
 #include "Widgets/SNullWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
+#include "Layout/ArrangedChildren.h"
 
 namespace
 {
@@ -36,6 +37,48 @@ namespace
 	{
 		return SNew(SBox).WidthOverride(Width)[ SNew(SBorder).BorderImage(ScrapStyle::PanelBrush()).Padding(Pad)[ Content ] ];
 	}
+
+	/** Shrinks something that does not fit, instead of cutting it off. The engine's own SScaleBox now and then draws nothing at all. */
+	class SFit : public SCompoundWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SFit) : _Align(VAlign_Center) {}
+			SLATE_ARGUMENT(EVerticalAlignment, Align)
+			SLATE_DEFAULT_SLOT(FArguments, Content)
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments& Args)
+		{
+			Align = Args._Align;
+			ChildSlot[ Args._Content.Widget ];
+		}
+
+		virtual void OnArrangeChildren(const FGeometry& Area, FArrangedChildren& Out) const override
+		{
+			const TSharedRef<SWidget> Child = ChildSlot.GetWidget();
+			const FVector2D Room = Area.GetLocalSize(), Wants = Child->GetDesiredSize();
+			if (!Out.Accepts(Child->GetVisibility()) || Wants.X <= 0.f || Wants.Y <= 0.f) return;
+			const double Scale = FMath::Clamp(FMath::Min(Room.X / Wants.X, Room.Y / Wants.Y), 0.05, 1.0);
+			const FVector2D Spare = Room - Wants * Scale;
+			Out.AddWidget(Area.MakeChild(Child, FVector2D(Spare.X * 0.5, Align == VAlign_Top ? 0.0 : Spare.Y * 0.5), Wants, Scale));
+		}
+
+	private:
+		EVerticalAlignment Align = VAlign_Center;
+	};
+
+	TSharedRef<SWidget> Fit(TSharedRef<SWidget> Content, EVerticalAlignment Align)
+	{
+		return SNew(SFit).Align(Align)[ Content ];
+	}
+
+	/** A line of text for the row under a title. */
+	TSharedRef<SWidget> Line(const FString& Text, int32 Size = 17)
+	{
+		return Label(Text, Size, ScrapStyle::Cream, false);
+	}
+
+	constexpr float BodyHeight = 638.f; // the room between the rows at the top and the bottom
 
 	TSharedRef<SWidget> Picture(const FString& Name, float Height)
 	{
@@ -107,7 +150,39 @@ namespace
 		}
 	}
 
-	const TCHAR* const HelpTabs[] = { TEXT("Weapons"), TEXT("Items"), TEXT("Upgrades"), TEXT("Specials"), TEXT("Weapon sets"), TEXT("Evil clankers") };
+	FString ClankerEffects(const FScrapCharacterDef& Chosen)
+	{
+		const UScrapBalance& B = UScrapBalance::Get();
+		FString Effects = UScrapRun::DescribeMods(Chosen.Mods);
+		if (Chosen.MaxWeapons > 0) Effects += FString::Printf(TEXT("\n%s %d weapons"), Chosen.MaxWeapons > B.MaxWeapons ? TEXT("Holds up to") : TEXT("Only holds"), Chosen.MaxWeapons);
+		if (!Chosen.WeaponMods.IsEmpty()) Effects += TEXT("\nFor every weapon held:\n") + UScrapRun::DescribeMods(Chosen.WeaponMods);
+		if (Chosen.SetScale != 1.f) Effects += FString::Printf(TEXT("\nWeapon set bonuses x%.0f"), Chosen.SetScale);
+		if (Chosen.ArenaScale != 1.f) Effects += FString::Printf(TEXT("\nThe arena is %.0f%% %s"), 100.f * FMath::Abs(Chosen.ArenaScale - 1.f), Chosen.ArenaScale > 1.f ? TEXT("bigger") : TEXT("smaller"));
+		if (Chosen.ChickenFavor > 1.f) Effects += TEXT("\nThe shop has more\nfor its chicken");
+		if (Chosen.bMeleeOnly) Effects += TEXT("\nThe shop only offers it\nhand weapons");
+		for (const FScrapPerkMod& P : Chosen.Perks) Effects += TEXT("\n") + UScrapRun::DescribePerk(P.Perk, P.Amount);
+		for (const FName& Id : Chosen.StartingItems) if (const FScrapItemDef* I = B.FindItem(Id)) Effects += TEXT("\nOwns: ") + I->DisplayName;
+		Effects.TrimStartAndEndInline();
+		if (Chosen.StartingBolts > 0) Effects += FString::Printf(TEXT("\nStarts with %d bolts"), Chosen.StartingBolts);
+		return Effects;
+	}
+
+	const TCHAR* const HelpTabs[] = { TEXT("Weapons"), TEXT("Items"), TEXT("Upgrades"), TEXT("Specials"), TEXT("Weapon sets"), TEXT("Evil clankers"), TEXT("Clankers"), TEXT("Strategy guide") };
+	constexpr int32 NotGiven = 4; // the last tabs are only for reading: sets, both kinds of clankers and the guide
+
+	const TCHAR* const GuideTabs[] = { TEXT("Quick advice"), TEXT("Difficulties"), TEXT("Best plans"), TEXT("Weapons ranked"), TEXT("Items ranked"), TEXT("Specials and sets"), TEXT("Maps and enemies") };
+	const TCHAR* const GuideNotes[] = {
+		TEXT("What worked best over thousands of runs played by the test bot. It aims perfectly, so expect to win less often than it does."),
+		TEXT("A good bot played difficulties 1 and 2, and an expert one played 3 to 5. The hard ones are meant to take several tries."),
+		TEXT("The two plans that got each clanker furthest. Each plan was only tried six times, so read them as hints."),
+		TEXT("Each weapon tested by itself, best first. Hand weapons do better in a mixed kit than these grades show."),
+		TEXT("Each item tested by itself, best first. Grade S is worth buying in almost any run. A low grade can still be right for the build it is made for."),
+		TEXT("Specials turn up in the shop from round 10. Two or more weapons from a set give a bonus that grows with each one."),
+		TEXT("The five evil clankers that did the most damage on each map, and how to deal with them.") };
+	struct FGuideCard { int32 Section; const TCHAR* Image; const TCHAR* Name; const TCHAR* Kind; const TCHAR* Text; const TCHAR* Foot; int32 Tier; const TCHAR* Id; };
+	const FGuideCard GuideCards[] = {
+#include "ScrapGuideText.inl"
+	};
 
 	const FLinearColor Soft = ScrapStyle::Cream.CopyWithNewOpacity(0.75f);
 	const TCHAR* Numerals[] = { TEXT(""), TEXT(" II"), TEXT(" III"), TEXT(" IV") };
@@ -122,9 +197,21 @@ void SScrapRoot::Construct(const FArguments& Args)
 	ChildSlot
 	[
 		SNew(SOverlay)
-		+ SOverlay::Slot()[ SNew(SScrapHud, Controller) ]
+		+ SOverlay::Slot()
+		[
+			// The HUD makes way for full screens, or it shows through behind their titles.
+			SNew(SBox).Visibility_Lambda([this]() { const AScrapGameMode* G = GetGame(); return G && G->GetPhase() == EScrapPhase::Combat && (Page != EScrapPage::None || Controller->IsPauseMenuOpen()) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			[ SNew(SScrapHud, Controller) ]
+		]
 		+ SOverlay::Slot()[ SNew(SDPIScaler).DPIScale(1.2f)[ SAssignNew(Screen, SBox) ] ]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(28, 220, 0, 0)[ SNew(SDPIScaler).DPIScale(1.2f)[ BuildToast() ] ]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(TAttribute<FMargin>::CreateLambda([this]()
+		{
+			// Wherever the open screen leaves room: below wide tabs, or beside the title.
+			const AScrapGameMode* G = GetGame();
+			const bool bTabs = Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements;
+			const bool bFight = G && G->GetPhase() == EScrapPhase::Combat && Page == EScrapPage::None && !Controller->IsPauseMenuOpen();
+			return FMargin(28, bTabs ? 946 : bFight ? 220 : 24, 0, 0);
+		}))[ SNew(SDPIScaler).DPIScale(1.2f)[ BuildToast() ] ]
 	];
 }
 
@@ -292,6 +379,9 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 		else if (bRepeat) return true;
 		else if (Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_LeftStick_Left || Key == EKeys::Gamepad_LeftShoulder) TurnHelpTab(-1);
 		else if (Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right || Key == EKeys::Gamepad_RightShoulder) TurnHelpTab(1);
+		else if (Key == EKeys::Gamepad_FaceButton_Left && HelpTab == 1) SetRarity((Rarity + 1) % (UScrapRun::MaxTier + 1));
+		else if (Key == EKeys::Gamepad_FaceButton_Left && HelpTab == 5) { HelpMap = (HelpMap + 1) % UScrapBalance::Get().Maps.Num(); Rebuild(); }
+		else if (Key == EKeys::Gamepad_FaceButton_Left && HelpTab == 7) { GuideTab = (GuideTab + 1) % UE_ARRAY_COUNT(GuideTabs); Rebuild(); }
 		else if (FPlatformTime::Seconds() - OpenedAt > 0.4 && (Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right)) ClosePage();
 		return true;
 	}
@@ -322,6 +412,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	if (bRepeat || FPlatformTime::Seconds() - OpenedAt < 0.4) return true;
 
 	const bool bShop = Page == EScrapPage::None && Game->GetPhase() == EScrapPhase::Shop && !Controller->IsPauseMenuOpen();
+	const bool bBetween = bShop || Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot;
 	if (Key == EKeys::Gamepad_FaceButton_Bottom) PressSelected();
 	else if (Key == EKeys::Gamepad_FaceButton_Right)
 	{
@@ -334,8 +425,9 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 		if (Page == EScrapPage::Characters) Game->StartRun(Picked);
 		else if (Page != EScrapPage::None) ClosePage();
 		else if (Controller->IsPauseMenuOpen()) Controller->SetPauseMenu(false);
-		else if (bShop) Game->LeaveShop();
+		else if (bBetween) Controller->SetPauseMenu(true);
 	}
+	else if (bShop && Key == EKeys::Gamepad_Special_Left) Game->LeaveShop();
 	else if (Page == EScrapPage::Characters && Key == EKeys::Gamepad_FaceButton_Top) SetStartView(!UScrapSave::Get().bStartFirstPerson);
 	else if (Page == EScrapPage::Characters && Key == EKeys::Gamepad_FaceButton_Left) SetMode(UScrapSave::Get().Mode == EScrapMode::Rounds ? EScrapMode::NeverEnding : EScrapMode::Rounds);
 	else if (Page == EScrapPage::Characters && (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)) SetDifficulty(UScrapBalance::Get().FindLevelIndex(UScrapSave::Get().PickedDifficulty) + (Key == EKeys::Gamepad_RightShoulder ? 1 : -1));
@@ -455,6 +547,11 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 		if (bConfirm || bBack || Key == ScrapKeys::Get("Pause", 1)) { Controller->SetPauseMenu(false); return FReply::Handled(); }
 		return FReply::Unhandled();
 	}
+	if ((bBack || Key == ScrapKeys::Get("Pause", 1)) && (Game->GetPhase() == EScrapPhase::Shop || Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot))
+	{
+		Controller->SetPauseMenu(true);
+		return FReply::Handled();
+	}
 	switch (Game->GetPhase())
 	{
 	case EScrapPhase::MainMenu:
@@ -521,6 +618,24 @@ TSharedRef<SWidget> SScrapRoot::Dim(TSharedRef<SWidget> Content, float Opacity) 
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[ Content ];
 }
 
+/**
+ * Every full screen uses this, so the title, the row under it and the buttons at the bottom never move.
+ * What is in the middle shrinks if it is ever too big. Without a note and buttons, it gets their room as well.
+ */
+TSharedRef<SWidget> SScrapRoot::Frame(const FString& Title, TSharedRef<SWidget> Top, TSharedRef<SWidget> Body, const FString& Note, TSharedRef<SWidget> Bottom, float Opacity, const FLinearColor& Color) const
+{
+	const TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(58).VAlign(VAlign_Center)[ Label(Title, 42, Color) ] ]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(46).VAlign(VAlign_Center)[ Top ] ]
+		+ SVerticalBox::Slot().FillHeight(1).Padding(0, 10, 0, 0)[ Fit(Body, VAlign_Top) ];
+	if (Bottom != SNullWidget::NullWidget)
+	{
+		Rows->AddSlot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(44).VAlign(VAlign_Center)[ Label(Note, 14, Soft, false) ] ];
+		Rows->AddSlot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(52).VAlign(VAlign_Center)[ Bottom ] ];
+	}
+	return Dim(Fit(SNew(SBox).WidthOverride(1600).HeightOverride(900).Padding(FMargin(20, 28, 20, 24))[ Rows ], VAlign_Center), Opacity);
+}
+
 TSharedRef<SWidget> SScrapRoot::BuildMainMenu()
 {
 	TWeakObjectPtr<AScrapController> PC = Controller;
@@ -561,7 +676,7 @@ void SScrapRoot::SetStartView(bool bFirstPerson)
 
 void SScrapRoot::TurnHelpTab(int32 By)
 {
-	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (Page == EScrapPage::Give ? 2 : 0);
+	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (Page == EScrapPage::Give ? NotGiven : 0);
 	HelpTab = (HelpTab + By + NumTabs) % NumTabs;
 	GiveNotice.Reset();
 	AScrapAudio::Play(Controller.Get(), "Hover");
@@ -602,7 +717,7 @@ TSharedRef<SWidget> SScrapRoot::BuildMaps()
 		const FString Record = Best == 0 ? FString(TEXT("Not played yet")) : FString::Printf(TEXT("Best round %d     Wins %d     Badges %d / %d"), Best, Wins, Badges, B.DifficultyLevels.Num() * B.Characters.Num());
 		const FLinearColor Tint = FMath::Lerp(M.Color, FLinearColor::White, 0.25f);
 		TSharedPtr<SButton> Button;
-		Row->AddSlot().AutoWidth().Padding(12, bOn ? 0 : 14, 12, bOn ? 28 : 14)
+		Row->AddSlot().AutoWidth().Padding(12, 0)
 		[
 			SNew(SBox).WidthOverride(480).HeightOverride(600)
 			[
@@ -632,15 +747,10 @@ TSharedRef<SWidget> SScrapRoot::BuildMaps()
 		Buttons.Add(M.DisplayName, Button);
 		Presses.Add(M.DisplayName, [this, i]() { SetMap(i); OpenPage(EScrapPage::Characters); });
 	}
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 16)[ Label(TEXT("WHERE DO YOU WANT TO FIGHT?"), 40, ScrapStyle::Orange) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Row ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)
-		[
+	return Frame(TEXT("CHOOSE YOUR MAP"), Line(TEXT("Each map has its own evil clankers, dangers and final bosses.")), Row, FString(),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Back"), false, [this]() { ClosePage(); }, true, 20, 220) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("Choose  (%s)"), *Hint(TEXT("Enter"), TEXT("A"))), true, [this]() { OpenPage(EScrapPage::Characters); }, true, 22, 320, TEXT("Choose map")) ]
-		],
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("Choose  (%s)"), *Hint(TEXT("Enter"), TEXT("A"))), true, [this]() { OpenPage(EScrapPage::Characters); }, true, 22, 320, TEXT("Choose map")) ],
 		0.5f);
 }
 
@@ -672,7 +782,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 	const UScrapBalance& B = UScrapBalance::Get();
 	const TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(6.f);
 	const bool bGive = Page == EScrapPage::Give;
-	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (bGive ? 2 : 0); // nobody wants to be given an enemy
+	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (bGive ? NotGiven : 0); // nobody wants to be given an enemy
 	HelpTab = FMath::Min(HelpTab, NumTabs - 1);
 	GiveNames.Reset();
 	int32 Count = 0;
@@ -759,6 +869,24 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 			Add(Image, Set.DisplayName, Set.Description, FString::Printf(TEXT("2 weapons:  %s\n6 weapons:  %s"), *UScrapRun::DescribeMods(Set.Mods), *UScrapRun::DescribeMods(Set.Mods, 5.f)), Members, 1);
 		}
 		break;
+	case 6:
+		Note = TEXT("Every clanker you can play, on any map. Pick one that suits how you like to fight.");
+		for (const FScrapCharacterDef& C : B.Characters)
+		{
+			const FScrapWeaponDef* W = B.FindWeapon(C.StartingWeapon);
+			Add(TEXT("Char_") + C.Id.ToString(), C.DisplayName, FString::Printf(TEXT("Starts with the %s"), W ? *W->DisplayName : TEXT("?")) + (C.Home.IsNone() ? FString() : TEXT("\nFrom ") + B.FindMap(C.Home).DisplayName), ClankerEffects(C), C.Description, 1);
+		}
+		break;
+	case 7:
+		Note = GuideNotes[GuideTab];
+		for (const FGuideCard& G : GuideCards)
+		{
+			if (G.Section != GuideTab) continue;
+			if (const FScrapWeaponDef* W = G.Section == 3 ? B.FindWeapon(G.Id) : nullptr) Add(TEXT("Gun_") + W->Id.ToString(), W->DisplayName, G.Kind + OnlyOn(W->Map), WeaponEffect(*W, W->MinTier), G.Foot, G.Tier);
+			else if (const FScrapItemDef* I = G.Section == 4 ? B.FindItem(G.Id) : nullptr) Add(ItemPicture(*I), I->DisplayName, FString::Printf(TEXT("%s, %s"), G.Kind, UScrapRun::RarityName(I->Tier)) + OnlyOn(I->Map), UScrapRun::DescribeItem(*I), G.Foot, G.Tier);
+			else if (*G.Name) Add(G.Image, G.Name, G.Kind, G.Text, G.Foot, G.Tier);
+		}
+		break;
 	default:
 		Note = TEXT("They all get tougher every round. Pink ones are elites, with more health and more bolts. Named mini bosses start at difficulty 2, and every difficulty has its own final boss.");
 		if (B.Maps.IsValidIndex(HelpMap) && HelpMap > 0) Note = B.Maps[HelpMap].DisplayName + TEXT(" has its own evil clankers. They do the same jobs as the ones you know, with a nasty new trick each.");
@@ -818,22 +946,24 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 			const FString Name = T == 0 ? FString(TEXT("All")) : FString(UScrapRun::RarityName(T));
 			Tiers->AddSlot().AutoWidth().Padding(4, 0)[ MakeButton(FString::Printf(TEXT("%s  %d"), *Name, Many), T == Rarity, [this, T]() { SetRarity(T); }, true, 14, 150, TEXT("Rarity ") + Name) ];
 		}
+	if (HelpTab == 7)
+		for (int32 i = 0; i < UE_ARRAY_COUNT(GuideTabs); ++i)
+			Tiers->AddSlot().AutoWidth().Padding(4, 0)[ MakeButton(GuideTabs[i], i == GuideTab, [this, i]() { GuideTab = i; Rebuild(); }, true, 14, 172, TEXT("Guide ") + FString(GuideTabs[i])) ];
+	if (!bGive && Controller->IsUsingPad() && (HelpTab == 1 || HelpTab == 5 || HelpTab == 7)) Note += TEXT("  X shows the next part.");
 	const TSharedRef<SWidget> Above = HelpTab == 5 ? MapTabs(HelpMap, TEXT("Help ")) : StaticCastSharedRef<SWidget>(Tiers);
 	const float Scroll = bKeepScroll && HelpList ? HelpList->GetScrollOffset() : 0.f;
 	bKeepScroll = false;
 
 	const TSharedRef<SHorizontalBox> Tabs = SNew(SHorizontalBox);
 	for (int32 i = 0; i < NumTabs; ++i)
-		Tabs->AddSlot().AutoWidth().Padding(5, 0)[ MakeButton(HelpTabs[i], i == HelpTab, [this, i]() { TurnHelpTab(i - HelpTab); }, true, 17, 190) ];
+		Tabs->AddSlot().AutoWidth().Padding(5, 0)[ MakeButton(HelpTabs[i], i == HelpTab, [this, i]() { TurnHelpTab(i - HelpTab); }, true, 15, 158) ];
 
-	const TSharedRef<SWidget> Result = Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(bGive ? TEXT("GIVE ITEMS") : TEXT("HELP"), 42, ScrapStyle::Orange) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Tabs ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10)[ Label(Note, 15, bGive ? ScrapStyle::Cream : Soft, false, 1300.f) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, bGive || HelpTab == 1 || HelpTab == 5 ? 8 : 0)[ Above ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(bGive ? 490 : 560)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Grid ] ] ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14, 0, 0)[ MakeButton(bGive ? TEXT("Back") : TEXT("Close"), true, [this]() { ClosePage(); }, true, 20, 260) ],
-		0.88f);
+	const TSharedRef<SVerticalBox> Middle = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(Note, 15, bGive ? ScrapStyle::Cream : Soft, false, 1300.f) ];
+	if (bGive || HelpTab == 1 || HelpTab == 5 || HelpTab == 7) Middle->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Above ];
+	Middle->AddSlot().FillHeight(1).HAlign(HAlign_Center)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Grid ] ];
+	const TSharedRef<SWidget> Result = Frame(bGive ? TEXT("GIVE ITEMS") : TEXT("HELP"), Tabs, SNew(SBox).HeightOverride(BodyHeight)[ Middle ], FString(),
+		MakeButton(bGive ? TEXT("Back") : TEXT("Close"), true, [this]() { ClosePage(); }, true, 20, 260), 0.88f);
 	HelpList->SetScrollOffset(Scroll);
 	return Result;
 }
@@ -1000,46 +1130,31 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 	}
 
 	const FScrapWeaponDef* W = B.FindWeapon(Chosen.StartingWeapon);
-	FString Effects = UScrapRun::DescribeMods(Chosen.Mods);
-	if (Chosen.MaxWeapons > 0) Effects += FString::Printf(TEXT("\n%s %d weapons"), Chosen.MaxWeapons > B.MaxWeapons ? TEXT("Holds up to") : TEXT("Only holds"), Chosen.MaxWeapons);
-	if (!Chosen.WeaponMods.IsEmpty()) Effects += TEXT("\nFor every weapon held:\n") + UScrapRun::DescribeMods(Chosen.WeaponMods);
-	if (Chosen.SetScale != 1.f) Effects += FString::Printf(TEXT("\nWeapon set bonuses x%.0f"), Chosen.SetScale);
-	if (Chosen.ArenaScale != 1.f) Effects += FString::Printf(TEXT("\nThe arena is %.0f%% %s"), 100.f * FMath::Abs(Chosen.ArenaScale - 1.f), Chosen.ArenaScale > 1.f ? TEXT("bigger") : TEXT("smaller"));
-	if (Chosen.ChickenFavor > 1.f) Effects += TEXT("\nThe shop has more\nfor its chicken");
-	if (Chosen.bMeleeOnly) Effects += TEXT("\nThe shop only offers it\nhand weapons");
-	for (const FScrapPerkMod& P : Chosen.Perks) Effects += TEXT("\n") + UScrapRun::DescribePerk(P.Perk, P.Amount);
-	for (const FName& Id : Chosen.StartingItems) if (const FScrapItemDef* I = B.FindItem(Id)) Effects += TEXT("\nOwns: ") + I->DisplayName;
-	Effects.TrimStartAndEndInline();
-	if (Chosen.StartingBolts > 0) Effects += FString::Printf(TEXT("\nStarts with %d bolts"), Chosen.StartingBolts);
+	const FString Effects = ClankerEffects(Chosen);
 
 	const int32 Pilot = GetGame()->NextPilot;
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(TEXT("CHOOSE YOUR CLANKER"), 36, ScrapStyle::Orange) ]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(26, 0, 0, 0)[ MakeButton(TEXT("Map:  ") + Map.DisplayName, false, [this]() { OpenPage(EScrapPage::Maps); }, true, 16, 290, TEXT("Change map")) ]
-		]
+	const TSharedRef<SWidget> Top = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 36, 0)[ MakeButton(TEXT("Map:  ") + Map.DisplayName, false, [this]() { OpenPage(EScrapPage::Maps); }, true, 16, 290, TEXT("Change map")) ]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[ Label(FString::Printf(TEXT("Game mode  (%s)"), *Hint(TEXT("M"), TEXT("X"))), 17, ScrapStyle::Cream, false) ]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("20 rounds"), Save.Mode == EScrapMode::Rounds, [this]() { SetMode(EScrapMode::Rounds); }, true, 16, 190) ]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("Never ending"), Save.Mode == EScrapMode::NeverEnding, [this]() { SetMode(EScrapMode::NeverEnding); }, true, 16, 190) ];
+	const TSharedRef<SWidget> Middle = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[ Grid ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(20, 8, 0, 8)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(20, 5, 0, 5)
 			[
-				Panel(SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Chosen.DisplayName, 30, ScrapStyle::Gold) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 18)[ Label(Chosen.Description, 15, Soft, false, 330.f) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Effects, 17) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 18, 0, 0)[ Label(FString::Printf(TEXT("Starts with the %s"), W ? *W->DisplayName : TEXT("?")), 16, ScrapStyle::Teal) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ Picture(TEXT("Gun_") + Chosen.StartingWeapon.ToString(), 90) ], 370, 20)
+				SNew(SBox).HeightOverride(488)
+				[
+					Panel(SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Chosen.DisplayName, 30, ScrapStyle::Gold) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ SNew(SBox).HeightOverride(62)[ Fit(Label(Chosen.Description, 15, Soft, false, 330.f), VAlign_Top) ] ]
+						+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(Effects, 17), VAlign_Center) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)[ Label(FString::Printf(TEXT("Starts with the %s"), W ? *W->DisplayName : TEXT("?")), 16, ScrapStyle::Teal) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ Picture(TEXT("Gun_") + Chosen.StartingWeapon.ToString(), 80) ], 370, 20)
+				]
 			]
-		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14, 0, 0)
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[ Label(FString::Printf(TEXT("Game mode  (%s)"), *Hint(TEXT("M"), TEXT("X"))), 17, ScrapStyle::Cream, false) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("20 rounds"), Save.Mode == EScrapMode::Rounds, [this]() { SetMode(EScrapMode::Rounds); }, true, 18, 210) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("Never ending"), Save.Mode == EScrapMode::NeverEnding, [this]() { SetMode(EScrapMode::NeverEnding); }, true, 18, 210) ]
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 8, 0, 0)[ LevelRow ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ Label(bRounds ? B.DifficultyLevels[Level].Description : FString(TEXT("One big shop, then one fight that never stops. Difficulty levels are for the 20 round mode.")), 15, Soft, false) ]
@@ -1054,12 +1169,11 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("Good bot"), Pilot == 1, [this]() { SetPilot(1); }, true, 18, 150) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("Expert bot"), Pilot == 2, [this]() { SetPilot(2); }, true, 18, 160) ]
 		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 16, 0, 0)
-		[
+		;
+	return Frame(TEXT("CHOOSE YOUR CLANKER"), Top, Middle, FString(),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Back"), false, [this]() { ClosePage(); }, true, 20, 220) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("%s  (%s)"), Pilot > 0 ? TEXT("Watch the bot") : TEXT("Start run"), *Hint(TEXT("Enter"), TEXT("Menu"))), true, [this]() { if (AScrapGameMode* G = GetGame()) G->StartRun(Picked); }, true, 22, 340, TEXT("Start run")) ]
-		],
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("%s  (%s)"), Pilot > 0 ? TEXT("Watch the bot") : TEXT("Start run"), *Hint(TEXT("Enter"), TEXT("Menu"))), true, [this]() { if (AScrapGameMode* G = GetGame()) G->StartRun(Picked); }, true, 22, 340, TEXT("Start run")) ],
 		0.82f);
 }
 
@@ -1113,17 +1227,11 @@ TSharedRef<SWidget> SScrapRoot::BuildSettings()
 	Toggle(TEXT("Camera shake"), Save.bCameraShake, TEXT("On"), TEXT("Off"), [&Save]() { Save.bCameraShake = !Save.bCameraShake; });
 	Toggle(TEXT("Display"), Save.bFullscreen, TEXT("Full screen"), TEXT("Window"), [&Save]() { Save.bFullscreen = !Save.bFullscreen; });
 
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(TEXT("SETTINGS"), 46, ScrapStyle::Orange) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Panel(Rows, 640, 24) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 12)[ Label(TEXT("Lower the picture detail if the game feels slow."), 14, Soft, false) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 8, 0, 0)
-		[
+	return Frame(TEXT("SETTINGS"), Line(TEXT("Lower the picture detail if the game feels slow.")), Panel(Rows, 640, 24), FString(),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Change controls"), false, [this]() { OpenPage(EScrapPage::Keys); }, true, 18, 240) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Reset to normal"), false, [Changed]() { UScrapSave::Get().ResetSettings(); Changed(); }, true, 18, 240) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Done"), true, [this]() { ClosePage(); }, true, 20, 240) ]
-		],
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Done"), true, [this]() { ClosePage(); }, true, 20, 240) ],
 		0.82f);
 }
 
@@ -1138,11 +1246,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHowToPlay()
 	// Follows the player's own controls.
 	auto K = [](FName Id) { return FString::Printf(TEXT("%s (%s)"), *ScrapKeys::Hint(Id, false), *ScrapKeys::Hint(Id, true)); };
 	const FString Walk = FString::Printf(TEXT("%s, %s, %s and %s"), *ScrapKeys::Hint("MoveUp", false), *ScrapKeys::Hint("MoveLeft", false), *ScrapKeys::Hint("MoveDown", false), *ScrapKeys::Hint("MoveRight", false));
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(TEXT("HOW TO PLAY"), 46, ScrapStyle::Orange) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(TEXT("Xbox controller buttons are in brackets. You can change every control in Settings."), 15, Soft, false) ]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
+	return Frame(TEXT("HOW TO PLAY"), Line(TEXT("Xbox controller buttons are in brackets. You can change every control in Settings.")),
 			SNew(SUniformGridPanel).SlotPadding(7.f)
 			+ SUniformGridPanel::Slot(0, 0)[ Block(TEXT("Survive"), TEXT("Each round is timed. Stay alive until the clock runs out. In round 20, destroy the boss or outlast the clock to win. Pink ones are mini bosses.")) ]
 			+ SUniformGridPanel::Slot(1, 0)[ Block(TEXT("Two views"), FString::Printf(TEXT("Pick your view before a run. Overhead, your guns aim themselves. In first person you aim: %s turns auto-fire on or off, and %s fires by hand."), *K("AutoFire"), *K("Fire"))) ]
@@ -1151,9 +1255,8 @@ TSharedRef<SWidget> SScrapRoot::BuildHowToPlay()
 			+ SUniformGridPanel::Slot(0, 1)[ Block(TEXT("Level ups"), TEXT("Every kill fills the green bar, and it carries on through the whole run. For each level, pick one of three small upgrades after the round.")) ]
 			+ SUniformGridPanel::Slot(1, 1)[ Block(TEXT("Specials"), FString::Printf(TEXT("From round 10, the shop sometimes sells a special. You can own one a run. Deal damage to charge it, then press %s. It starts empty every round."), *K("Special"))) ]
 			+ SUniformGridPanel::Slot(2, 1)[ Block(TEXT("Endless"), TEXT("After you win, you can carry on into endless. Or pick Never Ending mode: one big shop, then one fight. There are no more shops, and level ups pause the fight.")) ]
-			+ SUniformGridPanel::Slot(3, 1)[ Block(TEXT("Watch for"), TEXT("A golden Bolt Bandit sometimes runs past with a sack of bolts. Catch it! Menders heal their friends, so scrap them first. The Help page lists every evil clanker.")) ]
-		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 22, 0, 0)[ MakeButton(TEXT("Got it"), true, [this]() { ClosePage(); }, true, 20, 260) ],
+			+ SUniformGridPanel::Slot(3, 1)[ Block(TEXT("Watch for"), TEXT("A golden Bolt Bandit sometimes runs past with a sack of bolts. Catch it! Menders heal their friends, so scrap them first. The Help page lists every evil clanker.")) ],
+		FString(), MakeButton(TEXT("Got it"), true, [this]() { ClosePage(); }, true, 20, 260),
 		0.85f);
 }
 
@@ -1161,12 +1264,11 @@ TSharedRef<SWidget> SScrapRoot::BuildPause()
 {
 	TWeakObjectPtr<AScrapGameMode> Game = GetGame();
 	TWeakObjectPtr<AScrapController> PC = Controller;
-	return Dim(SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 50, 0)
+	return Frame(TEXT("PAUSED"), Line(Game->CountsForStats() ? TEXT(" ") : Game->IsWatching() ? TEXT("A bot is playing, so this run does not count towards your stats") : TEXT("This run does not count towards your stats")),
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 50, 0)
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 6)[ Label(TEXT("PAUSED"), 60) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 14)[ Label(Game->CountsForStats() ? TEXT(" ") : Game->IsWatching() ? TEXT("A bot is playing, so this run does not count towards your stats") : TEXT("This run does not count towards your stats"), 14, ScrapStyle::Gold, false) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)[ MakeButton(TEXT("Resume"), true, [PC]() { if (PC.IsValid()) PC->SetPauseMenu(false); }) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)[ MakeButton(TEXT("Settings"), false, [this]() { OpenPage(EScrapPage::Settings); }) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)[ MakeButton(TEXT("How to play"), false, [this]() { OpenPage(EScrapPage::HowToPlay); }) ]
@@ -1176,13 +1278,13 @@ TSharedRef<SWidget> SScrapRoot::BuildPause()
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)[ MakeButton(TEXT("Main menu"), false, [Game]() { if (Game.IsValid()) Game->GoToMainMenu(); }) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)[ MakeButton(TEXT("Quit game"), false, [PC]() { if (PC.IsValid()) PC->QuitGame(); }) ]
 		]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		+ SHorizontalBox::Slot().AutoWidth()
 		[
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight()[ BuildStats(false) ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0, 14, 0, 0)[ BuildItems() ]
 		],
-		0.78f);
+		FString(), SNullWidget::NullWidget, 0.78f);
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildCheats()
@@ -1237,8 +1339,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCheats()
 		Columns->AddSlot().FillWidth(1).Padding(Start > 0 ? FMargin(36, 0, 0, 0) : FMargin(0))[ List ];
 	}
 
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(TEXT("CHEATS"), 40, ScrapStyle::Orange) ]
+	return Frame(TEXT("CHEATS"), Line(TEXT("This run does not count towards your stats.")), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
 			Panel(SNew(SVerticalBox)
@@ -1261,14 +1362,11 @@ TSharedRef<SWidget> SScrapRoot::BuildCheats()
 					+ SHorizontalBox::Slot().FillWidth(1)[ Levels ]
 				], 860, 14)
 		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[ Panel(Columns, 860, 16) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14)[ Label(TEXT("Infinite ammo makes every weapon fire as fast as it can. Levels start right away, with everything you own.\nClick a number to type your own, then press Enter. Changing your clanker level gives no upgrades. This run does not count towards your stats."), 14, Soft, false) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-		[
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)[ Panel(Columns, 860, 16) ],
+		TEXT("Infinite ammo makes every weapon fire as fast as it can. Levels start right away, with everything you own.\nClick a number to type your own, then press Enter. Changing your clanker level gives no upgrades."),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Undo stat changes"), false, [this, Game]() { if (Game.IsValid()) Game->UndoStatCheats(); Rebuild(); }, true, 18, 260) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Done"), true, [this]() { ClosePage(); }, true, 20, 240) ]
-		],
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Done"), true, [this]() { ClosePage(); }, true, 20, 240) ],
 		0.82f);
 }
 
@@ -1283,27 +1381,22 @@ TSharedRef<SWidget> SScrapRoot::BuildEnd(bool bWon)
 	const TSharedRef<SHorizontalBox> Choices = SNew(SHorizontalBox);
 	if (bWon) Choices->AddSlot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("Continue to endless  (%s)"), *Hint(TEXT("C"), TEXT("X"))), true, [Game]() { if (Game.IsValid()) Game->ContinueToEndless(); }, true, 20, 420, TEXT("Endless")) ];
 	else if (!bEndless) Choices->AddSlot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("Restart level and continue  (%s)"), *Hint(TEXT("C"), TEXT("X"))), false, [this]() { AskContinue(); }, true, 20, 420, TEXT("Continue")) ];
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(bWon ? TEXT("STILL TICKING") : TEXT("SCRAPPED"), 80, bWon ? ScrapStyle::Gold : ScrapStyle::Red) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 12)[ Label(bWon ? (!Game->GetBoss() ? FString() : Game->WasBossKilled() ? Game->GetBoss()->Outro : FString::Printf(TEXT("You outlasted %s."), *Game->GetBoss()->DisplayName)) + TEXT(" ") + Game->GetMap().DisplayName + TEXT(" is yours.") : !bEndless ? Game->GetMap().DisplayName + TEXT(" keeps what it breaks.") : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("You lasted ") : TEXT("You won, then lasted another ")) + Lasted + (Game->GetMode() == EScrapMode::NeverEnding ? TEXT(" in Never Ending mode.") : TEXT(" in endless.")), 20, ScrapStyle::Cream, false) ]
+	return Frame(bWon ? TEXT("STILL TICKING") : TEXT("SCRAPPED"), Line(bWon ? (!Game->GetBoss() ? FString() : Game->WasBossKilled() ? Game->GetBoss()->Outro : FString::Printf(TEXT("You outlasted %s."), *Game->GetBoss()->DisplayName)) + TEXT(" ") + Game->GetMap().DisplayName + TEXT(" is yours.") : !bEndless ? Game->GetMap().DisplayName + TEXT(" keeps what it breaks.") : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("You lasted ") : TEXT("You won, then lasted another ")) + Lasted + (Game->GetMode() == EScrapMode::NeverEnding ? TEXT(" in Never Ending mode.") : TEXT(" in endless.")), 20), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(!Game->GetKilledBy().IsEmpty() && !bWon ? TEXT("Scrapped by: ") + Game->GetKilledBy() : bWon && Game->IsNewBadge() ? FString::Printf(TEXT("New win badge: %s on %s"), *Run.GetCharacter().DisplayName, *Game->GetLevel().DisplayName) : FString(TEXT(" ")), 18, ScrapStyle::Gold) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(Game->IsNewBest() && bEndless ? FString(TEXT("New longest time!")) : Game->IsNewBest() ? FString::Printf(TEXT("New best for %s"), *Run.GetCharacter().DisplayName) : Game->CountsForStats() ? FString(TEXT(" ")) : FString(Game->IsWatching() ? TEXT("A bot played, so this run does not count towards your stats") : Game->HasCheats() ? TEXT("Cheats were on, so this run does not count towards your stats") : TEXT("You continued after losing, so this no longer counts towards your stats")), 18, ScrapStyle::Teal) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(Summary, 17) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 26)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 0)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ BuildStats(true) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ BuildItems() ]
-		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-		[
+		],
+		bWon ? FString(Game->CountsForStats() ? TEXT("Your win is already saved. ") : TEXT("")) + TEXT("Endless is one last fight with no shops, and it lasts until you do.") + (UScrapBalance::Get().DifficultyLevels.IsValidIndex(Game->GetLevelIndex() + 1) ? FString::Printf(TEXT("\nReady for more? Try difficulty %d, %s."), Game->GetLevelIndex() + 2, *UScrapBalance::Get().DifficultyLevels[Game->GetLevelIndex() + 1].DisplayName) : FString(TEXT("\nThat was the hardest difficulty there is."))) : bEndless || !Game->CountsForStats() ? FString(TEXT(" ")) : FString(TEXT("If you continue, the rest of this run does not count towards your stats.")),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Main menu"), false, [Game]() { if (Game.IsValid()) Game->GoToMainMenu(); }, true, 20, 260) ]
 			+ SHorizontalBox::Slot().AutoWidth()[ Choices ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("New run  (%s)"), *Hint(TEXT("Enter"), TEXT("A"))), true, [Game]() { if (Game.IsValid()) Game->StartRun(); }, true, 20, 320, TEXT("New run")) ]
-		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14, 0, 0)[ Label(bWon ? FString(Game->CountsForStats() ? TEXT("Your win is already saved. ") : TEXT("")) + TEXT("Endless is one last fight with no shops, and it lasts until you do.") + (UScrapBalance::Get().DifficultyLevels.IsValidIndex(Game->GetLevelIndex() + 1) ? FString::Printf(TEXT("\nReady for more? Try difficulty %d, %s."), Game->GetLevelIndex() + 2, *UScrapBalance::Get().DifficultyLevels[Game->GetLevelIndex() + 1].DisplayName) : FString(TEXT("\nThat was the hardest difficulty there is."))) : bEndless || !Game->CountsForStats() ? FString(TEXT(" ")) : FString(TEXT("If you continue, the rest of this run does not count towards your stats.")), 14, Soft, false) ],
-		0.7f);
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("New run  (%s)"), *Hint(TEXT("Enter"), TEXT("A"))), true, [Game]() { if (Game.IsValid()) Game->StartRun(); }, true, 20, 320, TEXT("New run")) ],
+		0.7f, bWon ? ScrapStyle::Gold : ScrapStyle::Red);
 }
 
 void SScrapRoot::Buy(int32 Index)
@@ -1452,7 +1545,7 @@ TSharedRef<SWidget> SScrapRoot::BuildItems() const
 	}
 	return Panel(SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 5)[ Label(TEXT("Items"), 15) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).MaxDesiredHeight(118)[ SNew(SScrollBox) + SScrollBox::Slot().HAlign(HAlign_Center)[ Label(Owned.IsEmpty() ? TEXT("Nothing yet") : Owned, 12, Soft, false, 285.f) ] ] ], 320);
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(118)[ SNew(SScrollBox) + SScrollBox::Slot().HAlign(HAlign_Center)[ Label(Owned.IsEmpty() ? TEXT("Nothing yet") : Owned, 12, Soft, false, 285.f) ] ] ], 320);
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildGuns()
@@ -1502,31 +1595,28 @@ TSharedRef<SWidget> SScrapRoot::BuildShop()
 	if (bNever) Sub = TEXT("Never Ending mode. This is your only shop, so spend it all.");
 	if (Game->GetSalvagePaid() > 0) Sub += FString::Printf(TEXT("        Salvage paid %d bolts"), Game->GetSalvagePaid());
 
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Sub, 18, ScrapStyle::Cream, false) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(TEXT("SALVAGE SHOP"), 42, ScrapStyle::Orange) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-		[
+	return Frame(TEXT("SALVAGE SHOP"),
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[ Picture(TEXT("Stat_Salvage"), 38) ]
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Game->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), 28, ScrapStyle::Gold) ]
-		]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[ Picture(TEXT("Stat_Salvage"), 34) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Game->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), 24, ScrapStyle::Gold) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(40, 0, 0, 0)[ Label(Sub, 17, ScrapStyle::Cream, false) ],
+		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(Notice.IsEmpty() ? TEXT(" ") : Notice, 16, ScrapStyle::Orange, false) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Cards ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 16, 0, 0)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[ BuildGuns() ]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[ SNew(SBox).MaxDesiredHeight(318)[ Fit(BuildGuns(), VAlign_Top) ] ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[ BuildStats(true) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ MakeButton(FString::Printf(TEXT("Reroll  %s  (%s)"), Run.GetRerollCost() > 0 ? *FString::FromInt(Run.GetRerollCost()) : TEXT("free"), *Hint(TEXT("R"), TEXT("X"))), Run.IsShelfEmpty(), [this]() { Reroll(); }, Run.Bolts >= Run.GetRerollCost(), 18, 320, TEXT("Reroll")) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + FString::Printf(TEXT("  (%s)"), *Hint(TEXT("Enter"), TEXT("Menu"))), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round")) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + FString::Printf(TEXT("  (%s)"), *Hint(TEXT("Enter"), TEXT("View"))), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round")) ]
 				+ SVerticalBox::Slot().AutoHeight()[ BuildItems() ]
 			]
 		],
-		0.82f);
+		FString(), SNullWidget::NullWidget, 0.82f);
 }
 
 void SScrapRoot::SetMode(EScrapMode Mode)
@@ -1551,12 +1641,10 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 	const bool bPad = Controller->IsUsingPad();
 	// There is nothing to spend bolts on once the shops are gone.
 	const FString Bin = GetGame()->IsEndless() ? FString(TEXT("Leave it")) : FString::Printf(TEXT("Recycle  +%d bolts"), Run.GetRecycleValue());
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(TEXT("MYSTERY BOX"), 42, FLinearColor(0.8f, 0.5f, 1.f)) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 22)[ Label(Run.PendingBoxes > 1 ? FString::Printf(TEXT("Rescued from a data center.  %d more to open."), Run.PendingBoxes - 1) : FString(TEXT("Rescued from a data center.  It is free.")), 20, ScrapStyle::Cream, false) ]
+	return Frame(TEXT("MYSTERY BOX"), Line(Run.PendingBoxes > 1 ? FString::Printf(TEXT("Rescued from a data center.  %d more to open."), Run.PendingBoxes - 1) : FString(TEXT("Rescued from a data center.  It is free.")), 20), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
-			SNew(SBox).WidthOverride(420)
+			SNew(SBox).WidthOverride(420).HeightOverride(452)
 			[
 				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(I->Tier)).Padding(18)
 				[
@@ -1564,7 +1652,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(UScrapRun::RarityName(I->Tier) + FString(TEXT(" item")) + (Have > 0 ? FString::Printf(TEXT("  (have %d)"), Have) : FString()), 16, Shade) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Label(I->DisplayName, 28, ScrapStyle::Cream, true, 370.f) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Picture(ItemPicture(*I), 88) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10)[ Label(UScrapRun::DescribeItem(*I), 20, ScrapStyle::Cream, true, 370.f) ]
+					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(UScrapRun::DescribeItem(*I), 20, ScrapStyle::Cream, true, 370.f), VAlign_Center) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(I->Description, 14, Soft, false, 370.f) ]
 					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(bPad ? Bin : Bin + TEXT("  (2)"), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
@@ -1572,7 +1660,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 24, 0, 0)[ BuildStats(true) ],
-		0.75f);
+		FString(), SNullWidget::NullWidget, 0.75f, FLinearColor(0.8f, 0.5f, 1.f));
 }
 
 void SScrapRoot::PickLevelUp(int32 Index)
@@ -1604,12 +1692,10 @@ TSharedRef<SWidget> SScrapRoot::BuildLevelUp()
 			]
 		];
 	}
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(TEXT("LEVEL UP"), 56, ScrapStyle::Green) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 22)[ Label(FString::Printf(TEXT("Level %d.  Pick one.%s"), Run.Level - Run.PendingLevels + 1, Run.PendingLevels > 1 ? *FString::Printf(TEXT("  %d more to go."), Run.PendingLevels - 1) : TEXT("")), 20, ScrapStyle::Cream, false) ]
+	return Frame(TEXT("LEVEL UP"), Line(FString::Printf(TEXT("Level %d.  Pick one.%s"), Run.Level - Run.PendingLevels + 1, Run.PendingLevels > 1 ? *FString::Printf(TEXT("  %d more to go."), Run.PendingLevels - 1) : TEXT("")), 20), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Cards ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 24, 0, 0)[ BuildStats(true) ],
-		0.75f);
+		FString(), SNullWidget::NullWidget, 0.75f, ScrapStyle::Green);
 }
 
 void SScrapRoot::CaptureKey(const FKey& Key)
@@ -1655,23 +1741,17 @@ TSharedRef<SWidget> SScrapRoot::BuildKeys()
 	for (const ScrapKeys::FAction& A : ScrapKeys::All())
 		Row(Label(A.Label, 17, ScrapStyle::Cream, false), [&](int32 i) -> TSharedRef<SWidget>
 		{
-			if (i >= 2 && A.bStick) return i == 2 ? TSharedRef<SWidget>(Label(TEXT("Left stick"), 15, Soft, false)) : SNullWidget::NullWidget;
+			if (i == 2 && A.bStick) return Label(TEXT("Left stick  (always)"), 15, Soft, false);
 			if (ScrapKeys::IsFixed(A.Id, i)) return Label(ScrapKeys::Name(ScrapKeys::Get(A.Id, i)) + TEXT("  (always)"), 15, Soft, false);
 			const bool bWaiting = KeyAction == A.Id && KeySlot == i;
 			return MakeButton(bWaiting ? FString(i >= 2 ? TEXT("Press a button") : TEXT("Press a key")) : ScrapKeys::Name(ScrapKeys::Get(A.Id, i)), bWaiting,
 				[this, Id = A.Id, i]() { KeyAction = Id; KeySlot = i; KeyNote.Reset(); Rebuild(); }, true, 15, 200, FString::Printf(TEXT("%s %d"), *A.Id.ToString(), i + 1));
 		});
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 14)[ Label(TEXT("CONTROLS"), 46, ScrapStyle::Orange) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Panel(Rows, 1130, 24) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 12, 0, 0)[ Label(KeyNote.IsEmpty() ? TEXT(" ") : KeyNote, 17, ScrapStyle::Gold) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 12)[ Label(TEXT("Click a control, then press what you want to use. Esc cancels, and Delete empties a spare. Aiming always uses the mouse and right stick."), 14, Soft, false) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-		[
+	return Frame(TEXT("CONTROLS"), Label(KeyNote.IsEmpty() ? FString(TEXT(" ")) : KeyNote, 17, ScrapStyle::Gold), Panel(Rows, 1130, 24),
+		TEXT("Click a control, then press what you want to use. Esc cancels, and Delete empties a spare. Aiming always uses the mouse and right stick."),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Reset controls"), false, [this]() { ScrapKeys::Reset(); KeyAction = NAME_None; KeyNote = TEXT("Controls are back to normal."); if (Controller.IsValid()) Controller->ApplyKeys(); Rebuild(); }, true, 18, 240) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Done"), true, [this]() { ClosePage(); }, true, 20, 240) ]
-		],
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Done"), true, [this]() { ClosePage(); }, true, 20, 240) ],
 		0.85f);
 }
 
@@ -1733,11 +1813,8 @@ TSharedRef<SWidget> SScrapRoot::BuildAchievements()
 		Tabs->AddSlot().AutoWidth().Padding(5, 0)[ MakeButton(AwardTabs[i], i == AwardTab, [this, i]() { TurnAwardTab(i - AwardTab); }, true, 18, 230, AwardButton(i)) ];
 	const TSharedRef<SWidget> Body = AwardTab == 0 ? BuildAwards() : AwardTab == 1 ? BuildBadges() : AwardTab == 2 ? BuildRecords() : BuildLifetime();
 	const FString Note = AwardTab == 0 ? FString::Printf(TEXT("%d of %d completed.  "), Save.NumCompleted(), UScrapBalance::Get().Achievements.Num()) : FString();
-	return Dim(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 14)[ Tabs ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Body ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10)[ Label(Note + TEXT("Runs with cheats, or continued after losing, are not counted."), 14, Soft, false) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ MakeButton(TEXT("Close"), true, [this]() { ClosePage(); }, true, 20, 260) ],
+	return Frame(AwardTab == 3 ? TEXT("STATS") : TEXT("ACHIEVEMENTS"), Tabs, SNew(SBox).HeightOverride(BodyHeight)[ Body ], Note + TEXT("Runs with cheats, or continued after losing, are not counted."),
+		MakeButton(TEXT("Close"), true, [this]() { ClosePage(); }, true, 20, 260),
 		0.88f);
 }
 
@@ -1779,7 +1856,7 @@ TSharedRef<SWidget> SScrapRoot::BuildAwards()
 		];
 		++Count;
 	}
-	return SNew(SBox).HeightOverride(620)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Grid ] ];
+	return SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Grid ];
 }
 
 /** A row for each clanker and a column for each difficulty. */
@@ -1810,7 +1887,7 @@ TSharedRef<SWidget> SScrapRoot::BuildBadges()
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(FString::Printf(TEXT("Win a 20 round run to earn that clanker's badge.  %.0f of %d earned."), Save.Progress("Badges"), B.Characters.Num() * B.DifficultyLevels.Num() * B.Maps.Num()), 16, ScrapStyle::Cream, false) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Places ]
-		+ SVerticalBox::Slot().AutoHeight()[ Panel(Table, 1040, 18) ];
+		+ SVerticalBox::Slot().FillHeight(1).HAlign(HAlign_Center)[ SAssignNew(HelpList, SScrollBox) + SScrollBox::Slot()[ Panel(Table, 1040, 14) ] ];
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildLifetime()
@@ -1830,7 +1907,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLifetime()
 			List->AddSlot().AutoHeight().Padding(0, 2)[ SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Left)[ Label(L.Key, 15, Soft, false) ]
 				+ SHorizontalBox::Slot().AutoWidth()[ Label(L.Value, 15) ] ];
-		Grid->AddSlot(Count % 3, Count / 3)[ SNew(SBox).HeightOverride(306)[ Panel(List, 400, 16) ] ];
+		Grid->AddSlot(Count % 3, Count / 3)[ SNew(SBox).HeightOverride(304)[ Panel(List, 400, 16) ] ];
 		++Count;
 	};
 	const double Runs = Save.Progress("Runs"), Wins = Save.Progress("Wins"), Seconds = Save.GetTotal("Seconds");
@@ -1872,7 +1949,7 @@ TSharedRef<SWidget> SScrapRoot::BuildRecords()
 
 	auto Tab = [this](const TSharedRef<SHorizontalBox>& Bar, const FString& Text, bool bOn, TFunction<void()> Pick)
 	{
-		Bar->AddSlot().AutoWidth().Padding(5, 0)[ MakeButton(Text, bOn, [this, Pick]() { Pick(); Rebuild(); }, true, 16, 190, TEXT("Record ") + Text) ];
+		Bar->AddSlot().AutoWidth().Padding(5, 0)[ MakeButton(Text, bOn, [this, Pick]() { Pick(); Rebuild(); }, true, 15, 160, TEXT("Record ") + Text) ];
 	};
 	const TSharedRef<SHorizontalBox> Modes = SNew(SHorizontalBox), Views = SNew(SHorizontalBox), Levels = SNew(SHorizontalBox);
 	Tab(Modes, TEXT("20 rounds"), !bNever, [this]() { RecordMode = EScrapMode::Rounds; });
@@ -1940,13 +2017,20 @@ TSharedRef<SWidget> SScrapRoot::BuildRecords()
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 26, 0)[ Modes ]
 			+ SHorizontalBox::Slot().AutoWidth()[ Views ]
 		]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Places ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Levels ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4)[ Tiles ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)
 		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 20, 0)[ Places ]
+			+ SHorizontalBox::Slot().AutoWidth()[ Levels ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 4)[ Tiles ]
+		+ SVerticalBox::Slot().FillHeight(1).HAlign(HAlign_Center)
+		[
+			SAssignNew(HelpList, SScrollBox) + SScrollBox::Slot()
+			[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(6, 0)[ Panel(Table(TEXT("Best runs"), Top, { 130, 150, 80, 110, 90 }, TEXT("Finish a run to see it here.")), 600, 10) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(6, 0)[ Panel(Table(TEXT("Each clanker"), Each, { 150, bNever ? 200.f : 130.f, 90, 120 }, TEXT("")), 550, 10) ]
+			]
 		];
 }

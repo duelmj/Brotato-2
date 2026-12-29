@@ -18,6 +18,7 @@
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapKeys.h"
+#include "ScrapPad.h"
 #include "ScrapPlayer.h"
 #include "ScrapSave.h"
 #include "UI/SScrapRoot.h"
@@ -100,6 +101,7 @@ void AScrapController::ApplyKeys()
 void AScrapController::BeginPlay()
 {
 	Super::BeginPlay();
+	ScrapPad::Start();
 	ApplySettings();
 	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFirstPerson(UScrapSave::Get().bStartFirstPerson);
 	if (GetWorld()->GetGameViewport())

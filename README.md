@@ -45,7 +45,7 @@ Open **Strategy Guide.html** for the best plans for each clanker and difficulty,
 
 | Keyboard and mouse | Xbox controller | Action |
 |---|---|---|
-| WASD | Left stick | Move |
+| WASD | Left stick or d-pad | Move |
 | Mouse | Right stick | Aim in first person (guns aim and fire themselves overhead) |
 | Shift | X | Turn auto-fire on or off in first person |
 | Hold left click | Hold RT | Fire when auto-fire is off |
@@ -55,7 +55,7 @@ Open **Strategy Guide.html** for the best plans for each clanker and difficulty,
 
 These are the normal controls. You can change them all under Settings, Change controls.
 
-In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. In the shop, X rerolls, Y combines and Menu starts the next round.
+In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. In the shop, X rerolls, Y combines and View starts the next round. Menu (Esc on the keyboard) pauses everywhere, the shop and level ups included.
 
 You choose the map first, then the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, upgrade, special and enemy.
 

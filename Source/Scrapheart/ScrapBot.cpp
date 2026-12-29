@@ -18,6 +18,7 @@
 #include "ScrapController.h"
 #include "ScrapGameMode.h"
 #include "ScrapKeys.h"
+#include "ScrapPad.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
@@ -111,6 +112,8 @@ void AScrapBot::Tap(const FKey& Key) { Hold(Key, true); Hold(Key, false); }
 bool AScrapBot::Click(const FString& Label)
 {
 	const TSharedPtr<SWidget> Button = PC->GetInterface() ? PC->GetInterface()->FindButton(Label) : nullptr;
+	const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("ScrapBotClicks"));
+	if (bTrace) UE_LOG(LogScrap, Display, TEXT("BOT looks for %s: %s, %s"), *Label, Button ? *Button->GetCachedGeometry().ToString() : TEXT("no such button"), *PC->GetInterface()->GetSelected());
 	if (!Button) return false;
 	const FGeometry& Geo = Button->GetCachedGeometry();
 	if (Geo.GetLocalSize().IsNearlyZero()) return false; // never drawn, as when running without graphics
@@ -120,6 +123,8 @@ bool AScrapBot::Click(const FString& Label)
 	const FPointerEvent Up(0, At, At, {}, EKeys::LeftMouseButton, 0, FModifierKeysState());
 	App.ProcessMouseMoveEvent(FPointerEvent(0, At, At - FVector2D(3, 3), {}, EKeys::Invalid, 0, FModifierKeysState()));
 	App.ProcessMouseButtonDownEvent(nullptr, Down);
+	if (FParse::Param(FCommandLine::Get(), TEXT("ScrapBotClicks")))
+		UE_LOG(LogScrap, Display, TEXT("BOT click %s at %.0f, %.0f: %s"), *Label, At.X, At.Y, *App.LocateWindowUnderMouse(At, App.GetInteractiveTopLevelWindows(), false).ToString());
 	App.ProcessMouseButtonUpEvent(Up);
 	return true;
 }
@@ -596,11 +601,21 @@ void AScrapBot::TickMenus()
 /** Takes the first choice, and checks that the fight really waits. */
 void AScrapBot::TickLevelUp()
 {
-	if (Step == 0) { TimeAtLevelUp = Game->GetEndlessTime(); ++Step; Check(PC->IsPaused() || LevelsPicked > 0, TEXT("a level up stops the clock")); }
+	if (Step == 0) { TimeAtLevelUp = Game->GetEndlessTime(); ++Step; Check(PC->IsPaused() || LevelsPicked > 0, TEXT("a level up stops the clock"));
+	}
 	if (!PC->IsPaused()) Check(false, TEXT("the game stays paused while picking"));
 	if (StepTime < (bTour ? 1.5f : 0.05f)) return;
 	if (bTour && Step == 1) { Shot(Game->IsEndless() ? TEXT("10_levelup_endless") : TEXT("10_levelup")); Step = 2; StepTime = 0.f; return; }
 	StepTime = 0.f;
+	if (LevelsPicked == 0 && !bPausedLevelUp)
+	{
+		bPausedLevelUp = true;
+		Tap(EKeys::Escape);
+		Check(PC->IsPauseMenuOpen(), TEXT("Escape pauses the level up screen"));
+		Tap(EKeys::Escape);
+		Check(!PC->IsPauseMenuOpen() && PC->IsPaused() && Game->GetPhase() == EScrapPhase::LevelUp, TEXT("and goes back to it"));
+		return;
+	}
 	if (Run->LevelChoices.Num() != 3) { Check(false, TEXT("three choices are offered")); return; }
 	int32 Pick = 0;
 	auto Gain = [this](int32 i) { const FScrapStatMod& M = Run->LevelChoices[i].Mod; return WorthOfStat(*Run, M.Stat, M.Amount, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())); };
@@ -682,6 +697,11 @@ void AScrapBot::TickTourShop()
 		const int32 Cost = Run->GetRerollCost(), Had = Run->Bolts;
 		Tap(EKeys::Gamepad_FaceButton_Left);
 		Check(Run->Bolts == Had - Cost, TEXT("X rerolls"));
+		const TArray<FScrapOffer> Shelf = Run->Offers;
+		Tap(EKeys::Escape);
+		Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses the shop"));
+		Tap(EKeys::Escape);
+		Check(!PC->IsPauseMenuOpen() && !PC->IsPaused() && Game->GetPhase() == EScrapPhase::Shop && Run->Offers.Num() == Shelf.Num() && Run->Offers[0].Id == Shelf[0].Id, TEXT("and the shop is the same after"));
 		break;
 	}
 	case 11: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
@@ -810,14 +830,18 @@ bool AScrapBot::PlayPauseMenu()
 	case 35: if (bTour) Shot(TEXT("09_help_sets")); break;
 	case 37: if (bTour) Check(Click(TEXT("Evil clankers")), TEXT("Help shows evil clankers")); break;
 	case 39: if (bTour) Shot(TEXT("09_help_enemies")); break;
+	case 40: if (bTour) Check(Click(TEXT("Clankers")), TEXT("Help shows the playable clankers")); break;
+	case 42: if (bTour) Shot(TEXT("09_help_clankers")); break;
+	case 44: if (bTour) Check(Click(TEXT("Strategy guide")), TEXT("Help shows the strategy guide")); break;
+	case 46: if (bTour) Shot(TEXT("09_help_guide")); break;
 	// The last Rare items are the ones whose text depends on the build.
-	case 41: if (bTour) Check(Click(TEXT("Items")), TEXT("Help goes back to items")); break;
-	case 43: if (bTour) UI->SetRarity(3); break;
-	case 45: if (bTour) UI->ScrollHelp(100000.f); break;
-	case 47: if (bTour) Shot(TEXT("09_help_rare")); break;
-	case 49: if (bTour) { UI->SetRarity(0); Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
-	case 51: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
-	case 55: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
+	case 47: if (bTour) Check(Click(TEXT("Items")), TEXT("Help goes back to items")); break;
+	case 48: if (bTour) UI->SetRarity(3); break;
+	case 50: if (bTour) UI->ScrollHelp(100000.f); break;
+	case 51: if (bTour) Shot(TEXT("09_help_rare")); break;
+	case 53: if (bTour) { UI->SetRarity(0); Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
+	case 54: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
+	case 56: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
 	case 57: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::CheatWarning, TEXT("Cheats asks first")); break;
 	case 58: if (bTour) Shot(TEXT("08_cheat_warning")); break;
 	case 59: if (bTour) Check(Click(TEXT("Cancel")) && UI->GetPage() == EScrapPage::None && Game->CountsForStats(), TEXT("saying no keeps the run normal")); break;
@@ -1151,7 +1175,7 @@ void AScrapBot::Play(float Dt)
 	}
 
 	// The same with a controller, and the auto-fire switch.
-	if (bFirst && LookStep >= 6 && PadStep < 22 && ViewTimer > 1.f)
+	if (bFirst && LookStep >= 6 && PadStep < 34 && ViewTimer > 1.f)
 	{
 		auto Stick = [this](const FKey& Axis, float Amount) { PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64())); };
 		const bool bAuto = UScrapSave::Get().bAutoFire;
@@ -1178,6 +1202,21 @@ void AScrapBot::Play(float Dt)
 		case 17: Check(!bAuto, TEXT("a changed key works in the game")); ScrapKeys::Reset(); PC->ApplyKeys(); break;
 		case 19: Tap(EKeys::LeftShift); break;
 		case 21: Check(bAuto, TEXT("the normal key works again after a reset")); break;
+		// The D-pad, sent the way a Bluetooth controller sends it.
+		case 22: ReleaseAll(); PadFrom = Me; // fall through
+		case 23: case 24: case 25: case 26:
+		{
+			ScrapPad::FState S;
+			S.Buttons[ScrapPad::Up] = true;
+			ScrapPad::Feed(S);
+			if (!bTour) Hold(EKeys::Gamepad_DPad_Up, true); // without graphics the engine drops button presses
+			break;
+		}
+		case 27: ScrapPad::Feed(ScrapPad::FState()); ReleaseAll(); break;
+		case 28: Check(PC->IsUsingPad() && FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the D-pad moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); PadFrom = Me; // fall through
+		case 29: case 30: case 31: { ScrapPad::FState S; S.LX = 1.f; ScrapPad::Feed(S); break; }
+		case 32: ScrapPad::Feed(ScrapPad::FState()); break;
+		case 33: PadDoneAt = PhaseTime; Check(FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the direct route's left stick moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); break;
 		default: break;
 		}
 		return;
@@ -1185,7 +1224,7 @@ void AScrapBot::Play(float Dt)
 
 	// Held keys must really move the robot, in every round.
 	if (Player->GetVelocity().Size2D() > 200.f) MovedInRound = Game->GetRound();
-	if (PhaseTime > (bTour ? 14.f : 9.f) && MoveCheckedRound != Game->GetRound())
+	if (PhaseTime > FMath::Max(bTour ? 14.f : 9.f, MoveCheckedRound == 0 ? PadDoneAt + 4.f : 0.f) && MoveCheckedRound != Game->GetRound())
 	{
 		MoveCheckedRound = Game->GetRound();
 		if (MovedInRound != MoveCheckedRound) Check(false, FString::Printf(TEXT("keys move the clanker in round %d"), MoveCheckedRound));
