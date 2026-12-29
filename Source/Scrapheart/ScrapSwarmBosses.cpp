@@ -74,7 +74,7 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 	case Whirl:
 	{
 		E.Charge = 1.f;
-		const float Wall = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E) * 0.8f - 2.f;
+		const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
 		const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
 		if (bX || bY)
 		{
@@ -234,7 +234,7 @@ void AScrapSwarm::ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, co
 			const int32 Leaps = E.Count;
 			Go(E, Leap);
 			E.Count = Leaps;
-			const float Wall = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E);
+			const float Wall = Game->GetArenaHalf() - RadiusOf(E);
 			E.Aim = Player->GetActorLocation() * FVector(1, 1, 0);
 			E.Aim.X = FMath::Clamp(E.Aim.X, -Wall, Wall);
 			E.Aim.Y = FMath::Clamp(E.Aim.Y, -Wall, Wall);
@@ -341,7 +341,7 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 	case Briefcase:
 		E.Yaw = E.Aim.Rotation().Yaw;
 		E.Vel = E.Aim * 1450.f;
-		if (E.StateTime > 0.8f || FMath::Max(FMath::Abs(E.Pos.X), FMath::Abs(E.Pos.Y)) > UScrapBalance::Get().ArenaHalfSize - RadiusOf(E))
+		if (E.StateTime > 0.8f || FMath::Max(FMath::Abs(E.Pos.X), FMath::Abs(E.Pos.Y)) > Game->GetArenaHalf() - RadiusOf(E))
 		{
 			const int32 Swings = E.Count + 1;
 			Go(E, Swings <= Part ? Wind : Walk);
@@ -371,7 +371,7 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 					if ((X + Y + E.Count + E.Pattern) & 1)
 					{
 						const FVector Spot(X * Tile, Y * Tile, 0);
-						if (FMath::Max(FMath::Abs(Spot.X), FMath::Abs(Spot.Y)) < UScrapBalance::Get().ArenaHalfSize) AddBlast(Spot, 195.f, E.Damage * 0.85f, 1.15f, true);
+						if (FMath::Max(FMath::Abs(Spot.X), FMath::Abs(Spot.Y)) < Game->GetArenaHalf()) AddBlast(Spot, 195.f, E.Damage * 0.85f, 1.15f, true);
 					}
 			E.Lunge = 1.f;
 		}
@@ -391,7 +391,7 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.6f);
 		if (E.StateTime < 0.6f) break;
 		{
-			const float Wall = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E) - 40.f;
+			const float Wall = Game->GetArenaHalf() - RadiusOf(E) - 40.f;
 			const FVector Me = Player->GetActorLocation() * FVector(1, 1, 0);
 			AddBlast(E.Pos, D.BlastRadius * 1.2f, E.Damage * 0.9f, 0.9f, true);
 			Puff(EnemyCenter(E), 14, 420.f, 170.f);

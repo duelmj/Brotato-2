@@ -96,6 +96,24 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Bandits") int32 BanditFromRound = 2;
 	UPROPERTY(config, EditAnywhere, Category = "Bandits") float BanditBoltsPerRound = 1.5f;
 
+	/** Enemy Damage never goes below this share of normal. */
+	UPROPERTY(config, EditAnywhere, Category = "Player") float EnemyDamageFloor = 0.25f;
+
+	/** Data centers: how many a round, and what is inside. */
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") FName DataCenterEnemy = "DataCenter";
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") float DataCentersPerRound = 3.f;
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") int32 DataCentersAtOnce = 6;
+	/** Seconds between them once the clock counts up. */
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") float DataCenterEndlessSeconds = 22.f;
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") float DataCenterBoltsPerRound = 0.35f;
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") float DataCenterBoxChance = 0.12f;
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") float DataCenterRepairChance = 0.3f;
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") int32 ServerTurretsMax = 8;
+	/** Share of an item's shop price paid for recycling it. */
+	UPROPERTY(config, EditAnywhere, Category = "Data centers") float RecycleFraction = 0.4f;
+	/** Real enemies, without the scenery. */
+	int32 CountEnemyKinds() const { int32 N = 0; for (const FScrapEnemyDef& E : Enemies) N += !E.IsProp(); return N; }
+
 	/** Damage in round 1, and what each round adds. */
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryDamage = 6.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryDamagePerRound = 2.f;

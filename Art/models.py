@@ -2114,6 +2114,169 @@ def Char_Cooper(m):  # welding goggles, straw hat, tool belt and a sack of feed
     m.ring((-42, 0, 88), 11, 3, 5, RED, seg=12)
 
 
+# ------------------------------------------------------------------ data centers, mystery boxes and two more clankers
+
+
+@model()
+def DataCenterBody(m):  # two server racks on a slab, 44 wide each way and 118 tall
+    m.box((0, 0, 4), (86, 86, 8), DARK, bevel=2)
+    for s in SIDES:
+        m.box((0, s * 20, 56), (62, 37, 98), PAINT, bevel=3)
+        m.box((31, s * 20, 56), (4, 31, 90), BLACK, bevel=1)
+        for i in range(6):
+            m.box((33, s * 20, 20 + 14.5 * i), (4, 28, 9), STEEL if i % 2 else DARK, bevel=1)
+            m.box((35.5, s * 20 - 8, 20 + 14.5 * i), (2, 6, 3), EYE, bevel=0)
+            m.box((35.5, s * 20 + 6, 20 + 14.5 * i), (2, 10, 2), PAINT_DARK, bevel=0)
+        m.box((0, s * 40, 56), (40, 3, 60), PAINT_DARK, bevel=1)
+    m.box((-6, 0, 109), (44, 58, 10), DARK, bevel=2)          # cooling unit
+    for s in SIDES:
+        m.ring((-6, s * 14, 115), 12, 2.5, 4, STEEL, seg=14)
+        for a in range(3):
+            m.box((-6, s * 14, 115), (20, 4, 1.5), STEEL, rot=(0, 0, 60 * a), bevel=0)
+    for s in SIDES:
+        m.pipe([(-32, s * 14, 90), (-42, s * 18, 60), (-40, s * 24, 8)], 3, HOT if s > 0 else CYAN, seg=6)
+    m.pipe([(-20, 0, 113), (-20, 0, 136)], 1.5, STEEL, seg=5)
+    m.ball((-20, 0, 137), 6, HOT, seg=8, rings=6)
+
+
+@model(ground=False)
+def MysteryBox(m):  # a crate nobody labelled, except with a question mark
+    lilac = Mat((0.32, 0.10, 0.55), wear=1.4)
+    m.box((0, 0, 24), (44, 44, 40), lilac, bevel=4)
+    m.box((0, 0, 44), (48, 48, 8), Mat((0.22, 0.06, 0.4), wear=1.4), bevel=3)
+    for s in SIDES:
+        m.box((0, s * 17, 25), (47, 5, 44), GOLD, bevel=1)
+    for a in range(4):
+        m.push((0, 0, 0), (0, 0, 90 * a))
+        m.pipe([(23.5, -6, 31), (23.5, -4, 36), (23.5, 3, 36), (23.5, 6, 31), (23.5, 1, 25), (23.5, 0, 20)], 2, WHITE, seg=6)
+        m.ball((23.5, 0, 14), 5, WHITE, seg=8, rings=6)
+        m.pop()
+    m.box((0, 0, 49), (14, 14, 4), GOLD, bevel=1)
+
+
+@model(ground=False)
+def Char_Acres(m):  # surveyor's cap, map tube, binoculars and boots for a long walk
+    khaki = Mat((0.42, 0.34, 0.16), wear=1.6)
+    m.lathe((-1, 0, 137), [(36, 0), (36, 5), (33, 16), (20, 24), (1, 26)], khaki, seg=20)
+    m.box((34, 0, 139), (30, 50, 4), khaki, rot=(-8, 0, 0), bevel=2)
+    m.ring((-1, 0, 140), 36.5, 2.5, 6, HAZARD, seg=20)
+    m.box((35, 0, 150), (3, 16, 12), HAZARD, rot=(-12, 0, 0), bevel=1)
+    m.push((-42, 0, 74), (28, 0, 0))                          # rolled maps
+    m.cyl((0, 0, 0), 11, 74, Mat((0.22, 0.10, 0.04), wear=1.6), seg=14)
+    m.cyl((0, 0, 42), 8, 14, CREAM, seg=12)
+    m.ring((0, 0, 30), 12, 2.5, 5, BRASS, seg=14)
+    m.ring((0, 0, -30), 12, 2.5, 5, BRASS, seg=14)
+    m.pop()
+    for s in SIDES:                                          # binoculars round the neck
+        m.cyl((44, s * 8, 74), 7, 20, DARK, "x", seg=12)
+        m.cyl((55, s * 8, 74), 8.5, 5, BRASS, "x", seg=12)
+        m.cyl((58, s * 8, 74), 6.5, 2, CYAN, "x", seg=12, bevel=0)
+        m.pipe([(40, s * 9, 80), (32, s * 24, 98), (0, s * 34, 108)], 1.6, DARK, seg=5)
+    m.ring((0, 0, 20), 41, 5, 10, Mat((0.22, 0.10, 0.04), wear=1.8), seg=20)
+
+
+@model(ground=False)
+def Char_Sardine(m):  # lives in a tin: peeled lid on top, key on the side, a label round the middle
+    tin = Mat((0.62, 0.64, 0.68), wear=1.2)
+    m.ring((0, 0, 135), 34, 3, 6, tin, seg=22)
+    m.box((-34, 0, 152), (4, 58, 38), tin, rot=(-24, 0, 0), bevel=2)
+    m.cyl((-44, 0, 173), 7, 56, tin, "y", seg=14)              # the lid, rolled back
+    m.pipe([(-44, 28, 173), (-44, 46, 173)], 2.5, STEEL, seg=6)
+    m.ring((-44, 52, 173), 9, 2.5, 4, STEEL, "x", seg=12)
+    m.ring((0, 0, 30), 42, 3, 5, tin, seg=22)
+    m.ring((0, 0, 92), 41, 3, 5, tin, seg=22)
+    fish = Mat((0.95, 0.62, 0.12), wear=1.0)
+    m.ball((-42, 0, 62), (8, 40, 20), fish, seg=12, rings=8)     # the brand
+    m.box((-42, 24, 62), (5, 12, 18), fish, rot=(0, 0, 0), bevel=2)
+    m.ball((-46, -11, 65), 4, BLACK, seg=8, rings=6)
+    for s in SIDES:
+        m.box((4, s * 43, 62), (30, 4, 26), RED, bevel=2)
+        m.box((4, s * 45, 62), (22, 2, 6), CREAM, bevel=0)
+
+
+def cross(m, at, size, thick, mat):
+    """An upright cross facing forward. size is its height."""
+    m.push(at)
+    m.box((0, 0, 0), (thick, thick * 1.15, size), mat, bevel=thick * 0.2)
+    m.box((0, 0, size * 0.18), (thick, size * 0.62, thick * 1.15), mat, bevel=thick * 0.2)
+    m.pop()
+
+
+@model(ground=False)
+def Char_Leo(m):  # a robot pope: tall mitre, white cape, gold stole and a staff with a cross
+    silk = Mat((0.88, 0.86, 0.80), wear=0.6)
+    gold = Mat((0.95, 0.62, 0.10), metal=0.6, wear=0.8)
+    m.ring((0, 0, 138), 34, 4, 9, gold, seg=22)
+    for x, tilt in ((13, 7), (-15, -7)):                       # the two peaks of the mitre
+        m.push((x, 0, 141), (tilt, 0, 0))
+        m.poly((0, 0, 24), [(-30, -24), (30, -24), (33, 4), (20, 26), (0, 46), (-20, 26), (-33, 4)], 9, silk, bevel=2)
+        m.pop()
+    m.push((18, 0, 141), (7, 0, 0))
+    m.box((2, 0, 24), (3, 7, 60), gold, bevel=1)
+    m.pop()
+    cross(m, (25, 0, 168), 26, 5, gold)
+    for s in SIDES:                                          # ribbons down the back
+        m.box((-34, s * 10, 112), (3, 11, 56), gold, rot=(6, 0, 0), bevel=1)
+    m.lathe((0, 0, 80), [(49, 0), (48, 6), (40, 18), (30, 26)], silk, seg=22)   # shoulder cape
+    m.ring((0, 0, 81), 49, 2.5, 4, gold, seg=22)
+    for s in SIDES:                                          # the stole, with a small cross on each end
+        m.box((41, s * 16, 56), (4, 13, 62), gold, bevel=1.5)
+        cross(m, (44, s * 16, 36), 14, 3, silk)
+    m.pipe([(22, 49, 4), (22, 49, 172)], 2.6, gold, seg=8)      # the staff
+    m.ball((22, 49, 172), 9, gold, seg=12, rings=8)
+    cross(m, (22, 49, 192), 34, 5, gold)
+
+
+@picture
+def Stat_EnemyDamage(m):  # a blunted claw behind a stop sign
+    red = Mat((0.80, 0.06, 0.04), wear=1.1)
+    m.poly((0, 0, 0), [(34 * cos(pi / 8 + pi * i / 4), 34 * sin(pi / 8 + pi * i / 4)) for i in range(8)], 8, WHITE, bevel=2)
+    m.poly((4, 0, 0), [(30 * cos(pi / 8 + pi * i / 4), 30 * sin(pi / 8 + pi * i / 4)) for i in range(8)], 6, red, bevel=1.5)
+    m.box((9, 0, 7), (4, 9, 26), WHITE, bevel=1)                 # an arrow pointing down
+    m.poly((9, 0, -11), [(-15, 6), (15, 6), (0, -12)], 4, WHITE, bevel=1)
+
+
+@picture
+def Stat_Cross(m):
+    gold = Mat((0.95, 0.62, 0.10), metal=0.5, wear=1.0)
+    cross(m, (0, 0, 0), 76, 13, Mat((0.30, 0.13, 0.05), wear=1.6))
+    cross(m, (5, 0, 0), 64, 6, gold)
+    m.ball((9, 0, 11.5), 11, HOT, seg=12, rings=8)
+
+
+@picture
+def Stat_DataCenters(m):  # a rack with a sold sign
+    m.box((0, 0, 0), (34, 44, 68), Mat((0.10, 0.22, 0.34), wear=1.3), bevel=3)
+    for i in range(4):
+        m.box((18, 0, -23 + 15 * i), (4, 36, 9), DARK, bevel=1)
+        m.box((21, -10, -23 + 15 * i), (2, 8, 3), CYAN, bevel=0)
+        m.box((21, 8, -23 + 15 * i), (2, 12, 2), STEEL, bevel=0)
+    m.box((26, 12, 20), (3, 36, 20), HAZARD, rot=(0, 0, 0), bevel=2)
+    m.box((28, 12, 23), (2, 24, 3), DARK, bevel=0)
+    m.box((28, 12, 17), (2, 18, 3), DARK, bevel=0)
+
+
+@picture
+def Stat_ServerTurret(m):  # a server that learned to shoot
+    m.box((0, 0, -16), (34, 46, 36), Mat((0.30, 0.10, 0.50), wear=1.3), bevel=3)
+    for i in range(2):
+        m.box((18, 0, -24 + 15 * i), (4, 38, 9), DARK, bevel=1)
+        m.box((21, -10, -24 + 15 * i), (2, 8, 3), HOT, bevel=0)
+    m.cyl((0, 0, 8), 10, 10, STEEL, seg=12)
+    m.box((0, 0, 22), (36, 34, 20), Mat((0.42, 0.16, 0.66), wear=1.3), bevel=4)
+    m.ball((18, 0, 25), 13, HOT)
+    for s in SIDES:
+        m.cyl((30, s * 11, 18), 4.5, 32, DARK, "x", seg=10)
+        m.ring((45, s * 11, 18), 6, 2, 5, STEEL, "x", seg=10)
+
+
+@picture
+def Stat_Boxes(m):  # the mystery box itself
+    m.push((0, 0, -30), None, 1.25)
+    MysteryBox(m)
+    m.pop()
+
+
 # ------------------------------------------------------------------ pictures for the chicken and later items
 
 FEATHER = Mat((0.72, 0.72, 0.78), wear=1.4)

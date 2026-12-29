@@ -74,6 +74,9 @@ private:
 	/** Takes the next key for the button being changed. */
 	void CaptureKey(const FKey& Key);
 	TSharedRef<SWidget> BuildLevelUp();
+	TSharedRef<SWidget> BuildLoot();
+	void TakeLoot(bool bKeep);
+	void SetRarity(int32 Tier);
 	void PickLevelUp(int32 Index);
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);
@@ -103,6 +106,7 @@ private:
 	FName Picked;
 	int32 HelpTab = 0;
 	int32 AwardTab = 0;
+	int32 Rarity = 0; // 0 shows every item
 	int32 RecordView = 0; // both, first person, overhead
 	int32 RecordDifficulty = 0;
 	EScrapMode RecordMode = EScrapMode::Rounds;

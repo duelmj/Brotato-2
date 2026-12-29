@@ -305,7 +305,7 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 	if (D.Brain == EScrapBrain::Boss) { DrawBoss(E, FTransform(FRotator(0, E.Yaw, 0), E.Pos, FVector(D.Radius / 190.f))); return; }
 
 	// The size each model was built at, so changing Radius in the settings file still scales the picture.
-	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190, 110, 110, 90, 120, 42, 38, 62, 55, 45, 75, 50, 190, 190, 190, 190 };
+	static const float BuiltRadius[] = { 48, 30, 85, 46, 62, 40, 40, 48, 60, 70, 190, 110, 110, 90, 120, 42, 38, 62, 55, 45, 75, 50, 190, 190, 190, 190, 44 };
 	// Machines unfold with a little overshoot when they arrive.
 	const float In = FMath::Clamp(E.Age / 0.32f, 0.f, 1.f);
 	const float Grow = (In < 1.f ? 1.f + 1.9f * FMath::Cube(In - 1.f) + 0.9f * FMath::Square(In - 1.f) : 1.f) * E.Scale * D.Radius / BuiltRadius[static_cast<int32>(D.Look)];
@@ -505,6 +505,13 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 			DrawLight(EScrapSprite::Glow, From, 60.f + 130.f * W, Danger, 0.8f);
 		}
 		break;
+	case EScrapLook::DataCenter:
+		P.Part(EScrapModel::DataCenterBody);
+		// Busy little lights.
+		for (int32 i = 0; i < 4; ++i)
+			if (FMath::Frac(FMath::Sin(FMath::FloorToFloat(E.Age * 5.f) * 12.9f + i * 78.2f + E.Uid) * 43758.f) > 0.4f) Spot(FVector(38, i % 2 ? 14 : -14, 30 + 20 * i), 42.f, i == 3 ? Hot : FLinearColor(0.1f, 0.8f, 1.f), 0.9f);
+		DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 4), 190.f, FLinearColor(0.1f, 0.6f, 1.f), 0.35f, 0.f, true);
+		break;
 	case EScrapLook::Hatch:
 		P.Part(EScrapModel::HatchBody, FVector::ZeroVector, NoTurn, FVector(1.f, 1.f, 1.f + 0.06f * W));
 		Legs(EScrapModel::CrabLeg, 3, 40, 46, 34, 1.05f, 30);
@@ -538,6 +545,7 @@ void AScrapSwarm::DrawGadgets()
 	P.Accent = Cyan;
 	for (const FScrapSentry& S : Sentries)
 	{
+		P.Paint = S.bServer ? FLinearColor(0.35f, 0.12f, 0.6f) : Mine;
 		DrawModel(EScrapModel::SentryBase, FTransform(FRotator(0, 45, 0), S.Pos), P);
 		DrawModel(EScrapModel::SentryHead, FTransform(FRotator(0, S.Yaw, 0), S.Pos + FVector(0, 0, 88) - FRotator(0, S.Yaw, 0).Vector() * 8.f * S.Recoil), P);
 		if (S.Recoil > 0.7f) DrawLight(EScrapSprite::Star, S.Pos + FVector(0, 0, 90) + FRotator(0, S.Yaw, 0).Vector() * 62.f, 100, Cyan, 1.f);
@@ -746,6 +754,12 @@ void AScrapSwarm::DrawEverything()
 		const FTransform Base(FRotator(0, D.Age * 160.f, 0), D.Pos + FVector(0, 0, FMath::Sin(D.Age * 4.f) * 4.f + 4.f), FVector(D.Value > 1 ? 1.35f : 1.f));
 		FScrapPaint P;
 		P.Glow = 1.f;
+		if (D.bBox)
+		{
+			DrawModel(EScrapModel::MysteryBox, Base, P);
+			DrawLight(EScrapSprite::Glow, D.Pos + FVector(0, 0, 28), 210, FLinearColor(0.7f, 0.2f, 1.f), 0.55f + 0.2f * FMath::Sin(D.Age * 5.f));
+			continue;
+		}
 		DrawModel(D.bRepair ? EScrapModel::RepairKit : EScrapModel::BoltDrop, FTransform(FRotator(D.bRepair ? 0.f : 18.f, 0, 0)) * Base, P, D.bRepair);
 		if (D.bRepair) DrawLight(EScrapSprite::Glow, D.Pos + FVector(0, 0, 22), 150, Mend, 0.4f + 0.12f * FMath::Sin(D.Age * 5.f));
 		else DrawLight(EScrapSprite::Glow, D.Pos, 66, FLinearColor(1.f, 0.5f, 0.06f), 0.28f);
@@ -779,7 +793,7 @@ void AScrapSwarm::DrawEverything()
 		DrawMark(EScrapSprite::Target, M.Pos + FVector(0, 0, 3.5f), Big * 3.4f + 40.f, M.bElite ? ElitePink : Danger, 0.75f + 0.25f * FMath::Sin(A * 26.f), A);
 	}
 	// Halos round the corner lamps.
-	const float Corner = B.ArenaHalfSize + 70.f;
+	const float Corner = Game->GetArenaHalf() + 70.f;
 	for (int32 i = 0; i < 4; ++i)
 		DrawLight(EScrapSprite::Glow, FVector(i & 1 ? Corner : -Corner, i & 2 ? Corner : -Corner, 424), 900, FLinearColor(1.f, 0.55f, 0.2f), 0.36f);
 }

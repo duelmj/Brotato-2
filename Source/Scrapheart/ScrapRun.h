@@ -42,6 +42,10 @@ public:
 	float GetCooldownMultiplier() const;
 	float GetRangeMultiplier() const;
 	float GetDamageTakenMultiplier() const;
+	/** What the Enemy Damage stat does to every hit, before armor. */
+	float GetEnemyDamageMultiplier() const;
+	/** True when this much of a stat is a good thing. */
+	static bool IsGood(EScrapStat Stat, float Amount) { return Stat == EScrapStat::EnemyDamage ? Amount < 0.f : Amount > 0.f; }
 	int32 GetMaxWeapons() const;
 
 	// Health
@@ -60,6 +64,16 @@ public:
 	float GetXPNeeded() const;
 	/** Puts three different buffs on offer. */
 	void RollLevelChoices(bool bEndless);
+	/** Mystery boxes: picks the item inside, then either keeps it or turns it into bolts. */
+	bool RollLoot(int32 Round);
+	bool TakeLoot(bool bKeep);
+	int32 GetRecycleValue() const;
+	int32 PendingBoxes = 0;
+	FName LootItem;
+	/** Common, Uncommon, Rare or Legendary. */
+	static const TCHAR* RarityName(int32 Tier);
+	/** A random item or upgrade that may be offered now, or null. */
+	const FScrapItemDef* PickItem(bool bUpgrade, int32 Tier, bool bSkipShelf);
 	bool PickLevelChoice(int32 Index);
 
 	// Special: charges with damage, starts empty each round, and can be used again and again.

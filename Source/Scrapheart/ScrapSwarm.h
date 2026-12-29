@@ -119,6 +119,7 @@ struct FScrapDrop
 	float Age = 0.f;
 	float Pull = 0.f;
 	bool bRepair = false;
+	bool bBox = false; // a mystery box, opened after the round
 };
 
 struct FScrapDebris
@@ -150,7 +151,7 @@ struct FScrapSlash
 	EScrapMelee Kind = EScrapMelee::Swing;
 	bool bLeft = false;
 };
-struct FScrapSentry { FVector Pos; float Yaw = 0.f; float Wait = 0.f; float Recoil = 0.f; };
+struct FScrapSentry { FVector Pos; float Yaw = 0.f; float Wait = 0.f; float Recoil = 0.f; bool bServer = false; /* was a data center */ };
 struct FScrapMine { FVector Pos; float Age = 0.f; };
 /** A robot chicken. Nothing can hurt it, and it knows. */
 struct FScrapChicken
@@ -247,7 +248,10 @@ public:
 	float HeightOf(const FScrapEnemy& E) const { return DefOf(E).Height * E.Scale; }
 	const FScrapEnemyDef& DefOf(const FScrapEnemy& E) const;
 
-	int32 NumThreats() const { return Enemies.Num() + Markers.Num(); }
+	int32 NumThreats() const;
+	/** Scenery that can be broken, not an enemy. */
+	bool IsProp(const FScrapEnemy& E) const { return DefOf(E).IsProp(); }
+	void BreakDataCenter(const FScrapEnemy& E);
 	const TArray<FScrapEnemy>& GetEnemies() const { return Enemies; }
 	const TArray<FScrapDrop>& GetDrops() const { return Drops; }
 	const TArray<FScrapPop>& GetPops() const { return Pops; }

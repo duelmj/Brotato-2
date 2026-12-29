@@ -98,7 +98,7 @@ void AScrapSwarm::TickEnemies(float Dt)
 		if (D.Hover > 0.f) E.Pos.Z = D.Hover * FMath::Min(1.f, E.Age * 2.f) + FMath::Sin(E.Age * 3.f + E.Uid) * 14.f;
 
 		const float Dist = FVector::Dist2D(E.Pos, PlayerPos);
-		if (!E.bSpent && D.Brain != EScrapBrain::Runner && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && Feet < E.Pos.Z + HeightOf(E) && Head > E.Pos.Z && E.AttackCooldown <= 0.f)
+		if (!E.bSpent && !D.IsProp() && D.Brain != EScrapBrain::Runner && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && Feet < E.Pos.Z + HeightOf(E) && Head > E.Pos.Z && E.AttackCooldown <= 0.f)
 		{
 			E.AttackCooldown = B.EnemyAttackCooldown;
 			E.Lunge = 1.f;
@@ -123,14 +123,14 @@ void AScrapSwarm::TickEnemies(float Dt)
 			const float Len = FMath::Sqrt(Sq);
 			const FVector Dir = Len > 0.1f ? Gap / Len : FVector(FMath::Cos(float(i)), FMath::Sin(float(i)), 0);
 			const FVector Push = Dir * (Min - Len) * FMath::Min(0.5f, 8.f * Dt);
-			// The boss does not budge.
-			if (DefOf(A).Brain != EScrapBrain::Boss) A.Pos += Push;
-			if (DefOf(C).Brain != EScrapBrain::Boss) C.Pos -= Push;
+			// Bosses and data centers do not budge.
+			if (DefOf(A).Brain != EScrapBrain::Boss && !IsProp(A)) A.Pos += Push;
+			if (DefOf(C).Brain != EScrapBrain::Boss && !IsProp(C)) C.Pos -= Push;
 		}
 	}
 	for (FScrapEnemy& E : Enemies)
 	{
-		const float Limit = B.ArenaHalfSize - RadiusOf(E) * 0.8f;
+		const float Limit = Game->GetArenaHalf() - RadiusOf(E) * 0.8f;
 		E.Pos.X = FMath::Clamp(E.Pos.X, -Limit, Limit);
 		E.Pos.Y = FMath::Clamp(E.Pos.Y, -Limit, Limit);
 	}
@@ -169,6 +169,14 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 	const FVector Side(-Dir.Y, Dir.X, 0);
 	const float Hand = E.Uid % 2 ? 1.f : -1.f; // half circle one way, half the other
 	const float Reach = RadiusOf(E) + Player->GetRadius();
+	if (D.Brain == EScrapBrain::DataCenter)
+	{
+		// Stands still, and is solid: walk round it or jump over it.
+		E.Vel = E.Knock = FVector::ZeroVector;
+		const float Body = Player->GetActorLocation().Z - Player->GetHalfHeight();
+		if (Dist < Reach && Body < HeightOf(E) * 0.8f) Player->AddActorWorldOffset(Dir * (Reach - Dist), true);
+		return;
+	}
 	const FVector Chase = Dist > Reach * 0.9f ? Dir * E.Speed : FVector::ZeroVector;
 
 	/** Hold a distance: close in when far, back off when near, circle in between. */
@@ -270,7 +278,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		{
 			for (FScrapEnemy& Friend : Enemies)
 			{
-				if (Friend.Uid == E.Uid || DefOf(Friend).Brain == EScrapBrain::Boss || FVector::Dist2D(Friend.Pos, E.Pos) > D.HealRadius * E.Scale) continue;
+				if (Friend.Uid == E.Uid || IsProp(Friend) || DefOf(Friend).Brain == EScrapBrain::Boss || FVector::Dist2D(Friend.Pos, E.Pos) > D.HealRadius * E.Scale) continue;
 				Friend.HP = FMath::Min(Friend.MaxHP, Friend.HP + Friend.MaxHP * D.HealFraction * (IsBig(Friend) ? 0.2f : 1.f));
 				Friend.HealFlash = 1.f;
 			}
@@ -303,7 +311,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 
 	case EScrapBrain::Runner: // flees, and slips away with the bolts after a while
 	{
-		const float Edge = UScrapBalance::Get().ArenaHalfSize - 380.f;
+		const float Edge = Game->GetArenaHalf() - 380.f;
 		// Away from the player, along the walls instead of into them.
 		FVector Way = Dist < D.PreferredRange ? -Dir * 1.2f : -Dir * 0.3f;
 		Way += Side * Hand * (0.7f + 0.5f * FMath::Sin(E.Age * 1.7f + E.Uid));
@@ -378,7 +386,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 	case EScrapBrain::Roller: // never stops, and bounces off the walls
 	{
 		if (E.State == 0) { E.State = 1; E.Aim = Dir; }
-		const float Wall = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E) * 0.8f - 2.f;
+		const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
 		const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
 		if (bX || bY)
 		{
@@ -457,7 +465,7 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		}
 		else if (E.State == Act)
 		{
-			const float Wall = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E) * 0.8f - 2.f;
+			const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
 			const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
 			if (bX || bY)
 			{
@@ -592,7 +600,7 @@ void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float 
 	if (FMath::FRand() < Dt * (bAngry ? 11.f : 6.f)) // chimney smoke
 		Puff(E.Pos + FRotator(0, E.Yaw, 0).RotateVector(FVector(-130, FMath::RandBool() ? 86 : -86, 470)), 1, 130.f, 80.f, bAngry ? FLinearColor(0.12f, 0.04f, 0.03f) : FLinearColor(0.06f, 0.055f, 0.055f));
 	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; };
-	const float Limit = UScrapBalance::Get().ArenaHalfSize - RadiusOf(E);
+	const float Limit = Game->GetArenaHalf() - RadiusOf(E);
 
 	switch (E.State)
 	{

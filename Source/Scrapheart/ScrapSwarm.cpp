@@ -298,11 +298,11 @@ void AScrapSwarm::TickGadgets(float Dt)
 	const float Quick = Run->GetCooldownMultiplier();
 
 	const int32 Turrets = FMath::RoundToInt(Run->GetPerk(EScrapPerk::Sentry));
-	while (Sentries.Num() < Turrets)
+	auto Bought = [this]() { int32 N = 0; for (const FScrapSentry& S : Sentries) N += !S.bServer; return N; };
+	for (int32 i = Bought(); i < Turrets; ++i)
 	{
 		FScrapSentry S;
-		const int32 i = Sentries.Num();
-		S.Pos = FRotator(0, 45.f + 137.5f * i, 0).Vector() * (430.f + 110.f * FMath::Min(i, 12));
+		S.Pos = FRotator(0, 45.f + 137.5f * i, 0).Vector() * FMath::Min(430.f + 110.f * FMath::Min(i, 12), Game->GetArenaHalf() - 120.f);
 		S.Yaw = 45.f + 137.5f * i;
 		S.Wait = 0.2f * i;
 		Sentries.Add(S);
@@ -443,23 +443,82 @@ void AScrapSwarm::Pop(const FVector& Pos, const FString& Text, const FLinearColo
 int32 AScrapSwarm::TakeLeftoverBolts()
 {
 	int32 Sum = 0;
-	for (const FScrapDrop& D : Drops) Sum += D.bRepair ? 0 : D.Value;
+	for (const FScrapDrop& D : Drops)
+	{
+		Sum += D.bRepair || D.bBox ? 0 : D.Value;
+		if (D.bBox) { ++Game->GetRun()->PendingBoxes; Game->GetRun()->Count("Boxes"); }
+	}
 	Drops.Reset();
 	return Sum;
+}
+
+int32 AScrapSwarm::NumThreats() const
+{
+	int32 Count = Markers.Num();
+	for (const FScrapEnemy& E : Enemies) Count += !IsProp(E);
+	return Count;
+}
+
+/** Bolts, and sometimes a repair kit or a mystery box. */
+void AScrapSwarm::BreakDataCenter(const FScrapEnemy& E)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	UScrapRun* Run = Game->GetRun();
+	const FVector Center = EnemyCenter(E);
+	Run->Count("DataCenters");
+	Shockwave(E.Pos, 260.f, FLinearColor(0.1f, 0.7f, 1.f));
+	Burst(Center, FLinearColor(0.2f, 0.8f, 1.f), 14, 520.f, 3.f);
+	static const TCHAR* const Lines[] = { TEXT("CONNECTION LOST"), TEXT("404"), TEXT("UNPLUGGED"), TEXT("SERVER DOWN"), TEXT("HAVE YOU TRIED TURNING IT OFF?") };
+	Pop(Center + FVector(0, 0, 90), Lines[FMath::RandHelper(UE_ARRAY_COUNT(Lines))], FLinearColor(0.3f, 0.85f, 1.f), 1.3f);
+
+	auto Drop = [&](int32 Value, bool bRepair, bool bBox)
+	{
+		FScrapDrop D;
+		D.Pos = Center;
+		D.Vel = FVector(FMath::FRandRange(-170.f, 170.f), FMath::FRandRange(-170.f, 170.f), 400.f);
+		D.Value = Value;
+		D.bRepair = bRepair;
+		D.bBox = bBox;
+		Drops.Add(D);
+	};
+	const bool bEndless = Game->IsEndless();
+	if (!bEndless)
+		for (int32 Left = DefOf(E).Bolts + FMath::RoundToInt(B.DataCenterBoltsPerRound * Game->GetRound()), Pieces = FMath::Min(6, Left); Pieces > 0; --Pieces)
+		{
+			const int32 Value = FMath::DivideAndRoundUp(Left, Pieces);
+			Left -= Value;
+			Drop(Value, false, false);
+		}
+	// Nobody opens boxes after the last round.
+	const bool bBoxes = bEndless || Game->GetRound() < Game->GetRoundCount();
+	const float Luck = 1.f + FMath::Clamp(Run->GetStat(EScrapStat::Luck), -50.f, 200.f) / 200.f;
+	if (bBoxes && Run->Rng.FRand() < B.DataCenterBoxChance * Luck * (1.f + Run->GetPerk(EScrapPerk::Boxes) / 100.f)) Drop(0, false, true);
+	else if (Run->Rng.FRand() < B.DataCenterRepairChance * (bEndless ? 2.f : 1.f) * (1.f + Run->GetPerk(EScrapPerk::Kits) / 200.f)) Drop(1, true, false);
+
+	if (Run->GetPerk(EScrapPerk::ServerTurret) < 1.f) return;
+	if (Sentries.FilterByPredicate([](const FScrapSentry& S) { return S.bServer; }).Num() >= B.ServerTurretsMax) Sentries.RemoveAt(Sentries.IndexOfByPredicate([](const FScrapSentry& S) { return S.bServer; }));
+	FScrapSentry S;
+	S.Pos = E.Pos * FVector(1, 1, 0);
+	S.Yaw = E.Yaw;
+	S.Wait = 0.6f;
+	S.bServer = true;
+	Sentries.Add(S);
 }
 
 const FScrapEnemy* AScrapSwarm::FindNearest(const FVector& From, float Range) const
 {
 	const FScrapEnemy* Best = nullptr;
-	float BestGap = Range;
+	const FScrapEnemy* Prop = nullptr;
+	float BestGap = Range, PropGap = Range;
 	for (const FScrapEnemy& E : Enemies)
 	{
 		if (E.bHidden) continue;
 		// Measured to the edge, so guns open fire on big machines as soon as they can reach them.
 		const float Gap = FVector::Dist2D(From, E.Pos) - RadiusOf(E);
-		if (Gap < BestGap) { BestGap = Gap; Best = &E; }
+		if (IsProp(E)) { if (Gap < PropGap) { PropGap = Gap; Prop = &E; } }
+		else if (Gap < BestGap) { BestGap = Gap; Best = &E; }
 	}
-	return Best;
+	return Best ? Best : Prop; // data centers can wait
 }
 
 const FScrapEnemy* AScrapSwarm::FindBoss() const
@@ -552,7 +611,7 @@ void AScrapSwarm::TickEffects(float Dt)
 
 void AScrapSwarm::TickShots(float Dt)
 {
-	const float Limit = UScrapBalance::Get().ArenaHalfSize;
+	const float Limit = Game->GetArenaHalf();
 	for (int32 i = Shots.Num() - 1; i >= 0 && Shots.IsValidIndex(i); --i)
 	{
 		FScrapShot& S = Shots[i];
@@ -736,7 +795,7 @@ bool AScrapSwarm::IsOnScreen(const FScrapEnemy& E) const
 
 void AScrapSwarm::DropScrap(float Damage)
 {
-	const float Limit = UScrapBalance::Get().ArenaHalfSize - 100.f;
+	const float Limit = Game->GetArenaHalf() - 100.f;
 	const FVector Lead = Player->GetActorLocation() + Player->GetVelocity() * 0.5f;
 	const float Turn = FMath::FRandRange(0.f, 360.f);
 	for (int32 i = 0; i < 4; ++i)
@@ -772,7 +831,7 @@ void AScrapSwarm::DetonateBomb()
 		if (Index == INDEX_NONE) continue;
 		// Counts for the score, but does not charge the next bomb.
 		Run->DamageDealt += Enemies[Index].HP;
-		CountKill(Enemies[Index].bElite);
+		if (!IsProp(Enemies[Index])) CountKill(Enemies[Index].bElite);
 		KillEnemy(Index, true);
 	}
 	SpawnQueue.SetNum(Waiting); // nothing crawls out of a nest that took a direct hit
@@ -784,7 +843,7 @@ void AScrapSwarm::TickHazards(float Dt)
 	if (BombFall > 0.f && (BombFall -= Dt) <= 0.f) DetonateBomb();
 	const FVector Body = Player->GetActorLocation();
 	const float Feet = Body.Z - Player->GetHalfHeight();
-	const float Limit = UScrapBalance::Get().ArenaHalfSize;
+	const float Limit = Game->GetArenaHalf();
 
 	for (int32 i = HostileShots.Num() - 1; i >= 0; --i)
 	{
@@ -885,7 +944,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	}
 	if (E.HP <= 0.f)
 	{
-		CountKill(IsBig(E));
+		if (!Def.IsProp()) CountKill(IsBig(E));
 		KillEnemy(Index, true);
 	}
 }
@@ -912,6 +971,7 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 	static const FName Kills[] = { "Kill1", "Kill2", "Kill3" };
 	AScrapAudio::PlayAt(this, Kills[FMath::RandHelper(3)], Center, E.bElite ? 1.6f : 1.f, FMath::Clamp(60.f / RadiusOf(E), 0.6f, 1.35f));
 	if (!bReward) return;
+	if (D.IsProp()) { BreakDataCenter(E); return; }
 	if (D.Brain == EScrapBrain::Runner)
 	{
 		++BanditsCaught;
@@ -995,7 +1055,15 @@ void AScrapSwarm::TickDrops(float Dt)
 			const float Step = FMath::Max(D.Pull, 200.f) * Dt;
 			if (Dist <= Step + 45.f)
 			{
-				if (D.bRepair)
+				if (D.bBox)
+				{
+					++Run->PendingBoxes;
+					Run->Count("Boxes");
+					AScrapAudio::Play(this, "Combine");
+					Shockwave(Player->GetActorLocation(), 240.f, FLinearColor(0.8f, 0.3f, 1.f));
+					Pop(Player->GetActorLocation() + FVector(0, 0, 130), TEXT("MYSTERY BOX!"), FLinearColor(0.85f, 0.5f, 1.f), 1.7f);
+				}
+				else if (D.bRepair)
 				{
 					const float Amount = (2.f + Run->GetMaxHP() * 0.12f) * (1.f + Run->GetPerk(EScrapPerk::KitPower) / 100.f);
 					Run->Count("Kits");
@@ -1021,7 +1089,7 @@ void AScrapSwarm::TickDrops(float Dt)
 		}
 		D.Vel.Z -= 1400.f * Dt;
 		D.Pos += D.Vel * Dt;
-		const float Wall = UScrapBalance::Get().ArenaHalfSize - 30.f;
+		const float Wall = Game->GetArenaHalf() - 30.f;
 		D.Pos.X = FMath::Clamp(D.Pos.X, -Wall, Wall);
 		D.Pos.Y = FMath::Clamp(D.Pos.Y, -Wall, Wall);
 		if (D.Pos.Z < 16.f) { D.Pos.Z = 16.f; D.Vel *= FVector(0.3f, 0.3f, -0.35f); }
@@ -1066,7 +1134,7 @@ void AScrapSwarm::TickChickens(float Dt)
 
 	const float Power = 1.f + Run->GetPerk(EScrapPerk::ChickenDamage) / 100.f, Quick = 1.f + Run->GetPerk(EScrapPerk::ChickenSpeed) / 100.f;
 	const float Bite = GadgetDamage(B.ChickenDamage, B.ChickenDamagePerRound) * Power;
-	const float Limit = B.ArenaHalfSize - 30.f;
+	const float Limit = Game->GetArenaHalf() - 30.f;
 	const FLinearColor Feather(1.f, 0.85f, 0.4f);
 	TGuardValue<bool> Hen(bByChicken, true);
 	for (int32 i = 0; i < Chickens.Num(); ++i)
@@ -1082,7 +1150,7 @@ void AScrapSwarm::TickChickens(float Dt)
 		{
 			const float Away = FVector::Dist2D(E.Pos, Me);
 			if (E.bHidden || Away > B.ChickenRange + RadiusOf(E)) continue;
-			float Score = FVector::Dist2D(E.Pos, C.Pos) + 0.35f * Away - (E.Uid == C.Target ? 120.f : 0.f);
+			float Score = (IsProp(E) ? 5000.f : 0.f) + FVector::Dist2D(E.Pos, C.Pos) + 0.35f * Away - (E.Uid == C.Target ? 120.f : 0.f);
 			for (int32 j = 0; j < Chickens.Num(); ++j) if (j != i && Chickens[j].Target == E.Uid) Score += 350.f; // spread out
 			if (Score < Best) { Best = Score; Target = &E; }
 		}

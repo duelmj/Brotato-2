@@ -248,11 +248,16 @@ void AScrapBot::Tick(float Dt)
 			if (!bTour || Game->GetEndlessTime() > 16.f) Game->HitPlayer(99999.f, FVector::ZeroVector); // long enough
 			if (Game->GetPhase() != EScrapPhase::Combat) break;
 		}
+		if (bTour && BoxesOpened == 0 && Run->PendingBoxes == 0 && PhaseTime > 5.f) Run->PendingBoxes = 2;
 		Play(Dt);
 		break;
 
 	case EScrapPhase::LevelUp:
 		TickLevelUp();
+		break;
+
+	case EScrapPhase::Loot:
+		TickLoot();
 		break;
 
 	case EScrapPhase::Shop:
@@ -283,6 +288,7 @@ void AScrapBot::Tick(float Dt)
 				Finish(bNever ? TEXT("NEVER ENDING DONE") : TEXT("ENDLESS DONE"));
 				return;
 			}
+			if (Game->GetRound() >= 6 && FirstRound == 1) Check(UScrapSave::Get().GetTotal("DataCenters") > 0, FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"), UScrapSave::Get().GetTotal("Boxes")));
 			UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d"), *Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0);
 			if (bSurvive)
 			{
@@ -510,6 +516,22 @@ void AScrapBot::TickLevelUp()
 	if (Game->GetEndlessTime() != TimeAtLevelUp) Check(false, TEXT("the clock waits"));
 }
 
+/** Keeps the first box, recycles the second, and so on. */
+void AScrapBot::TickLoot()
+{
+	if (!PC->IsPaused()) Check(false, TEXT("the game stays paused while a box is open"));
+	if (StepTime < (bTour ? 1.5f : 0.05f)) return;
+	StepTime = 0.f;
+	if (bTour && Step == 0) { Shot(BoxesOpened == 0 ? TEXT("19_mystery_box") : TEXT("19_mystery_box2")); Step = 1; return; }
+	const int32 Pending = Run->PendingBoxes, Bolts = Run->Bolts, Value = Run->GetRecycleValue();
+	const FName Item = Run->LootItem;
+	const int32 Have = Run->Items.FindRef(Item);
+	const bool bKeep = BoxesOpened % 2 == 0;
+	if (bTour) Click(bKeep ? TEXT("Take it") : TEXT("Recycle")); else Tap(bKeep ? EKeys::One : EKeys::Two);
+	if (Run->PendingBoxes == Pending) return; // the screen ignores input for a moment
+	if (BoxesOpened++ < 2) Check(bKeep ? Run->Items.FindRef(Item) == Have + 1 : Run->Bolts == Bolts + Value && Value > 0, bKeep ? TEXT("the item in a mystery box can be kept") : TEXT("or recycled for bolts"));
+}
+
 /** Uses every shop button once, then jumps to the next stop. */
 void AScrapBot::TickTourShop()
 {
@@ -597,7 +619,7 @@ void AScrapBot::TickPlainShop()
 void AScrapBot::SpendWisely(UScrapRun& Run)
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	static const float Worth[] = { 0.9f, 1.f, 1.6f, 1.f, 1.f, 0.8f, 0.3f, 2.4f, 1.1f, 0.6f, 0.03f, 0.12f, 0.6f, 0.25f, 0.6f, 9.f, 25.f };
+	static const float Worth[] = { 0.9f, 1.f, 1.6f, 1.f, 1.f, 0.8f, 0.3f, 2.4f, 1.1f, 0.6f, 0.03f, 0.12f, 0.6f, 0.25f, 0.6f, 9.f, 25.f, -1.1f };
 	static_assert(UE_ARRAY_COUNT(Worth) == static_cast<int32>(EScrapStat::Count));
 
 	for (int32 Turn = 0; Turn < 40; ++Turn)
@@ -633,7 +655,7 @@ void AScrapBot::SpendWisely(UScrapRun& Run)
 				for (const FScrapStatMod& M : I->Mods) Score += M.Amount * UScrapRun::UpgradeScale(*I, O.Tier) * Worth[static_cast<int32>(M.Stat)];
 				// Rough guesses at what the other effects are worth, at their usual size.
 				static const float Perks[] = { 0.f, 0.05f, -4.f, 1.f, 22.f, 16.f, 18.f, 0.5f, 0.1f, 16.f, 0.12f, 1.f, 6.f, 1.4f, 0.4f, 0.5f, 0.f,
-					70.f, 0.6f, 0.6f, 24.f, 22.f, 26.f, 0.5f, 1.2f, 25.f, 0.2f, 3.f, 0.5f, 1.4f, 0.f, 15.f, 1.6f, 0.45f, 1.2f, 1.3f, 0.7f, 0.8f, 20.f, 0.9f };
+					70.f, 0.6f, 0.6f, 24.f, 22.f, 26.f, 0.5f, 1.2f, 25.f, 0.2f, 3.f, 0.5f, 1.4f, 0.f, 15.f, 1.6f, 0.45f, 1.2f, 1.3f, 0.7f, 0.8f, 20.f, 0.9f, 0.1f, 18.f, 0.08f };
 				static_assert(UE_ARRAY_COUNT(Perks) == static_cast<int32>(EScrapPerk::Count));
 				Score += I->PerkAmount * Perks[static_cast<int32>(I->Perk)];
 				if (I->Perk == EScrapPerk::Gadget) Score += I->PerkAmount * 0.12f * (Run.GetPerk(EScrapPerk::Sentry) + Run.GetPerk(EScrapPerk::Orbit) + Run.GetPerk(EScrapPerk::Mines));
@@ -790,7 +812,7 @@ FVector AScrapBot::ChooseDirection() const
 	Reach = Hands > 0 ? Reach / Hands * 0.8f : 0.f;
 	const FScrapEnemy* Prey = bBrawl ? Swarm.FindNearest(Me, 4000.f) : nullptr;
 	const float Speed = Run->GetMoveSpeed(), Body = Player->GetRadius();
-	const float Wall = UScrapBalance::Get().ArenaHalfSize;
+	const float Wall = Game->GetArenaHalf();
 
 	FVector Bolt = FVector::ZeroVector;
 	float Closest = 1400.f;
@@ -799,6 +821,13 @@ FVector AScrapBot::ChooseDirection() const
 		const FVector To = (D.Pos - Me) * FVector(1, 1, 0);
 		const float Dist = To.Size() * (D.bRepair && Run->HP < Run->GetMaxHP() * 0.6f ? 0.3f : 1.f);
 		if (Dist < Closest) { Closest = Dist; Bolt = To.GetSafeNormal(); }
+	}
+
+	// Data centers are worth a detour, up to shooting distance.
+	for (const FScrapEnemy& E : Swarm.GetEnemies())
+	{
+		const FVector To = (E.Pos - Me) * FVector(1, 1, 0);
+		if (Swarm.IsProp(E) && To.Size() * 1.4f < Closest && To.Size() > (bBrawl ? 130.f : 450.f)) { Closest = To.Size() * 1.4f; Bolt = To.GetSafeNormal(); }
 	}
 
 	FVector Best = FVector::ZeroVector;
@@ -814,6 +843,7 @@ FVector AScrapBot::ChooseDirection() const
 			const float Weight = 1.2f - T;
 			for (const FScrapEnemy& E : Swarm.GetEnemies())
 			{
+				if (Swarm.IsProp(E)) continue;
 				const float Gap = FVector::Dist2D(At, E.Pos + E.Vel * T) - Swarm.RadiusOf(E) - Body;
 				if (bBrawl) Cost += Weight * (Gap < 20.f ? 25.f : Gap < 170.f ? 60.f / (Gap + 20.f) : 0.f);
 				else if (Gap < 420.f) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));

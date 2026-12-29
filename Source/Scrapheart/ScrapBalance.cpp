@@ -55,7 +55,7 @@ TArray<FString> UScrapBalance::Validate() const
 		for (const FScrapNewcomer& N : L.Newcomers) if (FindEnemyIndex(N.Enemy) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Difficulty '%s' has unknown enemy '%s'"), *L.Id.ToString(), *N.Enemy.ToString()));
 	for (const FScrapEnemyDef& E : Enemies)
 	{
-		if (E.HP <= 0 || E.Speed <= 0 || E.Radius <= 0 || E.Height <= 0 || E.AttackInterval <= 0)
+		if (E.IsProp() ? E.HP <= 0 || E.Radius <= 0 || E.Height <= 0 : E.HP <= 0 || E.Speed <= 0 || E.Radius <= 0 || E.Height <= 0 || E.AttackInterval <= 0)
 			Problems.Add(FString::Printf(TEXT("Enemy '%s' has a zero or negative number"), *E.Id.ToString()));
 		if (!E.SpawnOnDeath.IsNone() && (FindEnemyIndex(E.SpawnOnDeath) == INDEX_NONE || E.SpawnOnDeath == E.Id))
 			Problems.Add(FString::Printf(TEXT("Enemy '%s' spawns something invalid on death"), *E.Id.ToString()));

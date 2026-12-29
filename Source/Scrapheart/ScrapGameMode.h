@@ -32,6 +32,10 @@ public:
 	/** From the victory screen: one last wave that only ends when you do. */
 	void ContinueToEndless();
 	void PickLevelUp(int32 Index);
+	/** Keep what was in the mystery box, or recycle it. */
+	void TakeLoot(bool bKeep);
+	/** Half the length of a side. Some clankers change it. */
+	float GetArenaHalf() const;
 	EScrapMode GetMode() const { return Mode; }
 	bool IsEndless() const { return bEndless; }
 	/** Seconds survived since the clock started counting up. */
@@ -106,6 +110,12 @@ private:
 	void SetPhase(EScrapPhase NewPhase);
 	void ClearCheats();
 	void PlanBandits();
+	void PlanDataCenters();
+	void SpawnDataCenter();
+	void FitArena();
+	/** Level ups first, then mystery boxes, then the shop or the fight. */
+	void NextStep();
+	bool StartLoot();
 	void StartRound(int32 NewRound);
 	void SpawnGroup();
 	void SpawnElite();
@@ -163,6 +173,9 @@ private:
 	bool bContinued = false;
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
 	TArray<float> BanditTimes; // seconds into the round
+	TArray<float> DataCenterTimes;
+	float DataCenterIn = 0.f;
+	UPROPERTY() TObjectPtr<class AScrapArena> Arena;
 	int32 HonestBolts = 0; // given back when free money is switched off
 	int32 LastTick = 0;
 	float HeartIn = 0.f;

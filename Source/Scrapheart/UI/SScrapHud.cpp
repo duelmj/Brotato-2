@@ -59,7 +59,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const AScrapPlayer* Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
 	if (!Game || !Player || !Game->GetRun() || !Game->GetSwarm()) return Layer;
 	const EScrapPhase Phase = Game->GetPhase();
-	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop || Phase == EScrapPhase::LevelUp) return Layer;
+	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot) return Layer;
 
 	const UScrapRun& Run = *Game->GetRun();
 	const AScrapSwarm& Swarm = *Game->GetSwarm();
@@ -244,7 +244,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 			P.Box(Center + V - FVector2D(S, S) * 0.5f, FVector2D(S, S), Color);
 		};
 		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, D.bRepair ? ScrapStyle::Green : ScrapStyle::Gold, D.bRepair ? 8 : 4);
-		for (const FScrapEnemy& E : Swarm.GetEnemies()) if (!E.bHidden) Dot(E.Pos, B.Enemies[E.Type].Brain == EScrapBrain::Runner ? ScrapStyle::Gold : E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Red, FMath::Clamp(Swarm.RadiusOf(E) * 0.14f, 5.f, 18.f));
+		for (const FScrapEnemy& E : Swarm.GetEnemies()) if (!E.bHidden) Dot(E.Pos, Swarm.IsProp(E) ? FLinearColor(0.15f, 0.65f, 1.f) : B.Enemies[E.Type].Brain == EScrapBrain::Runner ? ScrapStyle::Gold : E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Red, FMath::Clamp(Swarm.RadiusOf(E) * 0.14f, 5.f, 18.f));
 		P.Box(Center - FVector2D(4, 4), FVector2D(8, 8), ScrapStyle::Teal, 45.f);
 	}
 	return P.Layer;

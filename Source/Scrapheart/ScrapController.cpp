@@ -204,7 +204,7 @@ void AScrapController::OnPhaseChanged()
 	bPauseMenu = false;
 	// Picking a level up stops the world, which matters when it happens in the middle of a fight.
 	const AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
-	const bool bStop = Game && Game->GetPhase() == EScrapPhase::LevelUp;
+	const bool bStop = Game && (Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot);
 	if (IsPaused() != bStop) SetPause(bStop);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();

@@ -24,6 +24,8 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	Level = PendingLevels = 0;
 	XP = 0.f;
 	LevelChoices.Reset();
+	PendingBoxes = 0;
+	LootItem = NAME_None;
 	BoltsEarned = 0;
 	DamageDealt = 0.f;
 	Items.Reset();
@@ -244,6 +246,8 @@ bool UScrapRun::IsSpecialActive(EScrapSpecial Kind) const
 	return S && S->Kind == Kind;
 }
 
+float UScrapRun::GetEnemyDamageMultiplier() const { return FMath::Max(UScrapBalance::Get().EnemyDamageFloor, 1.f + GetStat(EScrapStat::EnemyDamage) / 100.f); }
+
 float UScrapRun::GetDamageTakenMultiplier() const
 {
 	const float Half = FMath::Max(1.f, UScrapBalance::Get().ArmorHalfPoint);
@@ -270,7 +274,7 @@ EScrapHitResult UScrapRun::TakeHit(float RawDamage, float Now, float* OutDamage)
 	if (Rng.FRand() * 100.f < FMath::Min(GetStat(EScrapStat::Dodge), B.MaxDodge)) { Count("Dodges"); return EScrapHitResult::Dodged; }
 	if (Bubbles > 0) { --Bubbles; Count("Blocks"); return EScrapHitResult::Blocked; }
 
-	const float Damage = FMath::Max(1.f, FMath::RoundToFloat(RawDamage * GetDamageTakenMultiplier()));
+	const float Damage = FMath::Max(1.f, FMath::RoundToFloat(RawDamage * GetEnemyDamageMultiplier() * GetDamageTakenMultiplier()));
 	if (OutDamage) *OutDamage = Damage;
 	++RoundHits;
 	Count("HitsTaken");
@@ -381,13 +385,73 @@ int32 UScrapRun::RollTier()
 	return 1;
 }
 
+const TCHAR* UScrapRun::RarityName(int32 Tier)
+{
+	static const TCHAR* const Names[] = { TEXT("Common"), TEXT("Uncommon"), TEXT("Rare"), TEXT("Legendary") };
+	return Names[FMath::Clamp(Tier, 1, MaxTier) - 1];
+}
+
+const FScrapItemDef* UScrapRun::PickItem(bool bUpgrade, int32 Tier, bool bSkipShelf)
+{
+	TArray<const FScrapItemDef*> Pool;
+	float Total = 0.f;
+	for (const FScrapItemDef& I : UScrapBalance::Get().Items)
+	{
+		if (I.bUpgrade != bUpgrade || (!bUpgrade && I.Tier != Tier)) continue;
+		if (bSkipShelf && Offers.ContainsByPredicate([&I](const FScrapOffer& O) { return O.Id == I.Id; })) continue;
+		if (I.bNeedsChicken && GetPerk(EScrapPerk::Chicken) < 1.f) continue;
+		if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
+		Pool.Add(&I);
+		Total += CardWeight(I);
+	}
+	if (Pool.IsEmpty()) return nullptr;
+	// Lucky items tilt the odds towards the stat they like.
+	float Pick = Rng.FRand() * Total;
+	int32 Chosen = 0;
+	while (Chosen < Pool.Num() - 1 && (Pick -= CardWeight(*Pool[Chosen])) > 0.f) ++Chosen;
+	return Pool[Chosen];
+}
+
+bool UScrapRun::RollLoot(int32 Round)
+{
+	LootItem = NAME_None;
+	if (PendingBoxes <= 0) return false;
+	ShopRound = FMath::Max(ShopRound, Round);
+	const FScrapItemDef* Found = nullptr;
+	for (int32 Tier = RollTier(); Tier >= 1 && !Found; --Tier) Found = PickItem(false, Tier, false);
+	if (Found) LootItem = Found->Id;
+	else PendingBoxes = 0;
+	return Found != nullptr;
+}
+
+int32 UScrapRun::GetRecycleValue() const
+{
+	const FScrapItemDef* I = UScrapBalance::Get().FindItem(LootItem);
+	return I ? FMath::Max(1, FMath::RoundToInt(ScalePrice(I->Price) * UScrapBalance::Get().RecycleFraction)) : 0;
+}
+
+bool UScrapRun::TakeLoot(bool bKeep)
+{
+	if (LootItem.IsNone() || PendingBoxes <= 0) return false;
+	if (bKeep)
+	{
+		FScrapOffer Gift;
+		Gift.Id = LootItem;
+		if (Grant(Gift) != EScrapBuyResult::Bought) return false;
+		Count("BoxItems");
+	}
+	else { EarnBolts(GetRecycleValue()); Count("BoxesRecycled"); }
+	--PendingBoxes;
+	LootItem = NAME_None;
+	return true;
+}
+
 void UScrapRun::RollOffers()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([this](const FScrapOffer& O) { return O.bLocked && !O.bSold && (O.Kind != EScrapOfferKind::Special || Special.IsNone()); });
 	Offers = MoveTemp(Kept);
 
-	auto IsOffered = [this](FName Id) { return Offers.ContainsByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }); };
 	for (int32 Guard = 0; Offers.Num() < B.ShopSlots && Guard < 100; ++Guard)
 	{
 		FScrapOffer Offer;
@@ -436,23 +500,9 @@ void UScrapRun::RollOffers()
 		else
 		{
 			const bool bUpgrade = Roll < B.ShopWeaponChance + B.ShopUpgradeChance;
-			TArray<const FScrapItemDef*> Pool;
-			for (const FScrapItemDef& I : B.Items)
-			{
-				if (I.bUpgrade != bUpgrade || IsOffered(I.Id)) continue;
-				if (!bUpgrade && I.Tier != Offer.Tier) continue;
-				if (I.bNeedsChicken && GetPerk(EScrapPerk::Chicken) < 1.f) continue;
-				if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
-				Pool.Add(&I);
-			}
-			if (Pool.IsEmpty()) continue;
-			// Lucky items tilt the odds towards the stat they like.
-			float Total = 0.f;
-			for (const FScrapItemDef* P : Pool) Total += CardWeight(*P);
-			float Pick = Rng.FRand() * Total;
-			int32 Chosen = 0;
-			while (Chosen < Pool.Num() - 1 && (Pick -= CardWeight(*Pool[Chosen])) > 0.f) ++Chosen;
-			const FScrapItemDef& I = *Pool[Chosen];
+			const FScrapItemDef* Found = PickItem(bUpgrade, Offer.Tier, true);
+			if (!Found) continue;
+			const FScrapItemDef& I = *Found;
 			Offer.Kind = bUpgrade ? EScrapOfferKind::Upgrade : EScrapOfferKind::Item;
 			Offer.Id = I.Id;
 			Offer.Price = ScalePrice(I.Price * UpgradeScale(I, Offer.Tier));
@@ -541,7 +591,7 @@ float UScrapRun::CardWeight(const FScrapItemDef& Item) const
 	if (Item.IsLucky()) return UScrapBalance::Get().LuckyItemWeight;
 	const float Own = Item.Weight * (Item.bNeedsChicken || Item.Perk == EScrapPerk::Chicken ? GetCharacter().ChickenFavor : 1.f);
 	float Favor = 0.f;
-	for (const FScrapStatMod& M : Item.Mods) if (M.Amount > 0.f) Favor += GetFavor(M.Stat);
+	for (const FScrapStatMod& M : Item.Mods) if (IsGood(M.Stat, M.Amount)) Favor += GetFavor(M.Stat);
 	return Own * (1.f + Favor / 100.f);
 }
 
@@ -597,6 +647,7 @@ FString UScrapRun::StatName(EScrapStat Stat)
 	case EScrapStat::Volatile: return TEXT("% Enemies explode");
 	case EScrapStat::Pierce: return TEXT("Piercing");
 	case EScrapStat::ExtraLives: return TEXT("Extra life");
+	case EScrapStat::EnemyDamage: return TEXT("% Enemy Damage");
 	default: return TEXT("?");
 	}
 }
@@ -624,6 +675,9 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
 	case EScrapPerk::Bandits: Perk = FString::Printf(TEXT("Bolt Bandits visit\n%d%% more often"), N); break;
 	case EScrapPerk::StartHurt: Perk = TEXT("You start the next\nround with 1 HP"); break;
 	case EScrapPerk::Interest: Perk = FString::Printf(TEXT("Pays %d%% of your bolts\nafter each round (max %d)"), N, UScrapBalance::Get().InterestMax); break;
+	case EScrapPerk::DataCenters: Perk = FString::Printf(TEXT("+%d%% Data centers"), N); break;
+	case EScrapPerk::ServerTurret: Perk = TEXT("Data centers you break\nbecome turrets until\nthe round ends"); break;
+	case EScrapPerk::Boxes: Perk = FString::Printf(TEXT("+%d%% Mystery boxes\nin data centers"), N); break;
 	case EScrapPerk::Sentry: Perk = FString::Printf(TEXT("+%d sentry that\nshoots by itself"), N); break;
 	case EScrapPerk::Mines: Perk = FString::Printf(TEXT("Drops a mine behind you\nevery %.0f seconds"), UScrapBalance::Get().MineSeconds); break;
 	case EScrapPerk::Orbit: Perk = FString::Printf(TEXT("+%d blade that\ncircles you"), N); break;

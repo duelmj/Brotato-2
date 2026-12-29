@@ -53,6 +53,8 @@ private:
 	void TickTourShop();
 	void TickPlainShop();
 	void TickLevelUp();
+	void TickLoot();
+	int32 BoxesOpened = 0;
 	void Play(float Dt);
 	bool PlayPauseMenu();
 	FVector ChooseDirection() const;

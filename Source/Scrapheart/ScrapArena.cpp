@@ -49,6 +49,7 @@ UStaticMeshComponent* AScrapArena::AddShape(const TCHAR* Mesh, const TCHAR* Mate
 		C->SetMaterial(0, Mid);
 	}
 	C->RegisterComponent();
+	Built.Add(C);
 	return C;
 }
 
@@ -65,6 +66,7 @@ void AScrapArena::AddModel(const TCHAR* Name, const FTransform& At, const FLinea
 		C->SetNumCustomDataFloats(8);
 		C->SetupAttachment(RootComponent);
 		C->RegisterComponent();
+		Built.Add(C);
 	}
 	const int32 Index = C->AddInstance(At);
 	const float Data[] = { Paint.R, Paint.G, Paint.B, 0.f, Paint.R, Paint.G, Paint.B, 0.9f };
@@ -74,7 +76,24 @@ void AScrapArena::AddModel(const TCHAR* Name, const FTransform& At, const FLinea
 void AScrapArena::BeginPlay()
 {
 	Super::BeginPlay();
-	const float H = UScrapBalance::Get().ArenaHalfSize;
+	if (Half <= 0.f) Half = UScrapBalance::Get().ArenaHalfSize;
+	Build();
+}
+
+void AScrapArena::Fit(float NewHalf)
+{
+	if (FMath::IsNearlyEqual(NewHalf, Half, 1.f)) return;
+	Half = NewHalf;
+	if (!HasActorBegunPlay()) return;
+	for (USceneComponent* C : Built) if (C) C->DestroyComponent();
+	Built.Reset();
+	Props.Reset();
+	Build();
+}
+
+void AScrapArena::Build()
+{
+	const float H = Half;
 	AddShape(TEXT("Cube"), TEXT("M_ScrapFloor"), FVector(0, 0, -50), FVector(H * 2 + 200, H * 2 + 200, 100), FLinearColor(0.105f, 0.092f, 0.088f), true);
 	AddShape(TEXT("Cube"), TEXT("M_Scrap"), FVector(0, 0, -110), FVector(H * 12, H * 12, 100), FLinearColor(0.075f, 0.045f, 0.032f), false);
 

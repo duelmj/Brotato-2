@@ -23,11 +23,12 @@ enum class EScrapStat : uint8
 	Volatile,    // % chance a scrapped enemy explodes
 	Pierce,      // extra enemies each shot passes through
 	ExtraLives,
+	EnemyDamage, // % on everything that hurts you. Lower is better
 	Count UMETA(Hidden)
 };
 
 UENUM()
-enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory, LevelUp };
+enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory, LevelUp, Loot };
 
 /** Added to the save file, so only add new ones at the end. */
 UENUM()
@@ -94,6 +95,9 @@ enum class EScrapPerk : uint8
 	RerollPower, // % damage next round for each paid reroll
 	Airstrike,  // shells from above
 	Aura,       // slows enemies near you
+	DataCenters,  // % more data centers
+	ServerTurret, // broken data centers become turrets
+	Boxes,        // % more mystery boxes
 	Count UMETA(Hidden)
 };
 
@@ -103,10 +107,10 @@ enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welde
 	Wrench, Blade, Snips, Sledge, Chainsaw, Prod, Poker, Pan, Flail, Mallet, Drill };
 
 UENUM()
-enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler, Runner, Cloaker, Guard, Oiler, Sniper, Spawner, Roller };
+enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler, Runner, Cloaker, Guard, Oiler, Sniper, Spawner, Roller, DataCenter };
 
 UENUM()
-enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler, Bandit, Slinker, Riot, Oiler, Longshot, Hatch, Pinball, Carousel, Dredger, Rex, Landlord };
+enum class EScrapLook : uint8 { Crab, Mite, Brute, Turret, Ram, Bomb, Drone, Medic, Mortar, Nest, Boss, Magnet, Saw, Siren, Boiler, Bandit, Slinker, Riot, Oiler, Longshot, Hatch, Pinball, Carousel, Dredger, Rex, Landlord, DataCenter };
 
 USTRUCT()
 struct FScrapStatMod
@@ -181,6 +185,8 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") int32 MaxOwned = 0;
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> Mods;
 	/** Lucky items: cards that raise this stat turn up this many percent more often. */
+	/** Its own picture. Empty uses the one for what it does. */
+	UPROPERTY(EditAnywhere, Category = "Item") FString Picture;
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat LuckStat = EScrapStat::Count;
 	UPROPERTY(EditAnywhere, Category = "Item") float LuckAmount = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapPerk Perk = EScrapPerk::None;
@@ -312,6 +318,8 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") float SetScale = 1.f;
 	/** Things for chickens turn up this many times as often. */
 	UPROPERTY(EditAnywhere, Category = "Character") float ChickenFavor = 1.f;
+	/** Multiplies the length of each side of the arena. */
+	UPROPERTY(EditAnywhere, Category = "Character") float ArenaScale = 1.f;
 	/** The shop only offers hand weapons. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bMeleeOnly = false;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;
@@ -364,6 +372,8 @@ struct FScrapEnemyDef
 	UPROPERTY(EditAnywhere, Category = "Enemy") float BlastRadius = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Enemy") float Hover = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FName SpawnOnDeath;
+	/** Stands in the arena to be broken. Harmless, and not counted as an enemy. */
+	bool IsProp() const { return Brain == EScrapBrain::DataCenter; }
 	UPROPERTY(EditAnywhere, Category = "Enemy") int32 SpawnOnDeathCount = 0;
 	UPROPERTY(EditAnywhere, Category = "Enemy") FLinearColor Color = FLinearColor::Red;
 };

@@ -236,7 +236,7 @@ bool FScrapLuckyTest::RunTest(const FString&)
 	auto Raises = [&B](FName Id, EScrapStat Stat)
 	{
 		const FScrapItemDef* I = B.FindItem(Id);
-		return I && I->Mods.ContainsByPredicate([Stat](const FScrapStatMod& M) { return M.Stat == Stat && M.Amount > 0.f; });
+		return I && I->Mods.ContainsByPredicate([Stat](const FScrapStatMod& M) { return M.Stat == Stat && UScrapRun::IsGood(Stat, M.Amount); });
 	};
 	for (int32 i = 0; i < static_cast<int32>(EScrapStat::Count); ++i)
 	{
@@ -487,6 +487,7 @@ bool FScrapPerkTest::RunTest(const FString&)
 
 	for (const FScrapEnemyDef& E : B.Enemies)
 	{
+		if (E.IsProp()) { TestTrue("The data center is the one that is used", E.Id == B.DataCenterEnemy && E.Damage == 0.f && B.CountEnemyKinds() == B.Enemies.Num() - 1); continue; }
 		const bool bInRounds = B.Rounds.ContainsByPredicate([&E](const FScrapRoundDef& R) { return R.Boss == E.Id || R.Enemies.Contains(E.Id); });
 		TestTrue(E.DisplayName + TEXT(" can be met"), bInRounds || E.bMiniBoss || B.DifficultyLevels.ContainsByPredicate([&E](const FScrapLevelDef& L) { return L.Boss == E.Id; }) || E.Id == B.BanditEnemy || B.DifficultyLevels.Last().Newcomers.ContainsByPredicate([&E](const FScrapNewcomer& N) { return N.Enemy == E.Id; }));
 	}
@@ -574,6 +575,95 @@ bool FScrapChickenTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapEnemyDamageTest, "Scrapheart.Run.EnemyDamage", ScrapFlags)
+bool FScrapEnemyDamageTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	auto Hit = [](UScrapRun* Run)
+	{
+		// Armor and dodge would blur the sum, and the damage has to fit inside the health bar.
+		Run->AddStat(EScrapStat::MaxHP, 1000.f);
+		Run->AddStat(EScrapStat::Armor, -Run->GetStat(EScrapStat::Armor));
+		Run->AddStat(EScrapStat::Dodge, -Run->GetStat(EScrapStat::Dodge));
+		Run->HP = Run->GetMaxHP();
+		Run->TakeHit(100.f, 1000.f);
+		return FMath::RoundToInt(Run->GetMaxHP() - Run->HP);
+	};
+	UScrapRun* Run = NewRun();
+	TestEqual("A normal hit", Hit(Run), 100);
+
+	Run->StartRun(1);
+	FScrapOffer Cross;
+	Cross.Id = "Cross";
+	TestEqual("The Cross can be owned", Run->Grant(Cross), EScrapBuyResult::Bought);
+	TestEqual("It lowers the stat by 5", Run->GetStat(EScrapStat::EnemyDamage), -5.f);
+	TestEqual("Enemies hit 5% softer", Hit(Run), 95);
+
+	Run->StartRun(1, "Leo");
+	TestTrue("Leo is here", Run->CharacterId == "Leo");
+	TestEqual("Enemies hit Leo 25% softer", Hit(Run), 75);
+	TestEqual("Leo deals half damage", Run->GetDamageMultiplier(), 0.5f, 0.001f);
+
+	Run->StartRun(1);
+	Run->AddStat(EScrapStat::EnemyDamage, -500.f);
+	TestEqual("It never goes to nothing", Hit(Run), FMath::RoundToInt(100.f * B.EnemyDamageFloor));
+	Run->StartRun(1);
+	Run->AddStat(EScrapStat::EnemyDamage, 10.f);
+	TestEqual("Some items make it worse", Hit(Run), 110);
+
+	for (const FScrapItemDef& I : B.Items)
+		if (!I.Picture.IsEmpty()) TestNotNull(I.DisplayName + TEXT(" has its picture"), LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *I.Picture, *I.Picture)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapLootTest, "Scrapheart.Run.MysteryBoxesAndRarity", ScrapFlags)
+bool FScrapLootTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	UScrapRun* Run = NewRun(3);
+	TestFalse("No box, nothing to open", Run->RollLoot(5) || Run->TakeLoot(true));
+	int32 Rare[2] = { 0, 0 };
+	for (int32 i = 0; i < 400; ++i)
+	{
+		const int32 Round = i < 200 ? 2 : 18;
+		if (i % 200 == 0) Run->StartRun(3);
+		Run->PendingBoxes = 1;
+		if (!TestTrue("A box has something in it", Run->RollLoot(Round))) return false;
+		const FScrapItemDef* I = B.FindItem(Run->LootItem);
+		TestTrue("It is an item that may be owned", I && !I->bUpgrade && !I->bNeedsChicken);
+		Rare[i / 200] += I->Tier >= 3;
+		const int32 Bolts = Run->Bolts, Value = Run->GetRecycleValue();
+		TestTrue("Recycling pays less than the shop asks", Value > 0 && Value < I->Price * 2 && Run->TakeLoot(false) && Run->Bolts == Bolts + Value && Run->PendingBoxes == 0 && Run->Items.IsEmpty());
+	}
+	TestTrue("Later boxes hold rarer things", Rare[1] > Rare[0] + 20);
+	Run->PendingBoxes = 1;
+	Run->RollLoot(10);
+	const FName Id = Run->LootItem;
+	TestTrue("Keeping it is free", Run->TakeLoot(true) && Run->Items.FindRef(Id) == 1);
+
+	// Rarity says how good an item is, so rarer always costs more on average, and each rarity has a good choice.
+	float Last = 0.f;
+	for (int32 Tier = 1; Tier <= UScrapRun::MaxTier; ++Tier)
+	{
+		float Sum = 0.f;
+		int32 Many = 0;
+		for (const FScrapItemDef& I : B.Items) if (!I.bUpgrade && I.Tier == Tier) { Sum += I.Price; ++Many; }
+		TestTrue(FString::Printf(TEXT("%s has plenty of items (%d)"), UScrapRun::RarityName(Tier), Many), Many >= 8);
+		TestTrue("And costs more than the one below", Sum / Many > Last * 1.3f);
+		Last = Sum / FMath::Max(1, Many);
+	}
+
+	int32 Bigger = 0, Smaller = 0;
+	for (const FScrapCharacterDef& C : B.Characters)
+	{
+		Bigger += C.ArenaScale == 1.25f;
+		Smaller += C.ArenaScale < 1.f;
+		TestTrue(C.DisplayName + TEXT(" has room to spawn enemies"), B.ArenaHalfSize * C.ArenaScale > B.SpawnMinPlayerDistance + 400.f);
+	}
+	TestTrue("One clanker with a bigger yard and one with a smaller", Bigger == 1 && Smaller == 1);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapAwardTest, "Scrapheart.Save.AchievementsAndStats", ScrapFlags)
 bool FScrapAwardTest::RunTest(const FString&)
 {
@@ -599,7 +689,7 @@ bool FScrapAwardTest::RunTest(const FString&)
 	// A key with a typing mistake would never complete, so every key must be one the game counts.
 	static const TCHAR* const Counted[] = { TEXT("Kills"), TEXT("Rounds"), TEXT("Wins"), TEXT("Badges"), TEXT("Clankers"), TEXT("BossOutlasted"), TEXT("BossClean"), TEXT("MiniBosses"), TEXT("Elites"), TEXT("Bandits"), TEXT("CleanRounds"),
 		TEXT("CloseShaves"), TEXT("WinMelee"), TEXT("WinFewWeapons"), TEXT("WinNoSpecial"), TEXT("WinNoRerolls"), TEXT("WinFirstPerson"), TEXT("WinOverhead"), TEXT("BestWeapons"), TEXT("BestTier"), TEXT("BestSet"), TEXT("BestBoltsHeld"), TEXT("BoltsEarned"),
-		TEXT("BestLevel"), TEXT("BestHit"), TEXT("BestEndless"), TEXT("BestNever"), TEXT("ChickenKills"), TEXT("BestChickens"), TEXT("Found:Items"), TEXT("Found:Weapons"), TEXT("Specials"), TEXT("Deaths"), TEXT("Metres") };
+		TEXT("BestLevel"), TEXT("BestHit"), TEXT("BestEndless"), TEXT("BestNever"), TEXT("ChickenKills"), TEXT("BestChickens"), TEXT("Found:Items"), TEXT("Found:Weapons"), TEXT("Specials"), TEXT("Deaths"), TEXT("Metres"), TEXT("DataCenters"), TEXT("Boxes") };
 	int32 Items = 0;
 	for (const FScrapItemDef& I : B.Items) Items += !I.bUpgrade;
 	for (const FScrapAchievementDef& A : B.Achievements)

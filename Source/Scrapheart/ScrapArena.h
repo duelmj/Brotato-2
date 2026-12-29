@@ -12,8 +12,15 @@ class SCRAPHEART_API AScrapArena : public AActor
 public:
 	AScrapArena();
 	virtual void BeginPlay() override;
+	/** Builds the yard again when the size changes. */
+	void Fit(float NewHalf);
+	float GetHalf() const { return Half; }
 
 private:
+	void Build();
+	float Half = 0.f;
+	/** Everything Build made, so it can be cleared away. */
+	UPROPERTY() TArray<TObjectPtr<class USceneComponent>> Built;
 	class UStaticMeshComponent* AddShape(const TCHAR* Mesh, const TCHAR* Material, const FVector& Pos, const FVector& Size,
 		const FLinearColor& Color, bool bCollide, const FRotator& Rot = FRotator::ZeroRotator, float Glow = 0.f);
 

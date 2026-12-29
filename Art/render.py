@@ -288,6 +288,8 @@ def enemy(look, c):
     elif look == "Hatch":
         place("HatchBody", c)
         legs("CrabLeg", 3, 40, 46, 34, 1.05, 30, c)
+    elif look == "DataCenter":
+        place("DataCenterBody", c)
     elif look == "Pinball":
         place("PinballBody", c, at=(0, 0, 50))
     else:
