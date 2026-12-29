@@ -987,7 +987,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 						[ Picture(TEXT("Char_") + Id.ToString(), 66) ]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)[ Label(C.DisplayName, 17) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)[ Label(C.DisplayName, C.DisplayName.Len() > 10 ? 15 : 17) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 						[ Label(Record, 13, Wins > 0 ? ScrapStyle::Gold : Soft, false) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ BadgeRow(Id, 20) ]

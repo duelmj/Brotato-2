@@ -2,7 +2,8 @@
 
     python Tools/Guide.py       reads Saved/Guide/*, writes "Strategy Guide.html" and "Playtest Log.csv"
 
-Saved/Guide holds: plays.json (balanced runs on every map and level), plans.json (runs that stick to one plan),
+Saved/Guide holds: plays.json (balanced runs on every map and level), level5.json (extra tries on the hardest level),
+plans.json (runs that stick to one plan),
 gear.json (one item or weapon at a time), mapgear.json (the same for map-only gear) and catalog.txt (item texts from the game).
 The words of advice are in Tools/guide_notes.json.
 """
@@ -29,7 +30,7 @@ def load(name):
 
 CHARS, ITEMS, GUNS, FOES, SETS, SPECIALS = (entries(k) for k in ("Characters", "Items", "Weapons", "Enemies", "Sets", "Specials"))
 NAME = {k: field(l, "DisplayName", k) for d in (CHARS, ITEMS, GUNS, FOES, SETS, SPECIALS) for k, l in d.items()}
-NAME.update(Geyser="Floor traps", Pool="Burning or toxic ground", Hazard="Falling junk")
+NAME.update(Scrapfall="Falling junk", FireVent="Fire vents", Lava="Falling lava", Geyser="Toxic geysers", Fallout="Falling fuel rods")
 TEXT, PIC = {}, {}
 for row in open(os.path.join(DATA, "catalog.txt"), encoding="utf-8") if os.path.exists(os.path.join(DATA, "catalog.txt")) else []:
     i, pic, text = row.rstrip("\n").split("\t"); TEXT[i], PIC[i] = text, pic
@@ -88,12 +89,12 @@ def grade(e, cuts): return "SABCD"[sum(e < c for c in cuts)]
 
 
 def main():
-    plays, plans, gear, mapgear = load("plays.json"), load("plans.json"), load("gear.json"), load("mapgear.json")
+    plays, plans, gear, mapgear, five = load("plays.json"), load("plans.json"), load("gear.json"), load("mapgear.json"), load("level5.json")
     eff = effects(gear); eff.update({k: v for k, v in effects(mapgear).items() if k not in eff})
     out = []; add = out.append
     def section(key, title, lead=""): add(f'<section id="{key}"><h2>{H(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else ""))
 
-    total = len(plays) + len(plans); trials = len(gear) + len(mapgear)
+    total = len(plays) + len(plans) + len(five); trials = len(gear) + len(mapgear)
     add(f'<header><h1>Rise of the Clankers</h1><p class="sub">Strategy guide, from {total:,} full runs and {trials:,} short item fights played by the test bot</p>'
         '<nav>' + "".join(f'<a href="#{k}">{t}</a>' for k, t in (("short", "Quick advice"), ("levels", "Difficulties"), ("clankers", "Clankers"), ("weapons", "Weapons"), ("items", "Items"), ("sets", "Sets and specials"), ("maps", "Maps and enemies"), ("log", "Testing log"))) + '</nav></header>')
 
@@ -133,7 +134,7 @@ def main():
     order = sorted(CHARS, key=lambda c: -mean([rate([r for r in plays if r["who"] == c and r["level"] == l]) for l in range(1, 6)]))
     plan_mean = {(r_l, r_m): mean(logs([r for r in plans if r["level"] == r_l and r["map"] == r_m])) for r_l in range(1, 6) for r_m in MAPS}
     for c in order:
-        mine = [r for r in plays if r["who"] == c]; planned = [r for r in plans if r["who"] == c]
+        mine = [r for r in plays + five if r["who"] == c]; planned = [r for r in plans if r["who"] == c]
         add(f'<article class="card clanker">{picture("Char_" + c, 110)}<div><h3>{H(NAME[c])}</h3><p>{H(NOTES["clankers"].get(c, ""))}</p><div class="cols"><div><h4>Bot wins by difficulty</h4>')
         for l in range(1, 6):
             some = [r for r in mine if r["level"] == l]
@@ -214,7 +215,7 @@ def main():
 
     with open(os.path.join(ROOT, "Playtest Log.csv"), "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f); w.writerow(["Clanker", "Map", "Difficulty", "View", "Plan", "Result", "Last round", "Seconds alive", "Damage dealt", "Bolts earned", "Beaten by", "Weapons", "Special", "Items"])
-        for r in plays + plans:
+        for r in plays + plans + five:
             kit = r["kit"]; plan = r["tag"][2:] if r["tag"].startswith("S:") else "balanced"
             w.writerow([NAME[r["who"]], MAPS[r["map"]], r["level"], "First person" if r["view"] == "first" else "Overhead", PLANS.get(plan, plan), "Won" if r["won"] else "Lost", r["round"], r["alive"], r["dealt"], r["earned"], r["by"].replace("_", " ").replace("-", ""),
                 "; ".join(f"{NAME.get(k[1:].split(':')[0], k)} {'I' * int(k[-1]) if k[-1] != '4' else 'IV'}" for k in kit if k[0] == "#"), "; ".join(NAME.get(k[1:], k) for k in kit if k[0] == "$"), "; ".join(f"{NAME.get(k.split('*')[0], k)} x{k.split('*')[1]}" for k in kit if k[0] not in "#$")])

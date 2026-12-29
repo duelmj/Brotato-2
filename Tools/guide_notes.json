@@ -108,7 +108,7 @@
  },
  "specials": {
   "ScrapNuke": "Clears ordinary clankers off the screen. Use it when surrounded. Bosses and mini bosses shrug it off.",
-  "IronBubble": "Five safe seconds. The best answer to a boss or a rush at the end of a round.",
+  "IronBubble": "Five safe seconds. The strongest special even though it charges slowest. Use it for the boss or when the rush at the end of a round closes in.",
   "NitroLegs": "Charges fastest. Good for escaping and for collecting bolts.",
   "StaticShock": "Stops the crowd while your guns keep working.",
   "RedlineMode": "Doubles your rate of fire. Save it for the boss."
@@ -117,7 +117,7 @@
  "maps": {
   "Yard": "No traps in the floor, so this is the place to learn. From difficulty 3, junk falls from the sky.",
   "Hellforge": "Fire vents glow before they burst, and enemies leave burning ground behind. The volcano erupts once a round from round 3. Fire weapons and items turn up a little more often here.",
-  "Reactor": "Geysers of waste leave toxic ground, so do not stand still. The hardest of the three on difficulty 4. Look out for the very rare Nuke Launcher."
+  "Reactor": "Geysers of waste leave toxic ground, so do not stand still. Slightly the hardest of the three on difficulties 3 and 4. Look out for the very rare Nuke Launcher."
  },
  "foes_by_brain": {
   "Chase": "Keep moving and it never touches you. Nesters and their cousins split when scrapped, so finish them away from your feet.",
@@ -142,7 +142,7 @@
   "DataCenter": "Free loot. Break it."
  },
  "foes": {},
- "log_lead": "Every full run is also in \"Playtest Log.csv\" in the same folder. It opens in Excel.",
+ "log_lead": "The 1,797 full runs behind this guide are listed one by one in \"Playtest Log.csv\" in the same folder. It opens in Excel. Earlier batches are only summed up here, because the game has changed since.",
  "log": [
   [
    "29 Dec, 01:30",
@@ -221,6 +221,24 @@
    "5,345 trials: every item and weapon again, pooled with the first ranking where nothing had changed",
    "By rarity, items helped by 11, 16, 19 and 39%, so rarer really is better. Six items hardly helped at all.",
    "Paper Umbrella, Tap Shoes, Crusher Permit, Fireproof Slippers, Vent Remote and Hell's Bellows raised and tested again."
+  ],
+  [
+   "29 Dec, 14:30",
+   "627 full runs: every clanker on every map and difficulty",
+   "Win rates 93, 81, 47, 20 and 8%. Six clankers had not won level 5, and Dukes sometimes died in round 1.",
+   "Nothing in the difficulty numbers. They stay."
+  ],
+  [
+   "29 Dec, 14:35",
+   "144 level 5 runs for those six, with their best plan from this guide",
+   "Fuse won twice and Leo once. Magma Carter, Sievert, Cooper and Magpie never did.",
+   "Those four made tougher. Dukes and Sardine start with more HP, and Dukes deals a little less damage."
+  ],
+  [
+   "29 Dec, 14:50",
+   "294 full runs with the six adjusted clankers",
+   "All of them can win level 5 now. Magma Carter and Sievert are the hardest there, with 1 win in 39 tries each.",
+   "None. These are the final numbers."
   ]
  ],
  "slow_lead": "These pay in bolts, luck or slow growth. The test fights are too short to show that, so they have advice instead of a grade.",
