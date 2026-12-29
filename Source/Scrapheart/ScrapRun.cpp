@@ -12,7 +12,9 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 
 	for (float& S : Stats) S = 0.f;
 	for (float& P : Perks) P = 0.f;
+	for (const FScrapPerkMod& P : C.Perks) Perks[static_cast<int32>(P.Perk)] += P.Amount;
 	bHurtNext = bStandingStill = false;
+	Nearby = 0;
 	Tally.Reset();
 	RoundHits = RunRerolls = KillsTowardsHP = 0;
 	RerollBonus = 0.f;
@@ -156,7 +158,8 @@ float UScrapRun::GetPickupRadius() const { return UScrapBalance::Get().PickupRad
 float UScrapRun::GetDamageMultiplier() const
 {
 	const float Mood = (HP <= GetMaxHP() * 0.5f ? GetPerk(EScrapPerk::Rage) : 0.f) + GetPerk(bStandingStill ? EScrapPerk::Steady : EScrapPerk::Momentum)
-		+ FMath::Min(GetPerk(EScrapPerk::Hoard), Bolts / 10) + GetPerk(EScrapPerk::Loner) * GetEmptySlots() + RerollBonus;
+		+ FMath::Min(GetPerk(EScrapPerk::Hoard), Bolts / 10) + GetPerk(EScrapPerk::Loner) * GetEmptySlots() + RerollBonus
+		+ GetPerk(EScrapPerk::Crowd) * FMath::Min(Nearby, MostNearby);
 	return FMath::Max(0.1f, 1.f + (GetStat(EScrapStat::Damage) + Mood) / 100.f);
 }
 float UScrapRun::GetRangeMultiplier() const { return FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Range) / 100.f); }
@@ -709,6 +712,14 @@ FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale)
 	return Out;
 }
 
+FString UScrapRun::DescribePerk(EScrapPerk Perk, float Amount)
+{
+	FScrapItemDef Item;
+	Item.Perk = Perk;
+	Item.PerkAmount = Amount;
+	return DescribeItem(Item);
+}
+
 FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
 {
 	FString Out = DescribeMods(Item.Mods, UpgradeScale(Item, Tier));
@@ -774,6 +785,8 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
 	case EScrapPerk::TrapPower: Perk = FString::Printf(TEXT("Traps hurt enemies\n%d%% more"), N); break;
 	case EScrapPerk::Glow: Perk = N == 1 ? FString(TEXT("You glow, which burns\nenemies near you")) : FString::Printf(TEXT("You glow %d times\nas bright, which burns enemies"), N); break;
 	case EScrapPerk::BlastPower: Perk = FString::Printf(TEXT("Your explosions deal +%d%%\nand reach further"), N); break;
+	case EScrapPerk::Trail: Perk = N == 1 ? FString(TEXT("Your footprints burn.\nOnly enemies feel it")) : FString::Printf(TEXT("Your footprints burn\n%d times as hot"), N); break;
+	case EScrapPerk::Crowd: Perk = FString::Printf(TEXT("+%d%% Damage for each enemy\nnear you (up to %d)"), N, MostNearby); break;
 	case EScrapPerk::Aura: Perk = FString::Printf(TEXT("Enemies near you are\n%d%% slower"), N); break;
 	default: break;
 	}

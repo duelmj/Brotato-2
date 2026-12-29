@@ -1,4 +1,6 @@
 #include "ScrapBot.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/FileHelper.h"
@@ -45,6 +47,7 @@ void AScrapBot::BeginPlay()
 	const TCHAR* Cmd = FCommandLine::Get();
 	bTour = FParse::Param(Cmd, TEXT("ScrapBotTour"));
 	bPictures = FParse::Param(Cmd, TEXT("ScrapBotPictures"));
+	FParse::Value(Cmd, TEXT("ScrapBotPostcard="), PostcardYaw);
 	bDie = FParse::Param(Cmd, TEXT("ScrapBotDie"));
 	bSurvive = FParse::Param(Cmd, TEXT("ScrapBotSurvive"));
 	bEndless = FParse::Param(Cmd, TEXT("ScrapBotEndless"));
@@ -129,7 +132,26 @@ void AScrapBot::Shot(const FString& Name)
 	if ((!bTour && !bPictures) || Shots.Contains(Name)) return;
 	LastShot = FPlatformTime::Seconds();
 	Shots.Add(Name);
-	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / Name + TEXT(".png"), true, false);
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / (Game->GetMapIndex() > 0 && Game->GetPhase() != EScrapPhase::MainMenu ? Game->GetMap().Id.ToString() + TEXT("_") : FString()) + Name + TEXT(".png"), true, false);
+}
+
+/** Follows the clanker from behind and below, looking towards the landmark of the map, without any menus in the way. */
+void AScrapBot::Postcard()
+{
+	if (!PostcardCamera)
+	{
+		PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
+		PostcardCamera->GetCameraComponent()->SetConstraintAspectRatio(false);
+		PostcardCamera->GetCameraComponent()->SetFieldOfView(80.f);
+	}
+	const FVector Forward = FRotator(0, PostcardYaw, 0).Vector();
+	PostcardCamera->SetActorLocationAndRotation(Player->GetActorLocation() - Forward * 520.f + FRotator(0, PostcardYaw + 90.f, 0).Vector() * 170.f + FVector(0, 0, 40.f), FRotator(9.f, PostcardYaw - 7.f, 0));
+	if (PC->GetViewTarget() != PostcardCamera) PC->SetViewTarget(PostcardCamera);
+	const FString Name = FString::Printf(TEXT("postcard_%s_%02d"), *Game->GetMap().Id.ToString(), FMath::FloorToInt32(PhaseTime / 4.f));
+	if (PhaseTime < 6.f || Shots.Contains(Name)) return;
+	Shots.Add(Name);
+	LastShot = FPlatformTime::Seconds();
+	FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Bot") / Name + TEXT(".png"), false, false);
 }
 
 void AScrapBot::Check(bool bOk, const FString& What)
@@ -238,6 +260,7 @@ void AScrapBot::Tick(float Dt)
 
 	case EScrapPhase::Combat:
 		Survived += Dt;
+		if (PostcardYaw > -900.f) Postcard();
 		if (!PC->IsPauseMenuOpen())
 		{
 			// Screenshots stall the game, so those frames are left out.
@@ -356,14 +379,14 @@ void AScrapBot::Tick(float Dt)
 		if (bTour && Phase == EScrapPhase::Victory)
 		{
 			bTourWon = true;
-			Check(UScrapSave::Get().GetRecord(EScrapMode::Rounds, Game->GetLevel().Id).WinsBy.FindRef(Run->CharacterId) > 0, TEXT("the win is recorded under its difficulty"));
+			Check(UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::LevelKey(Game->GetLevel().Id, Game->GetMap().Id)).WinsBy.FindRef(Run->CharacterId) > 0, TEXT("the win is recorded under its difficulty"));
 			Check(Click(TEXT("Endless")), TEXT("endless can be chosen after a win"));
 			break;
 		}
 		if (bTour && !bTourNew)
 		{
 			bTourNew = true;
-			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::Get().PickedDifficulty).Longest > 3.f, TEXT("endless time is recorded"));
+			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::LevelKey(UScrapSave::Get().PickedDifficulty, Game->GetMap().Id)).Longest > 3.f, TEXT("endless time is recorded"));
 			// Now lose on purpose, to see that screen again.
 			bTour = false;
 			Check(Click(TEXT("New run")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("clicking New run starts clean"));
@@ -510,7 +533,7 @@ void AScrapBot::TickMenus()
 	case 35: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes again")); break;
 	case 36:
 		if (MapsSeen == 0) { ++MapsSeen; --Step; Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Maps, TEXT("Play opens the maps")); break; }
-		if (const TArray<FScrapMapDef>& Maps = UScrapBalance::Get().Maps; MapsSeen <= Maps.Num() * 2)
+		if (const TArray<FScrapMapDef>& Maps = UScrapBalance::Get().Maps; MapsSeen < 99 && MapsSeen <= Maps.Num() * 2)
 		{
 			// Every map has its picture taken, from the menu and the last one back to the first.
 			const int32 i = (MapsSeen - 1) / 2;
@@ -519,7 +542,7 @@ void AScrapBot::TickMenus()
 			--Step;
 			break;
 		}
-		if (StartMap >= 0) Tap(StartMap == 0 ? EKeys::One : StartMap == 1 ? EKeys::Two : EKeys::Three); else Tap(EKeys::One);
+		if (MapsSeen < 99) { MapsSeen = 99; --Step; Tap(StartMap == 1 ? EKeys::Two : StartMap == 2 ? EKeys::Three : EKeys::One); break; }
 		Check(Click(TEXT("Choose map")) && UI->GetPage() == EScrapPage::Characters, TEXT("choosing a map opens character select"));
 		break;
 	case 37: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
@@ -1000,7 +1023,7 @@ void AScrapBot::Play(float Dt)
 
 	// Held keys must really move the robot, in every round.
 	if (Player->GetVelocity().Size2D() > 200.f) MovedInRound = Game->GetRound();
-	if (PhaseTime > 9.f && MoveCheckedRound != Game->GetRound())
+	if (PhaseTime > (bTour ? 14.f : 9.f) && MoveCheckedRound != Game->GetRound())
 	{
 		MoveCheckedRound = Game->GetRound();
 		if (MovedInRound != MoveCheckedRound) Check(false, FString::Printf(TEXT("keys move the clanker in round %d"), MoveCheckedRound));

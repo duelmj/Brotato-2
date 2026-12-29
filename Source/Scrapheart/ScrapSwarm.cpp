@@ -385,6 +385,17 @@ void AScrapSwarm::TickGadgets(float Dt)
 		AddBlast(E.Pos * FVector(1, 1, 0) + E.Vel * 0.6f, 230.f, GadgetDamage(22.f, 9.f), 0.6f, false, &From);
 	}
 
+	// Hot feet. Jumping leaves a gap.
+	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > 95.f && Me.Z - Player->GetHalfHeight() < 25.f)
+	{
+		LastStep = Me;
+		AddPool(Me, 66.f, EScrapPool::Fire, GadgetDamage(1.2f, 0.5f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+	}
+
+	int32 Close = 0;
+	if (Run->GetPerk(EScrapPerk::Crowd) > 0.f) for (const FScrapEnemy& E : Enemies) Close += !IsProp(E) && FVector::Dist2D(E.Pos, Me) < CrowdRadius + RadiusOf(E);
+	Game->GetRun()->Nearby = Close;
+
 	// Glowing in the dark has its uses.
 	if (const float Glow = Run->GetPerk(EScrapPerk::Glow); Glow > 0.f && (GlowIn -= Dt) <= 0.f)
 	{

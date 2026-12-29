@@ -112,6 +112,10 @@ private:
 	int32 PadStep = 0;
 	FVector PadFrom = FVector::ZeroVector;
 	int32 CheatBolts = 0;
+	float PostcardYaw = -999.f; // pictures for the map menu
+	UPROPERTY()
+	TObjectPtr<class ACameraActor> PostcardCamera;
+	void Postcard();
 	bool bPictures = false; // screenshots outside the tour
 	int32 ShotsBefore = 0;
 	float FireFrom = 0.f;

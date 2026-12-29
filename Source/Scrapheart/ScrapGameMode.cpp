@@ -32,6 +32,7 @@ void AScrapGameMode::InitGame(const FString& MapName, const FString& Options, FS
 	Arena = GetWorld()->SpawnActor<AScrapArena>();
 	FitArena();
 	Swarm = GetWorld()->SpawnActor<AScrapSwarm>();
+	Swarm->SetTheme(GetMap().Prefix);
 	Audio = GetWorld()->SpawnActor<AScrapAudio>();
 }
 

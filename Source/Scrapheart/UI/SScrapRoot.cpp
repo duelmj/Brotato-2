@@ -975,6 +975,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 	if (Chosen.ArenaScale != 1.f) Effects += FString::Printf(TEXT("\nThe arena is %.0f%% %s"), 100.f * FMath::Abs(Chosen.ArenaScale - 1.f), Chosen.ArenaScale > 1.f ? TEXT("bigger") : TEXT("smaller"));
 	if (Chosen.ChickenFavor > 1.f) Effects += TEXT("\nThe shop has more\nfor its chicken");
 	if (Chosen.bMeleeOnly) Effects += TEXT("\nThe shop only offers it\nhand weapons");
+	for (const FScrapPerkMod& P : Chosen.Perks) Effects += TEXT("\n") + UScrapRun::DescribePerk(P.Perk, P.Amount);
 	for (const FName& Id : Chosen.StartingItems) if (const FScrapItemDef* I = B.FindItem(Id)) Effects += TEXT("\nOwns: ") + I->DisplayName;
 	Effects.TrimStartAndEndInline();
 	if (Chosen.StartingBolts > 0) Effects += FString::Printf(TEXT("\nStarts with %d bolts"), Chosen.StartingBolts);
@@ -1247,7 +1248,7 @@ TSharedRef<SWidget> SScrapRoot::BuildEnd(bool bWon)
 	else if (!bEndless) Choices->AddSlot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("Restart level and continue  (%s)"), *Hint(TEXT("C"), TEXT("X"))), false, [this]() { AskContinue(); }, true, 20, 420, TEXT("Continue")) ];
 	return Dim(SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(bWon ? TEXT("STILL TICKING") : TEXT("SCRAPPED"), 80, bWon ? ScrapStyle::Gold : ScrapStyle::Red) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 12)[ Label(bWon ? (!Game->GetBoss() ? FString() : Game->WasBossKilled() ? Game->GetBoss()->Outro : FString::Printf(TEXT("You outlasted %s."), *Game->GetBoss()->DisplayName)) + TEXT(" The yard is yours.") : !bEndless ? FString(TEXT("The yard keeps what it breaks.")) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("You lasted ") : TEXT("You won, then lasted another ")) + Lasted + (Game->GetMode() == EScrapMode::NeverEnding ? TEXT(" in Never Ending mode.") : TEXT(" in endless.")), 20, ScrapStyle::Cream, false) ]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 12)[ Label(bWon ? (!Game->GetBoss() ? FString() : Game->WasBossKilled() ? Game->GetBoss()->Outro : FString::Printf(TEXT("You outlasted %s."), *Game->GetBoss()->DisplayName)) + TEXT(" ") + Game->GetMap().DisplayName + TEXT(" is yours.") : !bEndless ? Game->GetMap().DisplayName + TEXT(" keeps what it breaks.") : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("You lasted ") : TEXT("You won, then lasted another ")) + Lasted + (Game->GetMode() == EScrapMode::NeverEnding ? TEXT(" in Never Ending mode.") : TEXT(" in endless.")), 20, ScrapStyle::Cream, false) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(!Game->GetKilledBy().IsEmpty() && !bWon ? TEXT("Scrapped by: ") + Game->GetKilledBy() : bWon && Game->IsNewBadge() ? FString::Printf(TEXT("New win badge: %s on %s"), *Run.GetCharacter().DisplayName, *Game->GetLevel().DisplayName) : FString(TEXT(" ")), 18, ScrapStyle::Gold) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Label(Game->IsNewBest() && bEndless ? FString(TEXT("New longest time!")) : Game->IsNewBest() ? FString::Printf(TEXT("New best for %s"), *Run.GetCharacter().DisplayName) : Game->CountsForStats() ? FString(TEXT(" ")) : FString(Game->HasCheats() ? TEXT("Cheats were on, so this run does not count towards your stats") : TEXT("You continued after losing, so this no longer counts towards your stats")), 18, ScrapStyle::Teal) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(Summary, 17) ]
@@ -1722,7 +1723,7 @@ TSharedRef<SWidget> SScrapRoot::BuildAwards()
 				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(bDone ? 4 : 1)).Padding(FMargin(14, 8))
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 12, 0)[ SNew(SBox).WidthOverride(76).HAlign(HAlign_Center)[ SNew(SImage).Image(ScrapStyle::Picture(A.Picture, A.Picture.StartsWith(TEXT("Gun_")) ? 46 : 72)).ColorAndOpacity(bDone ? FLinearColor::White : FLinearColor(0.22f, 0.22f, 0.25f)) ] ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 12, 0)[ SNew(SBox).WidthOverride(76).HAlign(HAlign_Center)[ SNew(SImage).Image(ScrapStyle::Picture(A.Picture, A.Picture.StartsWith(TEXT("Map_")) ? 43 : A.Picture.StartsWith(TEXT("Gun_")) ? 46 : 72)).ColorAndOpacity(bDone ? FLinearColor::White : FLinearColor(0.22f, 0.22f, 0.25f)) ] ]
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 					[
 						SNew(SVerticalBox)
@@ -1758,13 +1759,13 @@ TSharedRef<SWidget> SScrapRoot::BuildBadges()
 	{
 		const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(230)[ SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 12, 0)[ Picture(TEXT("Char_") + C.Id.ToString(), 35) ]
+				+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 12, 0)[ Picture(TEXT("Char_") + C.Id.ToString(), 28) ]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(C.DisplayName, 17) ] ] ];
 		for (const FScrapLevelDef& L : B.DifficultyLevels)
 		{
 			const int32 Wins = Save.GetWins(UScrapSave::LevelKey(L.Id, B.Maps[RecordMap].Id), C.Id);
 			Row->AddSlot().AutoWidth()[ SNew(SBox).WidthOverride(150).HAlign(HAlign_Center).VAlign(VAlign_Center)[ SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[ Badge(L.Id, 34, Wins > 0) ]
+				+ SHorizontalBox::Slot().AutoWidth()[ Badge(L.Id, 28, Wins > 0) ]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6, 0, 0, 0)[ Label(Wins > 1 ? FString::Printf(TEXT("x%d"), Wins) : FString(), 14, ScrapStyle::Gold) ] ] ];
 		}
 		Table->AddSlot().AutoHeight().Padding(0, 1)[ Row ];

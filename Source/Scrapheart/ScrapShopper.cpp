@@ -49,6 +49,8 @@ namespace
 		case EScrapPerk::HazardProof: return 0.12f;
 		case EScrapPerk::TrapPower: return 0.06f;
 		case EScrapPerk::Glow: return 8.f;
+		case EScrapPerk::Trail: return 9.f;
+		case EScrapPerk::Crowd: return 4.5f;
 		case EScrapPerk::ServerTurret: return 12.f;
 		default: return 0.f;
 		}

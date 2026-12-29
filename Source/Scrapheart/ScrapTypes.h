@@ -103,6 +103,8 @@ enum class EScrapPerk : uint8
 	TrapPower,    // % more damage from traps to enemies
 	Glow,         // hurts everything near you
 	BlastPower,   // % bigger and harder explosions of your own
+	Trail,        // burning footprints that hurt enemies
+	Crowd,        // % damage for each enemy near you
 	Count UMETA(Hidden)
 };
 
@@ -151,6 +153,14 @@ struct FScrapStatMod
 {
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, Category = "Stat") EScrapStat Stat = EScrapStat::MaxHP;
+	UPROPERTY(EditAnywhere, Category = "Stat") float Amount = 0.f;
+};
+
+USTRUCT()
+struct FScrapPerkMod
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Stat") EScrapPerk Perk = EScrapPerk::None;
 	UPROPERTY(EditAnywhere, Category = "Stat") float Amount = 0.f;
 };
 
@@ -366,6 +376,10 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") int32 MaxWeapons = 0;
 	UPROPERTY(EditAnywhere, Category = "Character") int32 StartingBolts = 0;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FName> StartingItems;
+	/** Things it can do without owning an item for them. */
+	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapPerkMod> Perks;
+	/** The map it comes from, for show. It can be played on every map. */
+	UPROPERTY(EditAnywhere, Category = "Character") FName Home;
 	/** Counted once for every weapon held. */
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> WeaponMods;
 	/** Multiplies weapon set bonuses. */

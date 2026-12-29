@@ -119,6 +119,7 @@ public:
 	static FString StatName(EScrapStat Stat);
 	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f);
 	static FString DescribeItem(const FScrapItemDef& Item, int32 Tier = 1);
+	static FString DescribePerk(EScrapPerk Perk, float Amount);
 	static float WeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier);
 	static float UpgradeScale(const FScrapItemDef& Item, int32 Tier);
 
@@ -141,6 +142,8 @@ public:
 	float SpecialLeft = 0.f; // seconds the effect still lasts
 	FRandomStream Rng;
 	bool bStandingStill = false; // kept up to date by the player
+	int32 Nearby = 0; // enemies close by, kept up to date by the swarm
+	static constexpr int32 MostNearby = 10;
 	bool bHurtNext = false; // the next round starts at 1 HP
 	/** Things done since they were last added to the lifetime stats. Names that start with "Best" keep the highest. */
 	TMap<FName, double> Tally;

@@ -680,6 +680,14 @@ bool FScrapEnemyDamageTest::RunTest(const FString&)
 	TestEqual("It lowers the stat by 5", Run->GetStat(EScrapStat::EnemyDamage), -5.f);
 	TestEqual("Enemies hit 5% softer", Hit(Run), 95);
 
+	Run->StartRun(1, "Carter");
+	TestTrue("Carter has hot feet", Run->GetPerk(EScrapPerk::Trail) > 0.f && Run->GetPerk(EScrapPerk::HazardProof) > 0.f);
+	Run->StartRun(1, "Sievert");
+	const float Alone = Run->GetDamageMultiplier();
+	Run->Nearby = 5;
+	TestEqual("Sievert hits harder in a crowd", Run->GetDamageMultiplier(), Alone + 0.05f * Run->GetPerk(EScrapPerk::Crowd), 0.001f);
+	Run->Nearby = 50;
+	TestEqual("The crowd counts up to a limit", Run->GetDamageMultiplier(), Alone + 0.01f * UScrapRun::MostNearby * Run->GetPerk(EScrapPerk::Crowd), 0.001f);
 	Run->StartRun(1, "Leo");
 	TestTrue("Leo is here", Run->CharacterId == "Leo");
 	TestEqual("Enemies hit Leo 25% softer", Hit(Run), 75);

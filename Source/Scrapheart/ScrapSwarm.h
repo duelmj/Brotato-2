@@ -425,6 +425,7 @@ private:
 	TArray<FScrapEnemy> Halves; // waiting to join, like SpawnQueue
 	float PoolHitIn = 0.f;
 	float GlowIn = 0.f;
+	FVector LastStep = FVector::ZeroVector;
 	TArray<FScrapChicken> Chickens;
 	TArray<FScrapEgg> Eggs;
 	bool bByChicken = false; // a chicken is dealing the damage right now
@@ -434,6 +435,7 @@ private:
 	static constexpr float OrbitRadius = 185.f;
 	static constexpr float AuraRadius = 430.f;
 	static constexpr float GlowRadius = 300.f;
+	static constexpr float CrowdRadius = 480.f;
 	FVector CameraPos = FVector::ZeroVector;
 	int32 BoltStreak = 0;
 	float BoltStreakTime = 0.f;

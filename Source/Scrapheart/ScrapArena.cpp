@@ -247,7 +247,7 @@ void AScrapArena::BuildReactor()
 	}
 	AddModel(TEXT("Nuke_Hall"), FTransform(FRotator(0, 90, 0), FVector(-600, H + 2700.f, -70), FVector(2.2f)), FLinearColor(0.22f, 0.27f, 0.26f));
 	AddModel(TEXT("Nuke_Hall"), FTransform(FRotator(0, -90, 0), FVector(900, -H - 3000.f, -70), FVector(2.2f)), FLinearColor(0.27f, 0.22f, 0.16f));
-	AddModel(TEXT("Nuke_Wheel"), FTransform(FRotator(0, 62, 0), FVector(-H - 3300.f, 1500.f, -70), FVector(2.6f)), FLinearColor(0.50f, 0.36f, 0.05f));
+	AddModel(TEXT("Nuke_FerrisWheel"), FTransform(FRotator(0, 62, 0), FVector(-H - 3300.f, 1500.f, -70), FVector(2.6f)), FLinearColor(0.50f, 0.36f, 0.05f));
 	AddShape(TEXT("Sphere"), TEXT("M_SkyReactor"), FVector::ZeroVector, FVector(60000), FLinearColor::White, false)->SetCastShadow(false);
 }
 

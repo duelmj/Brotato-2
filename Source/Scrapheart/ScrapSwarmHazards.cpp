@@ -25,7 +25,7 @@ void AScrapSwarm::HazardHit(float Damage, const FVector& From, int32 Source)
 void AScrapSwarm::AddPool(const FVector& Pos, float Radius, EScrapPool Kind, float Damage, int32 Source, float Seconds, bool bMine)
 {
 	if (Kind == EScrapPool::None) return;
-	if (Puddles.Num() >= 44) Puddles.RemoveAt(0);
+	if (Puddles.Num() >= 70) Puddles.RemoveAt(0);
 	FScrapPuddle P;
 	P.Pos = FVector(Pos.X, Pos.Y, 0);
 	P.Radius = Radius;
