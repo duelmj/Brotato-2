@@ -46,6 +46,8 @@ Set aside by the owner for later:
 - Run the checks that a change affects while working, and the full set once before packaging. Look at the screenshots after changing a screen. Package once, at the end, and only after the checks pass.
 - Never say something works unless it was built and tested. If a check fails or was skipped, say so.
 - End each piece of work by saying what was tested, what could not be, and what the owner should try, if anything. Be honest about limits: you cannot press a real controller, hear the sound, or tell whether the game is fun or feels right. Simulated input and bot games are not the same as a person playing.
+- The owner is glad to do the tests you cannot, such as the real controller, sound and feel. Do everything you can first: fix it, run the checks and package it. Then open the packaged game and give a short list of what to press, where, and what should happen. Say clearly when there is something to test and when there is not yet.
+- Open the game with `explorer.exe "<full path to the exe>"`, so that it runs as if the owner had opened it, with their own saves.
 - If you are unsure or guessing, say so. If you cannot do something, say that early and offer the closest thing you can do.
 
 **Git: straight to `main`**

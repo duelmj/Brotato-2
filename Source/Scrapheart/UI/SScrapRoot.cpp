@@ -316,13 +316,16 @@ bool SScrapRoot::CentreOf(const FString& Name, FVector2D& Out) const
 	return true;
 }
 
-/** Goes to the closest button in that direction, preferring ones straight ahead. */
+/** Goes to the closest button in that direction, preferring ones straight ahead. Left and right stay in the same row while it has another button. */
 void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 {
 	FVector2D From;
 	if (!CentreOf(Selected, From)) return;
+	auto HeightOf = [this](const FString& Name) { return FindButton(Name)->GetCachedGeometry().GetAbsoluteSize().Y; };
+	const float FromHeight = HeightOf(Selected);
 	FString Best;
 	float BestCost = MAX_flt;
+	bool bBestInRow = false;
 	for (const TPair<FString, TWeakPtr<SWidget>>& B : Buttons)
 	{
 		FVector2D At;
@@ -330,8 +333,10 @@ void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 		const FVector2D Gap = At - From;
 		const float Ahead = Gap | Way, Aside = FMath::Abs(Gap.X * Way.Y - Gap.Y * Way.X);
 		if (Ahead < 4.f) continue;
+		const bool bInRow = Way.X != 0.f && Aside < (FromHeight + HeightOf(B.Key)) * 0.25f;
+		if (bBestInRow && !bInRow) continue;
 		const float Cost = Ahead + Aside * 2.2f;
-		if (Cost < BestCost) { BestCost = Cost; Best = B.Key; }
+		if (Cost < BestCost || (bInRow && !bBestInRow)) { BestCost = Cost; Best = B.Key; bBestInRow = bInRow; }
 	}
 	// Past either end of the pause or main menu, carry on at the other end. Holding the button stops there instead.
 	if (bWrap && Best.IsEmpty() && Way.Y != 0.f && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || (GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu)))

@@ -592,7 +592,23 @@ void AScrapBot::TickMenus()
 	case 44: Shot(TEXT("04_difficulty")); break;
 	case 45: Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
 	case 46: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
-	case 47:
+	// Left and right with a controller follow the rows on the screen, also across a wide gap.
+	case 47: Click(TEXT("First person")); break;
+	case 48: Tap(EKeys::Gamepad_DPad_Right); break; // this push only shows where you are
+	case 49:
+	{
+		auto Goes = [&](const FKey& Key, const TCHAR* To) { Tap(Key); Check(UI->GetSelected() == To, FString::Printf(TEXT("%s goes to %s (%s)"), *Key.ToString(), To, *UI->GetSelected())); };
+		Goes(EKeys::Gamepad_DPad_Right, TEXT("Overhead"));
+		Goes(EKeys::Gamepad_DPad_Right, TEXT("Me"));
+		Goes(EKeys::Gamepad_DPad_Left, TEXT("Overhead"));
+		Tap(EKeys::Gamepad_DPad_Down);
+		if (UI->GetSelected() != TEXT("Back")) Goes(EKeys::Gamepad_DPad_Left, TEXT("Back"));
+		Goes(EKeys::Gamepad_DPad_Right, TEXT("Start run"));
+		Goes(EKeys::Gamepad_DPad_Left, TEXT("Back"));
+		break;
+	}
+	case 50: Tap(EKeys::One); break; // back to the keyboard
+	case 51:
 		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
