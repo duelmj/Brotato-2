@@ -614,6 +614,16 @@ void AScrapBot::TickMenus()
 	case 38:
 		Tap(EKeys::Gamepad_FaceButton_Bottom);
 		Check(Game->GetPhase() == EScrapPhase::MainMenu && UI->GetChosen() == "Pip" && UI->FindButton(TEXT("Start run")), TEXT("A selects a clanker and does not start"));
+		{
+			const FName Was = Save.PickedMap;
+			const EScrapMode Mode = Save.Mode;
+			const FString At = UI->GetSelected();
+			Tap(EKeys::Gamepad_FaceButton_Left);
+			Check(Save.PickedMap != Was && Save.Mode == Mode && UI->GetSelected() == At && UI->GetPage() == EScrapPage::Characters, TEXT("X changes the map and nothing else"));
+			Tap(EKeys::Gamepad_FaceButton_Left);
+			Tap(EKeys::Gamepad_FaceButton_Left);
+			Check(Save.PickedMap == Was, TEXT("and goes round all three"));
+		}
 		break;
 	case 39:
 		Tap(EKeys::Gamepad_DPad_Right);
@@ -719,7 +729,7 @@ void AScrapBot::TickLoot()
 	if (Has(Boxes))
 		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Item))
 			bKeep = WorthOfItem(*Run, *I, 1.f, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())) * (1.f + UScrapBalance::Get().PriceGrowthPerRound * (Run->ShopRound - 1)) > 0.45f * Value;
-	if (bTour) Click(bKeep ? TEXT("Take it") : TEXT("Recycle")); else Tap(bKeep ? EKeys::One : EKeys::Two);
+	if (bTour && !bKeep) Tap(EKeys::Gamepad_FaceButton_Top); else if (bTour) Click(TEXT("Take it")); else Tap(bKeep ? EKeys::One : EKeys::Two);
 	if (Run->PendingBoxes == Pending) return; // the screen ignores input for a moment
 	if (BoxesOpened++ < 2) Check(bKeep ? Run->Items.FindRef(Item) >= Have + 1 : Run->Bolts == Bolts + Value && Value > 0, bKeep ? TEXT("the item in a mystery box can be kept") : TEXT("or recycled for bolts"));
 }
@@ -800,7 +810,7 @@ void AScrapBot::TickTourShop()
 		break;
 	}
 	case 13: Tap(EKeys::Gamepad_DPad_Up); break; // Escape was the keyboard, so this push only shows where you are
-	case 14: if (UI->GetSelected().StartsWith(TEXT("Lock"))) Tap(EKeys::Gamepad_DPad_Up); break;
+	case 14: Check(!UI->GetSelected().StartsWith(TEXT("Lock")), TEXT("the controller never stops on a lock")); break;
 	case 15:
 	case 16:
 	{

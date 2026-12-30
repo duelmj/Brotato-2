@@ -133,6 +133,8 @@ private:
 	float ScrollGoal = -1.f; // where a list is gliding to
 	void PressSelected();
 	FString DefaultButton() const;
+	/** What a controller's selection is drawn around: the button, or the card it belongs to. */
+	TSharedPtr<SWidget> SpotOf(const FString& Name) const;
 	bool CentreOf(const FString& Name, FVector2D& Out) const;
 	/** Keyboard name, or the controller button when one is in use. */
 	FString Hint(const TCHAR* Keyboard, const TCHAR* Pad) const;
@@ -168,6 +170,7 @@ private:
 	FString Notice;
 	mutable TMap<FString, TWeakPtr<SWidget>> Buttons;
 	mutable TMap<FString, TFunction<void()>> Presses;
+	TMap<FString, TWeakPtr<SWidget>> Tiles; // what to outline for a button that stands for a whole card
 	TMap<FString, TWeakPtr<SWidget>> Fields; // boxes to type in, which a controller skips
 	mutable FString Selected;
 	FVector2D LastCentre = FVector2D::ZeroVector;

@@ -17,14 +17,14 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 ## Checklist
 
 ### Phase 1: controls
-- [ ] 1. Clanker select screen: X cycles the map. Game mode has no shortcut and must be selected and clicked.
-- [ ] 2. Shop: on a weapon tile, X locks/unlocks and A buys. Remove the separate hover on the lock button.
-- [ ] 3. Mystery box: Y recycles the item you receive.
+- [x] 1. Clanker select screen: X cycles the map. Game mode has no shortcut and must be selected and clicked.
+- [x] 2. Shop: on a weapon tile, X locks/unlocks and A buys. Remove the separate hover on the lock button.
+- [x] 3. Mystery box: Y recycles the item you receive.
 
 ### Phase 2: stats and ability
 - [ ] 4. Show clearly when a stat is capped (e.g. Harvest at 100%) and warn on shop items that would add more of it.
 - [ ] 5. Make the stats list scrollable, with a Brotato-style tooltip explaining each stat.
-- [ ] 6. Abilities charge over 50 seconds of round time, not from damage. Limit: one use per round. Charge carries over between rounds, so short rounds don't make abilities unusable.
+- [-] 6. SKIPPED, the owner said so on 2026-12-30: leave the charge from damage as it is. (Was: Abilities charge over 50 seconds of round time, not from damage. Limit: one use per round. Charge carries over between rounds, so short rounds don't make abilities unusable.)
 
 ### Phase 3: UI
 - [ ] 7. Salvage shop: show the Kick Me Sign "start next round with 1 HP" warning as white text on bright red with a light pulse.
@@ -44,7 +44,7 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - [ ] Test stacked items and combos. Overflow Valve + Heart-Shaped Engine is known to be too strong.
 - [ ] For fun: look for dead rounds, unavoidable deaths, useless items and one build always being best.
 - [ ] Small number changes only; log old value, new value and reason. No item redesigns, no change to overall difficulty targets.
-- [ ] Stop after 3 rounds of tuning and retesting. List anything still off in the report.
+- [ ] The owner changed this while the work was going on: do MORE than 3 rounds of tuning, with a few deep runs, as the later rounds matter most. Do not go crazy or waste tokens. Past results still count, so skip what they cover. My limit: 5 or 6 rounds. List anything still off in the report.
 
 ### Finish
 - [ ] Full regression test.
@@ -52,3 +52,5 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 
 ## Log
 
+- The owner agreed to: most bot games on Soldier, abilities as they are and Big Chungus; limit the Overflow Valve + Heart-Shaped Engine combo but keep both items worth buying alone; a check that measures text, shrink or wrap before rewording; M on the keyboard changes the map, like X.
+- Phase 1 done and tested in the tour (all checks pass). Choices: a controller now outlines the whole shop card; a card you cannot afford can also be selected, so X can lock it. The mouse still clicks the lock. M on the keyboard changes the map. Take it and Recycle show (A) and (Y).

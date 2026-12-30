@@ -325,6 +325,7 @@ void SScrapRoot::Rebuild()
 	Buttons.Reset();
 	Presses.Reset();
 	Fields.Reset();
+	Tiles.Reset();
 	ScrollGoal = -1.f;
 
 	const EScrapPhase Phase = Game->GetPhase();
@@ -393,9 +394,15 @@ FString SScrapRoot::DefaultButton() const
 	return FString();
 }
 
+TSharedPtr<SWidget> SScrapRoot::SpotOf(const FString& Name) const
+{
+	const TWeakPtr<SWidget>* Tile = Tiles.Find(Name);
+	return Tile ? Tile->Pin() : FindButton(Name);
+}
+
 bool SScrapRoot::CentreOf(const FString& Name, FVector2D& Out) const
 {
-	const TSharedPtr<SWidget> Button = FindButton(Name);
+	const TSharedPtr<SWidget> Button = SpotOf(Name);
 	if (!Button || Button->GetCachedGeometry().GetLocalSize().IsNearlyZero()) return false; // not drawn yet
 	Out = FVector2D(Button->GetCachedGeometry().LocalToAbsolute(Button->GetCachedGeometry().GetLocalSize() * 0.5f));
 	return true;
@@ -406,7 +413,7 @@ void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 {
 	FVector2D From;
 	if (!CentreOf(Selected, From)) return;
-	auto HeightOf = [this](const FString& Name) { return FindButton(Name)->GetCachedGeometry().GetAbsoluteSize().Y; };
+	auto HeightOf = [this](const FString& Name) { return SpotOf(Name)->GetCachedGeometry().GetAbsoluteSize().Y; };
 	const float FromHeight = HeightOf(Selected);
 	FString Best;
 	float BestCost = MAX_flt;
@@ -547,12 +554,13 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	}
 	else if (bShop && Key == EKeys::Gamepad_Special_Left) Game->LeaveShop();
 	else if (Page == EScrapPage::Characters && Key == EKeys::Gamepad_FaceButton_Top) SetStartView(!UScrapSave::Get().bStartFirstPerson);
-	else if (Page == EScrapPage::Characters && Key == EKeys::Gamepad_FaceButton_Left) SetMode(UScrapSave::Get().Mode == EScrapMode::Rounds ? EScrapMode::NeverEnding : EScrapMode::Rounds);
+	else if (Page == EScrapPage::Characters && Key == EKeys::Gamepad_FaceButton_Left) SetMap(UScrapBalance::Get().FindMapIndex(UScrapSave::Get().PickedMap) + 1);
 	else if (Page == EScrapPage::Characters && (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)) SetDifficulty(UScrapBalance::Get().FindLevelIndex(UScrapSave::Get().PickedDifficulty) + (Key == EKeys::Gamepad_RightShoulder ? 1 : -1));
 	else if (Game->GetPhase() == EScrapPhase::GameOver && Page == EScrapPage::None && Key == EKeys::Gamepad_FaceButton_Left) AskContinue();
 	else if (Game->GetPhase() == EScrapPhase::Victory && Key == EKeys::Gamepad_FaceButton_Left) Game->ContinueToEndless();
 	else if (bShop && Key == EKeys::Gamepad_FaceButton_Left) LockSelected();
 	else if (bShop && Key == EKeys::Gamepad_FaceButton_Top) Reroll();
+	else if (Game->GetPhase() == EScrapPhase::Loot && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) TakeLoot(false);
 	else if (Game->GetPhase() == EScrapPhase::LevelUp && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) RerollLevelUp();
 	return true;
 }
@@ -674,7 +682,7 @@ void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float 
 int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
 	Layer = SCompoundWidget::OnPaint(Args, Geo, Cull, Out, Layer, Style, bEnabled);
-	const TSharedPtr<SWidget> Button = Controller.IsValid() && Controller->IsUsingPad() ? FindButton(Selected) : nullptr;
+	const TSharedPtr<SWidget> Button = Controller.IsValid() && Controller->IsUsingPad() ? SpotOf(Selected) : nullptr;
 	if (!Button || Button->GetCachedGeometry().GetLocalSize().IsNearlyZero()) return Layer;
 	const FGeometry& B = Button->GetCachedGeometry();
 	const FVector2f Pad(5.f, 5.f);
@@ -717,7 +725,7 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 		if (bConfirm) { StartChosen(); return FReply::Handled(); }
 		if (Key == EKeys::Left || Key == EKeys::A) { PickCharacter(-1); return FReply::Handled(); }
 		if (Key == EKeys::Right || Key == EKeys::D) { PickCharacter(1); return FReply::Handled(); }
-		if (Key == EKeys::M) { SetMode(UScrapSave::Get().Mode == EScrapMode::Rounds ? EScrapMode::NeverEnding : EScrapMode::Rounds); return FReply::Handled(); }
+		if (Key == EKeys::M) { SetMap(UScrapBalance::Get().FindMapIndex(UScrapSave::Get().PickedMap) + 1); return FReply::Handled(); }
 		static const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five };
 		for (int32 i = 0; i < UE_ARRAY_COUNT(Numbers); ++i) if (Key == Numbers[i]) { SetDifficulty(i); return FReply::Handled(); }
 		if (Key == EKeys::V) { SetStartView(!UScrapSave::Get().bStartFirstPerson); return FReply::Handled(); }
@@ -972,7 +980,7 @@ void SScrapRoot::SetMap(int32 Index)
 	UScrapSave::Get().PickedMap = Maps[Index].Id;
 	UScrapSave::Get().Store();
 	if (AScrapGameMode* G = GetGame()) G->PreviewMap();
-	Selected = Maps[Index].DisplayName;
+	if (Page == EScrapPage::Maps) Selected = Maps[Index].DisplayName; // on the clanker screen, stay where you are
 	Rebuild();
 }
 
@@ -1361,8 +1369,8 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 
 	const int32 Pilot = GetGame()->NextPilot;
 	const TSharedRef<SWidget> Top = SNew(SHorizontalBox)
-		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 36, 0)[ MakeButton(TEXT("Map:  ") + Map.DisplayName, false, [this]() { OpenPage(EScrapPage::Maps); }, true, 16, 290, TEXT("Change map")) ]
-		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[ Label(FString::Printf(TEXT("Game mode  (%s)"), *Hint(TEXT("M"), TEXT("X"))), 17, ScrapStyle::Cream, false) ]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 36, 0)[ MakeButton(FString::Printf(TEXT("Map  (%s):  %s"), *Hint(TEXT("M"), TEXT("X")), *Map.DisplayName), false, [this]() { OpenPage(EScrapPage::Maps); }, true, 16, 290, TEXT("Change map")) ]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[ Label(TEXT("Game mode"), 17, ScrapStyle::Cream, false) ]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("20 rounds"), Save.Mode == EScrapMode::Rounds, [this]() { SetMode(EScrapMode::Rounds); }, true, 16, 190) ]
 		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("Never ending"), Save.Mode == EScrapMode::NeverEnding, [this]() { SetMode(EScrapMode::NeverEnding); }, true, 16, 190) ];
 	const TSharedRef<SWidget> Middle = SNew(SVerticalBox)
@@ -1663,7 +1671,7 @@ void SScrapRoot::ToggleLock(int32 Index)
 void SScrapRoot::LockSelected()
 {
 	FString What, Number;
-	if (!Selected.Split(TEXT(" "), &What, &Number) || (What != TEXT("Buy") && What != TEXT("Lock"))) return;
+	if (!Selected.Split(TEXT(" "), &What, &Number) || What != TEXT("Buy")) return;
 	ToggleLock(FCString::Atoi(*Number) - 1);
 }
 
@@ -1707,6 +1715,10 @@ TSharedRef<SWidget> SScrapRoot::MakeLock(int32 Index, bool bLocked)
 		Lock->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 7)[ SNew(SBox).Visibility(EVisibility::HitTestInvisible)[ Label(TEXT("LOCKED"), 13, ScrapStyle::Gold) ] ];
 	}
 	else Lock->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, Controller->IsUsingPad() ? 100 : 66, 5)[ SNew(SImage).Image(ScrapStyle::Picture(TEXT("Lock_Open"), 24)).Visibility(EVisibility::HitTestInvisible) ];
+	// X does this for a controller, so it never stops here. The mouse still clicks it.
+	const FString Name = FString::Printf(TEXT("Lock %d"), Index + 1);
+	Fields.Add(Name, Buttons.FindAndRemoveChecked(Name));
+	Presses.Remove(Name);
 	return SNew(SBox).HeightOverride(52)[ Lock ];
 }
 
@@ -1757,7 +1769,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 	const float Wrap = CardWide - 32.f;
 	if (!Top) Top = Label(Kind, 13, Accent, true, Wrap);
 	if (!Middle) Middle = Fit(Label(Effect, 16, ScrapStyle::Cream, true, Wrap), VAlign_Center);
-	return SNew(SBox).WidthOverride(CardWide).HeightOverride(CardTall)
+	const TSharedRef<SWidget> Card = SNew(SBox).WidthOverride(CardWide).HeightOverride(CardTall)
 	[
 		SNew(SBorder).BorderImage(ScrapStyle::CardBrush(Offer.Kind == EScrapOfferKind::Special ? 4 : Offer.Tier, Offer.bLocked)).Padding(FMargin(14, 10))
 		[
@@ -1771,6 +1783,15 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 			+ SVerticalBox::Slot().AutoHeight()[ MakeLock(Index, Offer.bLocked) ]
 		]
 	];
+	// A controller picks the whole card: A buys it and X locks it, also when it costs too much right now.
+	const FString TileName = FString::Printf(TEXT("Buy %d"), Index + 1);
+	Tiles.Add(TileName, Card);
+	if (!bAfford)
+	{
+		Buttons.Add(TileName, Card);
+		Presses.Add(TileName, [this, Index]() { Buy(Index); });
+	}
+	return Card;
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildStats(bool bTwoColumns) const
@@ -2067,8 +2088,8 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Picture(ItemPicture(*I), 88) ]
 					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(UScrapRun::DescribeItem(*I, 1, Run.GetCharacter().RegenScale), 20, ScrapStyle::Cream, true, 370.f), VAlign_Center) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(I->Description, 14, Soft, false, 370.f) ]
-					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(bPad ? Bin : Bin + TEXT("  (2)"), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
+					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it  (A)") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(Bin + (bPad ? TEXT("  (Y)") : TEXT("  (2)")), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
 				]
 			]
 		]
