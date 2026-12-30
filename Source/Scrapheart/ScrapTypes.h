@@ -402,6 +402,8 @@ struct FScrapCharacterDef
 	/** Explodes for this much whenever it loses health, plus HurtBlastPerDamage for every 1% Damage. Only enemies feel it. */
 	UPROPERTY(EditAnywhere, Category = "Character") float HurtBlast = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Character") float HurtBlastPerDamage = 3.f;
+	/** At least this long between two of them. Hits in between still hurt. */
+	UPROPERTY(EditAnywhere, Category = "Character") float HurtBlastSeconds = 0.8f;
 	/** Its model is the whole body instead of parts on the normal one. Its feet are called Foot_ and its Id. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bOwnBody = false;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;

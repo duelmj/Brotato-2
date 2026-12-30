@@ -136,7 +136,7 @@ float AScrapBot::PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount,
 	case EScrapStat::Dodge: { const float Cap = UScrapBalance::Get().MaxDodge; return ShopTune[4] * Log(1.f - FMath::Clamp(Now, 0.f, Cap) / 100.f, 1.f - FMath::Clamp(Then, 0.f, Cap) / 100.f); }
 	case EScrapStat::EnemyDamage: { const float Floor = UScrapBalance::Get().EnemyDamageFloor; return ShopTune[5] * Log(FMath::Max(Floor, 1.f + Now / 100.f), FMath::Max(Floor, 1.f + Then / 100.f)); }
 	case EScrapStat::Regen: return ShopTune[6] * Log(HP + 4.f * FMath::Max(0.f, Then), HP + 4.f * FMath::Max(0.f, Now));
-	case EScrapStat::LifeSteal: return ShopTune[7] * Log(HP + 6.f * FMath::Clamp(Then, 0.f, 25.f), HP + 6.f * FMath::Clamp(Now, 0.f, 25.f));
+	case EScrapStat::LifeSteal: return (Run.GetHurtBlast() > 0.f ? 0.1f : 1.f) * ShopTune[7] * Log(HP + 6.f * FMath::Clamp(Then, 0.f, 25.f), HP + 6.f * FMath::Clamp(Now, 0.f, 25.f));
 	case EScrapStat::Speed: return ShopTune[8] * Log(1.f + FMath::Clamp(Then, -60.f, 90.f) / 100.f, 1.f + FMath::Clamp(Now, -60.f, 90.f) / 100.f);
 	case EScrapStat::Range: return ShopTune[9] * (0.4f + 0.6f * Guns) * Log(1.f + Then / 100.f, 1.f + Now / 100.f);
 	case EScrapStat::Pierce: return ShopTune[10] * Guns * Amount / (1.f + 0.5f * FMath::Max(0.f, Now));

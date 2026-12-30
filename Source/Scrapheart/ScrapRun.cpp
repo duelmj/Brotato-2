@@ -40,7 +40,7 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	for (const FName& Id : C.StartingItems) { FScrapOffer Gift; Gift.Id = Id; Grant(Gift); }
 	HP = GetMaxHP();
 	BeginRound(1);
-	InvulnerableUntil = -1.f;
+	InvulnerableUntil = HurtBlastAt = -1.f;
 	LeechWindow = -1.f;
 	LeechCount = 0;
 	ShopRound = 1;
@@ -318,6 +318,13 @@ float UScrapRun::GetHurtBlast() const
 	const FScrapCharacterDef& C = GetCharacter();
 	// Never so weak that it stops working, as it may be the only thing that hurts.
 	return C.HurtBlast <= 0.f ? 0.f : FMath::Max(C.HurtBlast / 3.f, C.HurtBlast + C.HurtBlastPerDamage * (GetDamageMultiplier() - 1.f) * 100.f);
+}
+
+bool UScrapRun::TakeHurtBlast(float Now)
+{
+	if (Now < HurtBlastAt) return false;
+	HurtBlastAt = Now + GetCharacter().HurtBlastSeconds;
+	return true;
 }
 
 int32 UScrapRun::GetMaxWeapons() const

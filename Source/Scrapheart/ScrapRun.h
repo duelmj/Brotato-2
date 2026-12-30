@@ -58,6 +58,8 @@ public:
 	int32 GetMaxWeapons() const;
 	/** Damage of the explosion some clankers answer a hit with, or 0. */
 	float GetHurtBlast() const;
+	/** True when a clanker that explodes may do so now, which starts the wait for the next one. */
+	bool TakeHurtBlast(float Now);
 
 	// Health
 	EScrapHitResult TakeHit(float RawDamage, float Now, float* OutDamage = nullptr);
@@ -190,6 +192,7 @@ private:
 	float Charge = 0.f;
 	int32 FightRound = 1;
 	float InvulnerableUntil = -1.f;
+	float HurtBlastAt = -1.f; // not before this time
 	float LeechWindow = -1.f;
 	int32 LeechCount = 0;
 	int32 ShopRound = 1;

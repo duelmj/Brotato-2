@@ -858,6 +858,8 @@ void AScrapSwarm::Explode(const FScrapBlast& Blast)
 	TGuardValue<int32> Credit(Shooter, Blast.Weapon);
 	if (Blast.Pool != EScrapPool::None) AddPool(Blast.Pos, Blast.Radius * 0.7f, Blast.Pool, Blast.Damage * 0.12f, INDEX_NONE, Blast.PoolSeconds, true);
 	TGuardValue<bool> Hen(bByChicken, Blast.bChicken);
+	TGuardValue<bool> NoLeech(bNoLeech, Blast.bBody);
+	UScrapRun* Run = Game->GetRun();
 	TArray<uint32> Caught;
 	for (const FScrapEnemy& E : Enemies)
 		if (FVector::Dist2D(E.Pos, Blast.Pos) < Blast.Radius + RadiusOf(E)) Caught.Add(E.Uid);
@@ -865,7 +867,8 @@ void AScrapSwarm::Explode(const FScrapBlast& Blast)
 	{
 		const int32 Index = FindByUid(Uid);
 		if (Index == INDEX_NONE) continue;
-		HurtEnemy(Index, Blast.Damage, false, (Enemies[Index].Pos - Blast.Pos).GetSafeNormal2D() * 420.f, FireColor);
+		const bool bCrit = Blast.bBody && Run->Rng.FRand() * 100.f < Run->GetStat(EScrapStat::CritChance);
+		HurtEnemy(Index, Blast.Damage * (bCrit ? 1.5f : 1.f), bCrit, (Enemies[Index].Pos - Blast.Pos).GetSafeNormal2D() * 420.f, FireColor);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;
 	}
 }
@@ -1056,7 +1059,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 		AScrapAudio::Play(this, "Combine");
 		Shockwave(Player->GetActorLocation(), 320.f, Run->GetSpecial()->Color);
 	}
-	Run->OnHitLanded(GetWorld()->GetTimeSeconds());
+	if (bNoLeech) Run->Count("HitsLanded"); else Run->OnHitLanded(GetWorld()->GetTimeSeconds());
 	E.HP -= Damage;
 	if (Def.Brain != EScrapBrain::Boss && !IsBig(E) && E.HP < E.MaxHP * Run->GetPerk(EScrapPerk::Execute) / 100.f) E.HP = 0.f;
 	if (E.HP <= 0.f && Def.Trick == EScrapTrick::Revive && Game->GetThreat() >= TricksFrom && !E.bRevived && !E.bElite && FMath::FRand() < 0.35f)
@@ -1275,9 +1278,14 @@ void AScrapSwarm::TickDrops(float Dt)
 
 void AScrapSwarm::Retaliate(const FVector& Pos)
 {
-	const UScrapRun* Run = Game->GetRun();
+	UScrapRun* Run = Game->GetRun();
+	const bool bBody = Run->GetHurtBlast() > 0.f;
+	if (bBody && !Run->TakeHurtBlast(GetWorld()->GetTimeSeconds())) return;
 	const float Damage = Run->GetHurtBlast() + GadgetDamage(30.f, 12.f) * Run->GetPerk(EScrapPerk::Retaliate);
-	if (Damage > 0.f) AddBlast(FVector(Pos.X, Pos.Y, 0), 300.f, Damage, 0.05f, false);
+	if (Damage <= 0.f) return;
+	const int32 Before = Blasts.Num();
+	AddBlast(FVector(Pos.X, Pos.Y, 0), 300.f, Damage, 0.05f, false);
+	if (Blasts.Num() > Before) Blasts.Last().bBody = bBody;
 }
 
 void AScrapSwarm::Zap(const FVector& From, float Range, float Damage, const FLinearColor& Color)

@@ -115,6 +115,7 @@ struct FScrapBlast
 	float PoolSeconds = 0.f; // yours only
 	bool bNuke = false;
 	bool bChicken = false; // an egg
+	bool bBody = false; // a clanker that explodes when hurt: can crit, but never steals life
 	int32 Weapon = INDEX_NONE;
 	int32 Source = INDEX_NONE;
 };
@@ -438,6 +439,7 @@ private:
 	TArray<FScrapChicken> Chickens;
 	TArray<FScrapEgg> Eggs;
 	bool bByChicken = false; // a chicken is dealing the damage right now
+	bool bNoLeech = false; // while a clanker explodes, its hits do not steal life
 	int32 Shooter = INDEX_NONE; // the weapon slot dealing the damage right now
 	float AirstrikeIn = 2.f;
 	float MineIn = 0.f;

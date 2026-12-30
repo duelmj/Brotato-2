@@ -20,7 +20,7 @@ This repository is public: keep personal details out of it.
 
 ## Next steps
 
-- Ask the owner whether the Big Chungus explosion feels right.
+- Ask the owner whether the Big Chungus explosion and its cooldown feel right.
 - The owner wants a proper balance pass on the new clanker and items later. A light one on Big Chungus (12 bot games a level) gave 75% wins on level 1 and 17% on level 3, close to Magma Carter.
 
 Set aside by the owner for later:
@@ -79,7 +79,7 @@ Set aside by the owner for later:
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - Specials appear in the shop from round 10, one per run, and charge up from damage each round.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
-- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes whenever he loses health (`HurtBlast`: 45, plus 3 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
+- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 45, plus 3 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - Difficulty levels are only for the 20 round mode.
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.

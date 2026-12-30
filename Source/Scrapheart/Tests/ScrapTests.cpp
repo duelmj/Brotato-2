@@ -449,6 +449,17 @@ bool FScrapChungusTest::RunTest(const FString&)
 	Run->AddStat(EScrapStat::Damage, 60.f);
 	Run->AddStat(EScrapStat::Explosive, 50.f);
 	TestEqual("Explosive Damage multiplies", Run->GetExplosiveMultiplier(), 1.5f, 0.01f);
+	{
+		// He can be hurt without exploding, but never waits long.
+		UScrapRun* Hurt = NewObject<UScrapRun>();
+		Hurt->StartRun(3, "Chungus");
+		const float Wait = Hurt->GetCharacter().HurtBlastSeconds, Safe = B.InvulnerableSeconds + 0.01f;
+		TestTrue("The wait is longer than the time he cannot be hurt", Wait > Safe);
+		TestTrue("The first hit sets him off", Hurt->TakeHit(5.f, 10.f) == EScrapHitResult::Hurt && Hurt->TakeHurtBlast(10.f));
+		const float Before = Hurt->HP;
+		TestTrue("The next one only hurts", Hurt->TakeHit(5.f, 10.f + Safe) == EScrapHitResult::Hurt && Hurt->HP < Before && !Hurt->TakeHurtBlast(10.f + Safe));
+		TestTrue("Then he is ready again", Hurt->TakeHurtBlast(10.f + Wait + 0.01f));
+	}
 	Run->AddStat(EScrapStat::Explosive, -50.f);
 	TestEqual("And does nothing at 0", Run->GetExplosiveMultiplier(), 1.f, 0.01f);
 	FScrapOffer Gun;
