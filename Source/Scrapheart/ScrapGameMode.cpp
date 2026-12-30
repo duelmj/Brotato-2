@@ -27,6 +27,7 @@ void AScrapGameMode::InitGame(const FString& MapName, const FString& Options, FS
 	Super::InitGame(MapName, Options, ErrorMessage);
 	for (const FString& Problem : UScrapBalance::Get().Validate()) UE_LOG(LogScrap, Error, TEXT("Balance: %s"), *Problem);
 	Run = NewObject<UScrapRun>(this);
+	Run->OnNote = [this](const TCHAR* What, const FString& Fields) { Journal.Note(What, Fields); };
 	RunMap = UScrapBalance::Get().FindMapIndex(UScrapSave::Get().PickedMap);
 	Run->MapId = GetMap().Id;
 	Run->StartRun(FMath::Rand(), UScrapSave::Get().LastCharacter);
@@ -49,7 +50,7 @@ void AScrapGameMode::BeginPlay()
 void AScrapGameMode::EndPlay(const EEndPlayReason::Type Reason)
 {
 	RecordAbandoned();
-	if (Run) Bank(true);
+	if (Run) { Bank(true); Journal.Close(*this); }
 	Super::EndPlay(Reason);
 }
 
@@ -68,6 +69,7 @@ void AScrapGameMode::SetPhase(EScrapPhase NewPhase)
 	Phase = NewPhase;
 	PhaseTime = 0.f;
 	Bank(true);
+	Journal.PhaseChanged(*this);
 	UE_LOG(LogScrap, Display, TEXT("Phase: %s (round %d, HP %.0f, bolts %d)"), *UEnum::GetValueAsString(Phase), Round, Run->HP, Run->Bolts);
 	if (AScrapController* PC = Cast<AScrapController>(UGameplayStatics::GetPlayerController(this, 0))) PC->OnPhaseChanged();
 	if (Audio) Audio->OnPhaseChanged(Phase, IsBossRound());
@@ -82,6 +84,7 @@ void AScrapGameMode::StartRun(FName Character)
 {
 	RecordAbandoned();
 	Bank(false);
+	Journal.Close(*this);
 	KilledBy.Reset();
 	HurtBy.Reset();
 	bNewBadge = false;
@@ -103,6 +106,7 @@ void AScrapGameMode::StartRun(FName Character)
 	if (Pilot) Pilot->Begin(WatchSkill);
 	ApplyWatchSpeed();
 	ClearCheats();
+	Journal.Begin(*this, WatchSkill > 0);
 	Run->Count("RunsStarted");
 	Run->Count(FName(TEXT("As:") + Run->CharacterId.ToString()));
 	bRunFirstPerson = Save.bStartFirstPerson;
@@ -358,6 +362,7 @@ void AScrapGameMode::ContinueRun()
 	if (Phase != EScrapPhase::GameOver || bEndless) return;
 	Bank(true);
 	bContinued = true;
+	Journal.Note(TEXT("continue"));
 	bNewBest = false;
 	StartRound(Round);
 }
@@ -417,12 +422,14 @@ void AScrapGameMode::EnableCheats()
 {
 	Bank(true); // everything up to now was honest
 	bCheats = true;
+	Journal.Note(TEXT("cheats"));
 }
 
 void AScrapGameMode::Bank(bool bStore)
 {
 	UScrapSave& Save = UScrapSave::Get();
 	if (CountsForStats() && !Run->Tally.IsEmpty()) Save.AddTally(Run->Tally);
+	Journal.Tally(Run->Tally);
 	Run->Tally.Reset();
 	Toasts.Append(Save.CheckAchievements());
 	if (bStore) Save.Store();
@@ -557,6 +564,7 @@ void AScrapGameMode::GoToMainMenu()
 {
 	RecordAbandoned();
 	Bank(false);
+	Journal.Close(*this);
 	WatchSkill = 0;
 	ApplyWatchSpeed();
 	bEndless = false;
@@ -645,6 +653,8 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 
 	const TArray<FScrapEnemyDef>& Types = UScrapBalance::Get().Enemies;
 	HurtBy.FindOrAdd(Types.IsValidIndex(Source) ? Types[Source].Id : ScrapHazard::Id(Source)) += Taken;
+	Journal.Hit(*this, Types.IsValidIndex(Source) ? Types[Source].Id : ScrapHazard::Id(Source), Taken, FVector::Dist2D(From, Body));
+	if (Result == EScrapHitResult::Revived) Journal.Note(TEXT("revive"));
 	P->NotifyHurt(From);
 	Swarm->Retaliate(Body);
 	AScrapAudio::Play(this, "Hurt");
@@ -788,6 +798,7 @@ void AScrapGameMode::Tick(float Dt)
 	if (bNoDamage) Run->HP = Run->GetMaxHP();
 	if (Phase == EScrapPhase::Combat)
 	{
+		Journal.Tick(*this, Dt);
 		if (bEndless) { EndlessTime += Dt; UpdateEndlessWave(); }
 		const FScrapRoundDef& R = GetWave();
 		Run->TickRegen(Dt);

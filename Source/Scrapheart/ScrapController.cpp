@@ -198,6 +198,7 @@ void AScrapController::SetPauseMenu(bool bOpen)
 {
 	if (bPauseMenu == bOpen) return;
 	bPauseMenu = bOpen;
+	if (AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>()) Game->Journal.Note(bOpen ? TEXT("pause") : TEXT("resume"));
 	// Level ups and mystery boxes stop the world by themselves.
 	const EScrapPhase Phase = GetWorld()->GetAuthGameMode<AScrapGameMode>()->GetPhase();
 	SetPause(bOpen || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot);

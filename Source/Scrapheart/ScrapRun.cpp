@@ -239,6 +239,12 @@ void UScrapRun::RollLevelChoices(bool bEndless)
 bool UScrapRun::PickLevelChoice(int32 Index)
 {
 	if (PendingLevels <= 0 || !LevelChoices.IsValidIndex(Index)) return false;
+	if (OnNote)
+	{
+		FString Choices;
+		for (const FScrapLevelChoice& C : LevelChoices) Choices += FString::Printf(TEXT("%s[\"%s\",%.0f,%d]"), Choices.IsEmpty() ? TEXT("") : TEXT(","), *StaticEnum<EScrapStat>()->GetNameStringByValue(static_cast<int64>(C.Mod.Stat)), C.Mod.Amount, C.Tier);
+		Tell(TEXT("level_up"), FString::Printf(TEXT("\"pick\":%d,\"choices\":[%s]"), Index, *Choices));
+	}
 	AddStat(LevelChoices[Index].Mod.Stat, LevelChoices[Index].Mod.Amount);
 	--PendingLevels;
 	LevelChoices.Reset();
@@ -292,6 +298,7 @@ bool UScrapRun::UseSpecial()
 	if (!S || !IsSpecialReady()) return false;
 	Charge = 0.f;
 	Count("Specials");
+	Tell(TEXT("special"), FString::Printf(TEXT("\"id\":\"%s\",\"hp\":%.0f"), *Special.ToString(), HP));
 	SpecialLeft = S->Duration;
 	return true;
 }
@@ -416,6 +423,16 @@ void UScrapRun::OpenShop(int32 Round)
 	RerollsThisShop = 0;
 	FreeRerolls = FMath::RoundToInt(GetPerk(EScrapPerk::FreeReroll));
 	RollOffers();
+	TellShelf();
+}
+
+/** Everything on the shelf and what it costs, so what was passed over can be seen too. */
+void UScrapRun::TellShelf() const
+{
+	if (!OnNote) return;
+	FString Cards;
+	for (const FScrapOffer& O : Offers) Cards += FString::Printf(TEXT("%s[\"%s\",\"%s\",%d,%d,%d]"), Cards.IsEmpty() ? TEXT("") : TEXT(","), *StaticEnum<EScrapOfferKind>()->GetNameStringByValue(static_cast<int64>(O.Kind)), *O.Id.ToString(), O.Tier, O.Price, O.bLocked ? 1 : 0);
+	Tell(TEXT("shelf"), FString::Printf(TEXT("\"round\":%d,\"bolts\":%d,\"reroll\":%d,\"cards\":[%s]"), ShopRound, Bolts, GetRerollCost(), *Cards));
 }
 
 int32 UScrapRun::GetRerollCost() const
@@ -434,7 +451,9 @@ bool UScrapRun::TryReroll()
 	Count("BoltsSpent", Cost);
 	if (Cost > 0) { ++RerollsThisShop; ++RunRerolls; RerollBonus = FMath::Min(60.f, RerollBonus + GetPerk(EScrapPerk::RerollPower)); }
 	else if (!IsShelfEmpty()) --FreeRerolls;
+	Tell(TEXT("reroll"), FString::Printf(TEXT("\"cost\":%d"), Cost));
 	RollOffers();
+	TellShelf();
 	return true;
 }
 
@@ -517,6 +536,7 @@ bool UScrapRun::TakeLoot(bool bKeep)
 		Count("BoxItems");
 	}
 	else { EarnBolts(GetRecycleValue()); Count("BoxesRecycled"); }
+	Tell(TEXT("box"), FString::Printf(TEXT("\"id\":\"%s\",\"keep\":%s"), *LootItem.ToString(), bKeep ? TEXT("true") : TEXT("false")));
 	--PendingBoxes;
 	LootItem = NAME_None;
 	return true;
@@ -599,7 +619,9 @@ void UScrapRun::RollOffers()
 
 void UScrapRun::ToggleLock(int32 Index)
 {
-	if (Offers.IsValidIndex(Index) && !Offers[Index].bSold) Offers[Index].bLocked = !Offers[Index].bLocked;
+	if (!Offers.IsValidIndex(Index) || Offers[Index].bSold) return;
+	Offers[Index].bLocked = !Offers[Index].bLocked;
+	Tell(Offers[Index].bLocked ? TEXT("lock") : TEXT("unlock"), FString::Printf(TEXT("\"id\":\"%s\""), *Offers[Index].Id.ToString()));
 }
 
 int32 UScrapRun::FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) const
@@ -613,9 +635,11 @@ EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 {
 	if (!Offers.IsValidIndex(OfferIndex) || Offers[OfferIndex].bSold) return EScrapBuyResult::Unavailable;
 	FScrapOffer& Offer = Offers[OfferIndex];
-	if (Bolts < Offer.Price) return EScrapBuyResult::NotEnoughBolts;
+	auto Say = [this, &Offer](const TCHAR* What) { Tell(What, FString::Printf(TEXT("\"id\":\"%s\",\"tier\":%d,\"price\":%d,\"bolts\":%d"), *Offer.Id.ToString(), Offer.Tier, Offer.Price, Bolts)); };
+	if (Bolts < Offer.Price) { Say(TEXT("too_dear")); return EScrapBuyResult::NotEnoughBolts; }
 	const EScrapBuyResult Result = Grant(Offer);
-	if (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined) return Result;
+	if (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined) { Say(TEXT("no_room")); return Result; }
+	Say(TEXT("buy"));
 	Bolts -= Offer.Price;
 	Count("BoltsSpent", Offer.Price);
 	const bool bGun = Offer.Kind == EScrapOfferKind::Weapon, bCard = Offer.Kind == EScrapOfferKind::Item;
@@ -702,6 +726,7 @@ bool UScrapRun::TryCombine(int32 Index)
 	Kept.RoundKills += Weapons[Partner].RoundKills;
 	Kept.bFought |= Weapons[Partner].bFought;
 	Count("Combines");
+	Tell(TEXT("combine"), FString::Printf(TEXT("\"id\":\"%s\",\"tier\":%d"), *Kept.Id.ToString(), Kept.Tier));
 	Weapons.RemoveAt(Partner);
 	return true;
 }
@@ -717,6 +742,7 @@ bool UScrapRun::SellWeapon(int32 WeaponIndex)
 {
 	// The last weapon cannot be sold, or the run would be unwinnable.
 	if (!Weapons.IsValidIndex(WeaponIndex) || Weapons.Num() <= 1) return false;
+	Tell(TEXT("sell"), FString::Printf(TEXT("\"id\":\"%s\",\"tier\":%d,\"for\":%d"), *Weapons[WeaponIndex].Id.ToString(), Weapons[WeaponIndex].Tier, GetSellValue(WeaponIndex)));
 	Bolts += GetSellValue(WeaponIndex);
 	Weapons.RemoveAt(WeaponIndex);
 	return true;

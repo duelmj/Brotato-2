@@ -11,6 +11,7 @@ This repository is public: keep personal details out of it.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
+- The game writes a play log of every run (`ScrapJournal.cpp`). The owner is going to play with it, so that real runs can be analyzed. It is tested with bots only.
 - How menus work with a controller:
   - Help: LB and RB switch tabs. Left and right switch the pages inside a tab.
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
@@ -20,13 +21,14 @@ This repository is public: keep personal details out of it.
 
 ## Next steps
 
+- When the owner has played, run `python Tools/PlayLog.py --check` and then `python Tools/PlayLog.py`, and tell them in plain words how it went. A handful of runs is not proof of a balance problem, so say how many there were.
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right.
 - The owner wants a proper balance pass on the new clanker and items later. A light one on Big Chungus (12 bot games a level) gave 75% wins on level 1 and 17% on level 3, close to Magma Carter.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
 - More work on sound.
-- A public version 1.0 release. The game is still in development, so wait until the owner brings it up.
+- A public version 1.0 release. Before it, decide with the owner whether the play log is turned off or asks players first. The game is still in development, so wait until the owner brings it up.
 
 ## How to work here
 
@@ -98,6 +100,7 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - `Tools/Test.ps1` runs all 13 checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.
+- `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: a summary of all runs, or one run in full with `--run last`. The logs stay on the PC, are never put in Git, and are saved between fights, so a crash loses that fight.
 - `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
 
 Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scrapheart.

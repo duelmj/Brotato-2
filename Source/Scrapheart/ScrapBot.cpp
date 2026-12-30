@@ -185,6 +185,15 @@ void AScrapBot::Finish(const FString& Why)
 	for (const FName& M : Audio->FindMissing()) Missing += TEXT(" ") + M.ToString();
 	UE_LOG(LogScrap, Display, TEXT("BOT sounds:%s"), *Heard);
 	Check(Missing.IsEmpty(), TEXT("every sound file exists") + Missing);
+	if (const FScrapJournal& J = Game->Journal; J.IsOpen())
+	{
+		FString Written;
+		FFileHelper::LoadFileToString(Written, *J.GetFile());
+		Check(Written.Contains(TEXT("\"e\":\"start\"")) && Written.Contains(TEXT("\"e\":\"round\"")) && (Game->GetPhase() != EScrapPhase::GameOver && Game->GetPhase() != EScrapPhase::Victory || Written.Contains(TEXT("\"e\":\"end\""))), TEXT("the run is written to the play log"));
+		// Saving included. A frame lasts 16 ms at 60 frames a second.
+		const double Each = J.Cost / FMath::Max(1, J.Ticks) * 1000.0;
+		Check(Each < 0.25, FString::Printf(TEXT("the play log costs next to nothing (%.4f ms a frame, %d characters)"), Each, Written.Len()));
+	}
 	UE_LOG(LogScrap, Display, TEXT("BOT RESULT: %s, %s, round %d, %d failed checks, %.0f s real time"), *Why, *Run->CharacterId.ToString(), Game->GetRound(), Failures, RealTime);
 	PC->QuitGame();
 }

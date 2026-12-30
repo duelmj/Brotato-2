@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameFramework/GameModeBase.h"
+#include "ScrapJournal.h"
 #include "ScrapTypes.h"
 #include "ScrapGameMode.generated.h"
 
@@ -104,6 +105,9 @@ public:
 	void SetLevel(int32 NewLevel);
 	bool HasFreeMoney() const { return bFreeMoney; }
 	bool HasNoDamage() const { return bNoDamage; }
+
+	/** Writes down how the run goes. */
+	FScrapJournal Journal;
 
 	EScrapPhase GetPhase() const { return Phase; }
 	int32 GetRound() const { return Round; } // 1-based

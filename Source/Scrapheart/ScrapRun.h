@@ -170,9 +170,13 @@ public:
 	int32 RoundHits = 0; // times hurt this round
 	int32 RunRerolls = 0; // paid ones, this run
 	int32 GetEmptySlots() const { return FMath::Max(0, GetMaxWeapons() - Weapons.Num()); }
+	/** Told about every choice in the shop and between rounds, for the play log. Gets a name and the inside of a JSON object. */
+	TFunction<void(const TCHAR*, const FString&)> OnNote;
 	int32 Bubbles = 0; // hits that will still be blocked this round
 
 private:
+	void Tell(const TCHAR* What, const FString& Fields = FString()) const { if (OnNote) OnNote(What, Fields); }
+	void TellShelf() const;
 	void RefreshSets() const;
 	mutable float SetStats[static_cast<int32>(EScrapStat::Count)] = {};
 	mutable TArray<FScrapOwnedWeapon> SetsFor;

@@ -29,6 +29,7 @@ $runs = [ordered]@{
 if ($Only) { foreach ($n in @($runs.Keys)) { if ($Only.Split(',') -notcontains $n) { $runs.Remove($n) } } }
 # The tour checks that settings start from their normal values.
 Get-ChildItem "$root\Saved\SaveGames\ScrapheartBot*.sav" -ErrorAction SilentlyContinue | Remove-Item
+Get-ChildItem "$root\Saved\PlayLogBot\*.jsonl" -ErrorAction SilentlyContinue | Remove-Item
 $jobs = @(Start-Copies $runs 8011)
 $bad = 0
 foreach ($j in $jobs) {
@@ -42,4 +43,6 @@ foreach ($j in $jobs) {
 	if ($errors) { $bad += @($errors).Count; $errors | Select-Object -First 8 | ForEach-Object { "ERROR  $($_.Line)" } }
 	if (-not ($text | Select-String 'BOT RESULT|TEST COMPLETE. EXIT CODE: 0')) { $bad++; "ERROR  $($j.Name) never finished" }
 }
+# Every play log a bot left behind has to be readable and add up.
+if (Test-Path "$root\Saved\PlayLogBot\*.jsonl") { "=== play logs"; python "$root\Tools\PlayLog.py" --bots --check; if ($LASTEXITCODE) { $bad++ } }
 if ($bad) { "`nFAILED: $bad problem(s)"; exit 1 } else { "`nALL CHECKS PASSED"; exit 0 }
