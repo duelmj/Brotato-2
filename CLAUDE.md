@@ -33,7 +33,9 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Help: LB and RB switch tabs. Left and right switch the pages inside a tab.
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
   - Left and right stay in the row you are on. Going back from a screen lands on the button it was opened with.
-  - Shop: A buys, X locks or unlocks the card you are on, Y rerolls, B opens and closes the items list, the right stick scrolls the items from anywhere, and View starts the next round. The owner calls View "Timeout", so the shop button says that. Combining has no controller shortcut any more, only its buttons.
+  - Clanker screen: X (M on the keyboard) switches the map. The game mode has no shortcut, on purpose.
+  - Mystery box: A takes the item, Y recycles it.
+  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, Y rerolls, B opens and closes the items list, the right stick scrolls the items from anywhere, and View starts the next round. The shop button shows the View icon, two stacked squares, and no longer says "Timeout". Combining has no controller shortcut any more, only its buttons.
   - After buying with a controller, the selection goes to the next card that can be bought, then to Reroll.
   - Only the main direction of a stick counts, and lists scroll smoothly.
   - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.

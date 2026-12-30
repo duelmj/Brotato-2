@@ -33,7 +33,7 @@ Hellforge and Reactor Nine each have their own 21 evil clankers and five final b
 - Level ups from kills: pick one of three small upgrades
 - Endless after round 20, and a Never Ending mode with one big shop and one fight
 - Five difficulties for the 20 round mode, each with its own records. Harder ones add new enemies, four named mini bosses, falling scrap, end-of-round rushes and a furious boss
-- 66 achievements, a win badge for each clanker on each difficulty and map, lifetime stats, and records for each mode and view
+- 67 achievements, a win badge for each clanker on each difficulty and map, lifetime stats, and records for each mode and view
 
 ## Watch the bot play
 
@@ -57,9 +57,9 @@ Open **Strategy Guide.html** for the best plans for each clanker and difficulty,
 
 These are the normal controls. You can change them all under Settings, Change controls.
 
-In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. On the clanker screen, select a clanker with A or a click first. Then **Start run**, Menu or Enter starts the run. In the shop, A buys, X locks or unlocks the card you are on, Y rerolls, B opens and closes your items, the right stick scrolls them and View (shown as Timeout) starts the next round. Y also rerolls a level up. On the Help screen, LB and RB switch tabs, and left and right switch the pages inside one. Menu (Esc on the keyboard) pauses everywhere, the shop and level ups included.
+In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. On the clanker screen, select a clanker with A or a click first. X (**M** on the keyboard) switches the map. Then **Start run**, Menu or Enter starts the run. In the shop, A buys, X locks or unlocks the card you are on, Y rerolls, B opens and closes your items, the right stick scrolls them and View (the button with two squares) starts the next round. Go to a stat, or point at one, to see what it does. After opening a mystery box, A takes the item and Y recycles it. Y also rerolls a level up. On the Help screen, LB and RB switch tabs, and left and right switch the pages inside one. Menu (Esc on the keyboard) pauses everywhere, the shop and level ups included.
 
-You choose the map first, then the view on the character screen, and it stays for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, upgrade, special and enemy.
+You choose the map first, and can still change it on the clanker screen, where you also choose the view. Both stay for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, upgrade, special and enemy.
 
 The pause menu has a Cheats page: unlimited money and health, rapid fire, any level, any item, every stat and your clanker's level. Enabling cheats means that run no longer counts towards your best rounds or wins. The same goes for continuing after you lose.
 

@@ -64,3 +64,7 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - The last screen has the big table after a win and also after a loss. Upgrades are left out, as before.
 - Red damage: a hit at full health flashes a third as strong as one near zero; below 30% health a faint, steady glow stays. Checked in pictures, not in motion.
 - Sound: On/Off next to each volume. Switching off keeps the volume; pressing - or + switches it back on. Checked that it is saved to disk; I cannot hear it.
+
+Phase 5 log (resume here)
+- Targets, from 209 past bot games in the Yard: 95% wins on level 1, 68% on 2, 63% on 3, 24% on 4, 11% on 5.
+- Bot round 1 (232 games, `Saved/Playtest/r1.json`, lines in `r1_lines.txt`): Soldier and Big Chungus on levels 1 to 4, and the Valve + Engine combo against each alone. Read it with `python Tools/Playtest.py show Saved/Playtest/r1.json`. Dodge cap is 70 in these.
