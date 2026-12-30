@@ -7,7 +7,7 @@ This repository is public: keep personal details out of it.
 ## Where things stand (2026-12-29)
 
 - Everything is on `main` and there are no other working branches.
-- New and not yet tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox), the Golden Cock and Freebie. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
+- New and not yet tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.

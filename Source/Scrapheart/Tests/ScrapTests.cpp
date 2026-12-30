@@ -547,13 +547,13 @@ bool FScrapPerkTest::RunTest(const FString&)
 	TestTrue("A free reroll works once", Run->TryReroll() && !Run->TryReroll());
 	{
 		UScrapRun* Free = NewRun(9);
-		FScrapOffer Freebie; Freebie.Id = "Freebie";
-		TestTrue("Takes the Freebie", Free->Grant(Freebie) == EScrapBuyResult::Bought);
+		FScrapOffer Card; Card.Id = "LoyaltyCard";
+		TestTrue("Takes the Loyalty Card", Free->Grant(Card) == EScrapBuyResult::Bought);
 		for (int32 Round = 1; Round <= 3; ++Round)
 		{
 			Free->OpenShop(Round);
 			Free->Bolts = 0;
-			TestTrue("Freebie: one free reroll every round, then they cost again", Free->GetRerollCost() == 0 && Free->TryReroll() && Free->GetRerollCost() > 0 && !Free->TryReroll());
+			TestTrue("Loyalty Card: one free reroll every round, then they cost again", Free->GetRerollCost() == 0 && Free->TryReroll() && Free->GetRerollCost() > 0 && !Free->TryReroll());
 		}
 	}
 
