@@ -6,7 +6,8 @@ This repository is public: keep personal details out of it.
 
 ## Where things stand (2026-12-29)
 
-- Everything is on `main`, there are no other working branches, and nothing is waiting to be tested.
+- Everything is on `main` and there are no other working branches.
+- Waiting for the owner to try: Harvest, mystery boxes from evil clankers, last round's damage and kills per weapon, the chained lock and the new shop cards. The strategy guide does not cover the five new Harvest items and upgrade yet.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
 - How menus work with a controller:
