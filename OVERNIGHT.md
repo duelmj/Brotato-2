@@ -1,0 +1,54 @@
+# Overnight work
+
+Branch: `overnight` (not pushed, not merged). Started 2026-12-30.
+To resume: read this file, then `git log --oneline main..overnight`, and go on with the first unticked item.
+
+## Rules (from the owner's prompt)
+
+- Work through the whole list without stopping to ask: make the sensible choice and log it here.
+- Finish and commit current work, then use a new branch. Do not push or merge to main.
+- Items in order. After each one: build, test, fix, commit.
+- An item that still fails after 3 real attempts: revert it, log why, move on.
+- Support controller and keyboard/mouse. Do not break top-down or first person.
+- Mark an item done only if it was tested. Say clearly what could not be tested.
+- Usage limits may pause the session: keep this file current.
+- Save tokens: search instead of reading whole files, do not re-read unchanged files, only errors and short summaries from builds and tests, screenshots only to verify UI changes (several items per picture), test only what a change affects, full regression only at the end, no parallel subagents, no unrelated refactors, no long progress updates.
+
+## Checklist
+
+### Phase 1: controls
+- [ ] 1. Clanker select screen: X cycles the map. Game mode has no shortcut and must be selected and clicked.
+- [ ] 2. Shop: on a weapon tile, X locks/unlocks and A buys. Remove the separate hover on the lock button.
+- [ ] 3. Mystery box: Y recycles the item you receive.
+
+### Phase 2: stats and ability
+- [ ] 4. Show clearly when a stat is capped (e.g. Harvest at 100%) and warn on shop items that would add more of it.
+- [ ] 5. Make the stats list scrollable, with a Brotato-style tooltip explaining each stat.
+- [ ] 6. Abilities charge over 50 seconds of round time, not from damage. Limit: one use per round. Charge carries over between rounds, so short rounds don't make abilities unusable.
+
+### Phase 3: UI
+- [ ] 7. Salvage shop: show the Kick Me Sign "start next round with 1 HP" warning as white text on bright red with a light pulse.
+- [ ] 8. The round 20 start button after the round 19 shop overflows the screen. Replace the word "Timeout" with the Xbox View button icon (two stacked squares). Keep its current function.
+- [ ] 9. Win screen: enlarge the items box and fill it with a detailed, scrollable table.
+- [ ] 10. Red damage effect: subtler overall, brighter as health drops. Flash on hit, with only a faint steady glow at low health.
+- [ ] 11. Fix Cooper's card, where text overlaps his weapon. Check every character card.
+- [ ] 12. Make all character and item text fit its container. Check the longest names and descriptions.
+
+### Phase 4: extras
+- [ ] 13. Add the achievement "My Cock Is Best", unlocked by buying the Golden Cock.
+- [ ] 14. Add audio settings: separate volume and on/off for music and sound effects, saved between sessions.
+
+### Phase 5: balance (only after everything above)
+- [ ] Check past balance results first. Prioritize new, changed and lightly tested content, especially Soldier and the new ability charge. Only spot-check what is already well tested.
+- [ ] Run automated games as scripts that write results to a file, and read only the summary. Cover a range of characters, weapons, items and difficulties. Compare win rate, death round, damage and economy.
+- [ ] Test stacked items and combos. Overflow Valve + Heart-Shaped Engine is known to be too strong.
+- [ ] For fun: look for dead rounds, unavoidable deaths, useless items and one build always being best.
+- [ ] Small number changes only; log old value, new value and reason. No item redesigns, no change to overall difficulty targets.
+- [ ] Stop after 3 rounds of tuning and retesting. List anything still off in the report.
+
+### Finish
+- [ ] Full regression test.
+- [ ] Short morning report at the top of this file: done, failed, untested, decisions made, balance changes, what to playtest first.
+
+## Log
+
