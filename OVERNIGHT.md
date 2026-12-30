@@ -160,3 +160,11 @@ Tuning 4: Big Chungus explosion per 1% Damage 4->5 (0 of 30 on levels 3 to 5). L
 Round E: levels 4 and 5 again (chk3.json) and Big Chungus on levels 1 to 3 (chk4.json), then the full regression (Saved/test_out.txt).
 Round E: level 4 8% and level 5 4% (126 games each). Big Chungus 12, 4 and 2 of 15 on levels 1 to 3. No more tuning.
 Full regression after the last number change: ALL CHECKS PASSED.
+- Owner: do NOT call the easier rounds 'break rounds' in the game. The label is removed; nothing on screen marks them.
+
+### Later: harder end, calm rounds (owner's request after the report)
+- The owner wants rounds to get steadily harder up to 20, with a few calm ones to catch your breath and save up. Win rates are a rough guide only; clankers should differ.
+- Calm rounds are 4, 8, 12 and 16: fewer and weaker evil clankers, no elites, mini bosses, rush or falling junk, and each kill pays 1.8x as often. Nothing on screen marks them.
+- Moved out of calm rounds: Towmaster (level 2: 8->9, level 4: 8->7), Foreman (level 4: 12->13), the elite of 12 to 11. Round 14 now has an elite.
+- Enemy HP x damage per round (1.0 before): 1: 1 x 1, 2: 1 x 1, 3: 1 x 1, 4: 0.85 x 0.8, 5: 0.95 x 0.9, 6: 1 x 1, 7: 0.92 x 0.8, 8: 0.85 x 0.75, 9: 0.9 x 0.73, 10: 0.93 x 0.8, 11: 0.88 x 0.73, 12: 0.85 x 0.75, 13: 1.05 x 1.0, 14: 1.25 x 1.3, 15: 1.45 x 1.55, 16: 1.05 x 0.95, 17: 2.2 x 2.1, 18: 2.6 x 2.4, 19: 3.1 x 2.8, 20: 1.6 x 2.0. The boss is scaled by round 20.
+- Curve 1 (252 games, levels 1, 2, 3, 5): 90 / 66 / 31 / 3 %. Curve 2: 88 / 61 / 44 / 11 %. Then rounds 17 to 20 a little harder, level 3 HP 2.15->2.25 and damage 2.5->2.65, level 5 3.45->3.55 and 3.85->3.95.
