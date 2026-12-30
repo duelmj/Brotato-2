@@ -4,14 +4,30 @@ An arena survival roguelite in Unreal Engine 5.9 C++, inspired by Brotato's loop
 README.md describes the game and its controls. This file holds decisions, how to work here, and what is next.
 This repository is public: keep personal details out of it.
 
-## Where things stand (2026-12-29)
+## What the owner is after
 
-- Everything is on `main` and there are no other working branches.
-- New and not yet tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
+- A finished game of their own that is fun to play again and again: varied clankers, builds that feel different, and hard levels that have to be earned.
+- Decisions come from how the game plays. The owner plays and says how it feels, and Claude does the rest and backs it up with play logs and bot games.
+- Quick, plain answers. Lead with the result, keep it short, and leave out code details unless asked.
+
+These notes come before the general habits of any skill or plugin. For example, do not wait for a design to be approved, or make a branch or worktree, because a skill says so.
+
+## What the owner means
+
+- **"Analyze my games"**, "review my logs", "how did I do" or "look for trends": the owner's own play logs, not bot games. Follow "Analyzing the owner's games" below.
+- **A question, review or analysis**: answer it in chat and change nothing in the game. Suggest changes, and make them when the owner says so.
+- **"Add", "change" or "fix"**: do it all the way, through testing, packaging and pushing.
+- **"The instructions" or "the notes"**: this file.
+
+## Where things stand (2026-12-30)
+
+- Everything finished is on `main` and there are no other working branches.
+- Started but not committed, in the working folder: rerolling level ups, and new shop buttons on the controller (X locks, Y rerolls, B opens your items). Do not throw these changes away or mix them into another commit. Ask the owner before finishing them, as another session may be on it. Remove this line once they are in.
+- New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
-- The game writes a play log of every run (`ScrapJournal.cpp`). The owner is going to play with it, so that real runs can be analyzed. It is tested with bots only.
+- The game writes a play log of every run (`ScrapJournal.cpp`). It works on the owner's real runs too.
 - How menus work with a controller:
   - Help: LB and RB switch tabs. Left and right switch the pages inside a tab.
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
@@ -21,9 +37,9 @@ This repository is public: keep personal details out of it.
 
 ## Next steps
 
-- When the owner has played, run `python Tools/PlayLog.py --check` and then `python Tools/PlayLog.py`, and tell them in plain words how it went. A handful of runs is not proof of a balance problem, so say how many there were.
-- Ask the owner whether the Big Chungus explosion and its cooldown feel right.
+- Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
 - The owner wants a proper balance pass on the new clanker and items later. A light one on Big Chungus (12 bot games a level) gave 75% wins on level 1 and 17% on level 3, close to Magma Carter.
+- On this PC, Hellforge runs at about 40 frames a second and the Yard at about 75, from round 1 on. The cause is not known. Offer to look into it.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
@@ -66,11 +82,38 @@ Set aside by the owner for later:
 - If something could not be fully tested, it can still go to `main`, but say so in the reply.
 - Never force push, and never push builds that do not compile. Check that no personal details are in what you push.
 
+**Before changing anything**
+- Run `git status` first. Changes that you did not make belong to the owner or another session: leave them alone, and commit only your own files.
+
 **Speed**
 - Keep it quick. Small fixes have taken too long before. Do what was asked, without extra features or clean-up.
 
 **Keeping these notes current**
 - Update "Where things stand" and "Next steps" when a piece of work is finished. Add lasting decisions and costly mistakes here without being asked, and remove what is no longer true. Keep it short.
+
+## Analyzing the owner's games
+
+When the owner asks for this, do it right away, without questions or an estimate:
+
+1. Run `python Tools/PlayLog.py --check`, then `python Tools/PlayLog.py` for all runs together. If the check finds problems, say which numbers cannot be trusted.
+2. Read runs in full with `--run <part of the file name>`: all of them when there are few, otherwise the newest and any that stand out. "My last game" is `--run last`. `--since <date>` shows only newer runs.
+3. Look for trends across all past runs, not only the newest:
+   - Results: how far runs get by clanker, map, level and view, and whether they are getting better.
+   - Deaths: what did the damage in the last rounds, and where health first got low.
+   - Builds: what the longer runs have in common, what is always bought or skipped, and whether max health, armor and damage keep up with the rounds.
+   - Bolts: how many are left on the floor or never spent.
+   - The game: slow frames, and anything that looks like a bug or unfair.
+4. Answer with a short, simple summary in chat, not a file: how many games and the overall result, the two to four clearest trends with a number each, and one to three things to try. Keep tips for the player apart from problems in the game. Go deeper only when asked.
+
+Reading the logs correctly:
+- Say how many runs a trend rests on. Something seen once is not a trend, and a handful of runs is not proof of a balance problem.
+- Runs that were quit are not losses. Leave out or point out runs with cheats or continues.
+- Compare like with like: maps, levels and clankers differ, and the logs do not record the game version, so check Git for balance changes between runs.
+- "Killed by" is only the last blow. "Hurt" shows what really did the damage.
+- "Other" damage comes from things that are not weapons, such as robot chickens, items and Big Chungus's explosion.
+- Clankers hold different numbers of weapons (`MaxWeapons`, normally 6), so check before calling a slot empty.
+- Use the names shown in the game, not the ids: `DisplayName` in `Config/DefaultGame.ini`.
+- Never put the logs or the owner's results in Git, this file included.
 
 ## Design decisions
 
@@ -100,7 +143,7 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - `Tools/Test.ps1` runs all 13 checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.
-- `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: a summary of all runs, or one run in full with `--run last`. The logs stay on the PC, are never put in Git, and are saved between fights, so a crash loses that fight.
+- `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
 - `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
 
 Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scrapheart.
