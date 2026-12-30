@@ -153,7 +153,8 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	{
 		Run->StartRun(1, C.Id);
 		TestEqual("Plays the chosen character", Run->CharacterId, C.Id);
-		TestEqual("Starts with their weapon", Run->Weapons[0].Id, C.StartingWeapon);
+		if (C.bNoWeapons) TestEqual("Starts unarmed", Run->Weapons.Num(), 0);
+		else TestEqual("Starts with their weapon", Run->Weapons[0].Id, C.StartingWeapon);
 		TestEqual("Starts with their bolts", Run->Bolts, C.StartingBolts);
 		TestTrue("Starts healthy", Run->HP == Run->GetMaxHP() && Run->HP >= 8.f);
 		for (const FScrapStatMod& M : C.Mods) TestEqual("Has their stats", Run->GetOwnStat(M.Stat), M.Amount + (M.Stat == EScrapStat::MaxHP ? B.BaseMaxHP : M.Stat == EScrapStat::Harvest ? B.BaseHarvest : 0.f));
@@ -428,6 +429,57 @@ bool FScrapSetTest::RunTest(const FString&)
 		Run->OpenShop(1 + i % 19);
 		for (const FScrapOffer& O : Run->Offers) if (O.Kind == EScrapOfferKind::Weapon) TestTrue("Only hand weapons for a brawler", B.FindWeapon(O.Id)->IsMelee());
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapChungusTest, "Scrapheart.Run.BigChungus", ScrapFlags)
+bool FScrapChungusTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	UScrapRun* Run = NewObject<UScrapRun>();
+	Run->StartRun(1, "Chungus");
+	TestEqual("20 more HP", Run->GetMaxHP(), B.BaseMaxHP + 20.f);
+	TestEqual("15 regen, not scaled", Run->GetStat(EScrapStat::Regen), 15.f);
+	TestEqual("10 armor", Run->GetStat(EScrapStat::Armor), 10.f);
+	FScrapOffer Gun;
+	Gun.Kind = EScrapOfferKind::Weapon; Gun.Id = "RivetGun";
+	TestTrue("Refuses weapons, even from the cheats", Run->Grant(Gun) != EScrapBuyResult::Bought && Run->Grant(Gun, true) != EScrapBuyResult::Bought && Run->Weapons.IsEmpty());
+
+	FScrapOffer Boots;
+	Boots.Id = "MarchingBoots"; // +2 regen
+	Run->Grant(Boots);
+	TestEqual("+2 regen from an item becomes +3", Run->GetStat(EScrapStat::Regen), 18.f);
+	TestTrue("And the card says so", UScrapRun::DescribeItem(*B.FindItem("MarchingBoots"), 1, Run->GetCharacter().RegenScale).Contains(TEXT("+3 HP per 10 sec")));
+	Run->PendingLevels = 1;
+	Run->LevelChoices.Reset();
+	FScrapLevelChoice Choice;
+	Choice.Mod.Stat = EScrapStat::Regen; Choice.Mod.Amount = 2.f;
+	Run->LevelChoices.Add(Choice);
+	Run->PickLevelChoice(0);
+	TestEqual("So does +2 from a level up", Run->GetStat(EScrapStat::Regen), 21.f);
+	Run->AddStat(EScrapStat::Regen, -2.f);
+	TestEqual("Losses are not made worse", Run->GetStat(EScrapStat::Regen), 19.f);
+	for (int32 i = 0; i < 300; ++i)
+	{
+		Run->OpenShop(1 + i % 19);
+		TestEqual("His shop is full", Run->Offers.Num(), B.ShopSlots);
+		TestFalse("And sells no weapons", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Weapon; }));
+	}
+
+	// The golden chicken: only in the shop, and only for those who own a chicken.
+	auto Offered = [&]() { int32 N = 0; for (int32 i = 0; i < 3000; ++i) { Run->OpenShop(19); N += Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Id == "GoldenCock"; }); } return N; };
+	Run->StartRun(2, "Pip");
+	TestEqual("No chicken, no golden chicken", Offered(), 0);
+	FScrapOffer Hen;
+	Hen.Id = "RoboChicken";
+	Run->Grant(Hen);
+	TestTrue("With a chicken it is sold", Offered() > 0);
+	for (int32 i = 0; i < 3000; ++i) { Run->PendingBoxes = 1; Run->RollLoot(19); TestTrue("Never in a mystery box", Run->LootItem != "GoldenCock"); }
+	FScrapOffer Gold;
+	Gold.Id = "GoldenCock";
+	Run->Grant(Gold);
+	TestEqual("It drops one bolt a second", Run->GetPerk(EScrapPerk::ChickenGold), 1.f);
+	TestEqual("One is the limit", Offered(), 0);
 	return true;
 }
 

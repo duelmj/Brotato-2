@@ -18,7 +18,8 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	Tally.Reset();
 	RoundHits = RunRerolls = KillsTowardsHP = 0;
 	RerollBonus = 0.f;
-	Weapons = { { C.StartingWeapon, 1 } };
+	Weapons.Reset();
+	if (!C.bNoWeapons) Weapons.Add({ C.StartingWeapon, 1 });
 	Stats[static_cast<int32>(EScrapStat::MaxHP)] = B.BaseMaxHP;
 	Stats[static_cast<int32>(EScrapStat::Harvest)] = B.BaseHarvest;
 	for (const FScrapStatMod& M : C.Mods) Stats[static_cast<int32>(M.Stat)] += M.Amount;
@@ -158,6 +159,7 @@ bool UScrapRun::IsShelfEmpty() const
 void UScrapRun::AddStat(EScrapStat Stat, float Amount)
 {
 	const float OldMax = GetMaxHP();
+	if (Stat == EScrapStat::Regen && Amount > 0.f) Amount *= GetCharacter().RegenScale;
 	Stats[static_cast<int32>(Stat)] += Amount;
 	bSetsOld = true;
 	if (Stat == EScrapStat::MaxHP)
@@ -313,6 +315,7 @@ float UScrapRun::GetDamageTakenMultiplier() const
 
 int32 UScrapRun::GetMaxWeapons() const
 {
+	if (GetCharacter().bNoWeapons) return 0;
 	const int32 Own = GetCharacter().MaxWeapons;
 	return Own > 0 ? Own : UScrapBalance::Get().MaxWeapons;
 }
@@ -455,6 +458,8 @@ const FScrapItemDef* UScrapRun::PickItem(bool bUpgrade, int32 Tier, bool bSkipSh
 		if (I.bUpgrade != bUpgrade || (!bUpgrade && I.Tier != Tier)) continue;
 		if (bSkipShelf && Offers.ContainsByPredicate([&I](const FScrapOffer& O) { return O.Id == I.Id; })) continue;
 		if (I.bNeedsChicken && GetPerk(EScrapPerk::Chicken) < 1.f) continue;
+		if (I.bShopOnly && !bSkipShelf) continue; // a mystery box
+		if (GetCharacter().bNoWeapons && (!I.ForMods.IsEmpty() || I.Perk == EScrapPerk::Loner)) continue; // counts weapons or slots
 		if (!I.Map.IsNone() && I.Map != MapId) continue;
 		if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
 		if (bUpgrade && I.Mods.Num() == 1 && I.Mods[0].Stat == EScrapStat::Harvest && GetStat(EScrapStat::Harvest) >= 100.f) continue; // more would do nothing
@@ -526,8 +531,9 @@ void UScrapRun::RollOffers()
 		Offer.Tier = RollTier();
 		// The first shops always have something to fight with.
 		const int32 Guns = Offers.FilterByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Weapon; }).Num();
-		const bool bNeedGun = ShopRound <= B.EarlyShops && B.ShopSlots - Offers.Num() <= B.EarlyShopWeapons - Guns;
-		const float Roll = bNeedGun ? 0.f : Rng.FRand();
+		const bool bNoGuns = GetCharacter().bNoWeapons;
+		const bool bNeedGun = !bNoGuns && ShopRound <= B.EarlyShops && B.ShopSlots - Offers.Num() <= B.EarlyShopWeapons - Guns;
+		const float Roll = bNeedGun ? 0.f : bNoGuns ? FMath::Lerp(B.ShopWeaponChance, 1.f, Rng.FRand()) : Rng.FRand();
 		if (Roll < B.ShopWeaponChance)
 		{
 			// Lean towards weapons already owned, so sets can be combined.
@@ -729,13 +735,14 @@ FString UScrapRun::StatName(EScrapStat Stat)
 	}
 }
 
-FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale)
+FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale, float RegenScale)
 {
 	FString Out;
 	for (const FScrapStatMod& M : Mods)
 	{
 		const FString Name = StatName(M.Stat);
-		Out += FString::Printf(TEXT("%s%+d%s%s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), FMath::RoundToInt(M.Amount * Scale),
+		const float Whole = FMath::RoundToFloat(M.Amount * Scale);
+		Out += FString::Printf(TEXT("%s%+g%s%s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), M.Stat == EScrapStat::Regen && Whole > 0.f ? Whole * RegenScale : Whole,
 			Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name);
 	}
 	return Out;
@@ -749,10 +756,10 @@ FString UScrapRun::DescribePerk(EScrapPerk Perk, float Amount)
 	return DescribeItem(Item);
 }
 
-FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
+FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier, float RegenScale)
 {
-	FString Out = DescribeMods(Item.Mods, UpgradeScale(Item, Tier));
-	if (!Item.RoundMods.IsEmpty()) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("After every round:\n")) + DescribeMods(Item.RoundMods);
+	FString Out = DescribeMods(Item.Mods, UpgradeScale(Item, Tier), RegenScale);
+	if (!Item.RoundMods.IsEmpty()) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("After every round:\n")) + DescribeMods(Item.RoundMods, 1.f, RegenScale);
 	auto Add = [&Out](const FString& Line) { Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Line; };
 	if (!Item.ForMods.IsEmpty())
 	{
@@ -795,6 +802,7 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier)
 	case EScrapPerk::ChickenLaser: Perk = TEXT("Chickens shoot lasers\nfrom their eyes"); break;
 	case EScrapPerk::ChickenBolts: Perk = FString::Printf(TEXT("%d%% chance of an extra bolt\nfrom chicken kills"), N); break;
 	case EScrapPerk::ChickenHeal: Perk = FString::Printf(TEXT("Chicken kills have a %d%%\nchance to repair 1 HP"), N); break;
+	case EScrapPerk::ChickenGold: Perk = FString::Printf(TEXT("Turns your robot chicken gold.\nIt drops %d bolt every second"), N); break;
 	case EScrapPerk::KillHP: Perk = FString::Printf(TEXT("+%d Max HP for every\n%d kills"), N, UScrapBalance::Get().KillsPerHP); break;
 	case EScrapPerk::KitPower: Perk = FString::Printf(TEXT("Repair kits heal\n%d%% more"), N); break;
 	case EScrapPerk::Execute: Perk = FString::Printf(TEXT("Hits finish off normal\nenemies below %d%% health"), N); break;

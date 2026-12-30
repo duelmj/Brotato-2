@@ -77,6 +77,7 @@ void AScrapSwarm::Clear()
 	PoolHitIn = GlowIn = 0.f;
 	MineIn = 1.5f;
 	Chickens.Reset();
+	GoldBolts = 0;
 	Eggs.Reset();
 	AirstrikeIn = 2.f;
 	SpawnQueue.Reset();
@@ -391,7 +392,8 @@ void AScrapSwarm::TickGadgets(float Dt)
 	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > 95.f && Me.Z - Player->GetHalfHeight() < 25.f)
 	{
 		LastStep = Me;
-		AddPool(Me, 66.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+		AddPool(Me, 33.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+		Puddles.Last().bStep = true;
 	}
 
 	int32 Close = 0;
@@ -1313,6 +1315,21 @@ void AScrapSwarm::TickChickens(float Dt)
 		FScrapChicken& C = Chickens[i];
 		C.Wait -= Dt;
 		C.Peck = FMath::Max(0.f, C.Peck - Dt * 5.f);
+		// The first one is the golden one. Bolts are worth nothing in endless, so nobody drops them there.
+		if (const int32 Gold = FMath::RoundToInt(Run->GetPerk(EScrapPerk::ChickenGold)); i == 0 && Gold > 0 && !Game->IsEndless() && (C.GoldIn -= Dt) <= 0.f)
+		{
+			C.GoldIn += 1.f;
+			GoldBolts += Gold;
+			if (Drops.Num() >= MaxDrops) Drops[FMath::RandHelper(Drops.Num())].Value += Gold;
+			else
+			{
+				FScrapDrop Drop;
+				Drop.Pos = C.Pos + FVector(0, 0, 40);
+				Drop.Vel = FVector(FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(-90.f, 90.f), 300.f);
+				Drop.Value = Gold;
+				Drops.Add(Drop);
+			}
+		}
 		if (FVector::Dist2D(C.Pos, Me) > 2600.f) C.Pos = Me;
 
 		const FScrapEnemy* Target = nullptr;

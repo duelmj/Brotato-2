@@ -57,7 +57,7 @@ TArray<FString> UScrapBalance::Validate() const
 	TArray<FString> Problems;
 	if (Characters.IsEmpty()) Problems.Add(TEXT("There are no Characters"));
 	for (const FScrapCharacterDef& C : Characters)
-		if (!FindWeapon(C.StartingWeapon)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown weapon '%s'"), *C.Id.ToString(), *C.StartingWeapon.ToString()));
+		if (!C.bNoWeapons && !FindWeapon(C.StartingWeapon)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown weapon '%s'"), *C.Id.ToString(), *C.StartingWeapon.ToString()));
 	for (const FScrapCharacterDef& C : Characters)
 		for (const FName& I : C.StartingItems) if (!FindItem(I)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown item '%s'"), *C.Id.ToString(), *I.ToString()));
 	if (FindEnemyIndex(BanditEnemy) == INDEX_NONE) Problems.Add(TEXT("BanditEnemy is unknown"));

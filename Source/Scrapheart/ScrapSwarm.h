@@ -186,6 +186,7 @@ struct FScrapChicken
 	float Peck = 0.f; // 1 at the moment of a peck
 	float EggIn = 2.f;
 	float ZapIn = 1.f;
+	float GoldIn = 1.f; // until the golden one drops its next bolt
 	float Step = 0.f;
 	uint32 Target = 0;
 };
@@ -202,6 +203,7 @@ struct FScrapPuddle
 	float Damage = 0.f;
 	int32 Source = INDEX_NONE;
 	bool bMine = false; // hurts enemies, never you
+	bool bStep = false; // a burning footprint
 	int32 Weapon = INDEX_NONE;
 	float Tick = 0.f;
 };
@@ -289,7 +291,7 @@ public:
 	void SetTheme(const FString& Prefix);
 	const TArray<FScrapPuddle>& GetPuddles() const { return Puddles; }
 	const TArray<FScrapTrap>& GetTraps() const { return Traps; }
-	int32 TrapsOpened = 0, PoolsMade = 0, TricksDone = 0; // for tests
+	int32 TrapsOpened = 0, PoolsMade = 0, TricksDone = 0, GoldBolts = 0; // for tests
 	/** Pink elites and named mini bosses. */
 	bool IsBig(const FScrapEnemy& E) const { return E.bElite || DefOf(E).bMiniBoss; }
 	/** How many of one kind are here or on their way. */

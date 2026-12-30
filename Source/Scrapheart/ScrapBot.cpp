@@ -206,6 +206,12 @@ void AScrapBot::ReportRound()
 		Game->GetRound(), PhaseTime, LowestHP * 100.f, DamageTaken, Run->GetMaxHP(), Run->Kills - KillsBefore, Run->BoltsEarned - EarnedBefore, Run->DamageDealt - DealtBefore,
 		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0,
 		GameSum / FMath::Max(1, Frames), RenderSum / FMath::Max(1, Frames), GpuSum / FMath::Max(1, Frames), *Guns);
+	if (Run->GetPerk(EScrapPerk::ChickenGold) > 0.f && Run->GetPerk(EScrapPerk::Chicken) > 0.f && !Game->IsEndless())
+	{
+		// Pausing stops the chicken, but not PhaseTime.
+		const int32 Gold = Game->GetSwarm()->GoldBolts;
+		Check(Gold >= PhaseTime - 7.f && Gold <= PhaseTime + 1.f, FString::Printf(TEXT("the golden chicken drops a bolt a second (%d in %.0f s)"), Gold, PhaseTime));
+	}
 	// How strong it was at this point, so the strategy guide can say what a winning run looks like.
 	if (bQueue && !bTrial)
 	{

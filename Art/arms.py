@@ -339,3 +339,47 @@ def Stat_Crowd(m):  # a Geiger counter
     for y in (-14, 0, 14):
         m.cyl((12, y, -18), 4.5, 5, LEAD, "x", seg=12, bevel=1)
     m.pipe([(0, -20, 26), (0, -20, 38), (0, 20, 38), (0, 20, 26)], 3.4, LEAD, seg=8)
+
+# ------------------------------------------------------------------ Big Chungus: a round rabbit robot, drawn whole instead of on the normal body
+
+FUR = Mat((0.20, 0.19, 0.21), metal=0.3, wear=1.4)
+NAVY = Mat((0.020, 0.045, 0.17), wear=1.4)
+ORANGE = Mat((0.90, 0.24, 0.03), wear=1.2)
+
+
+@model()
+def Char_Chungus(m):
+    m.push((0, 0, 0), None, (1, 1.12, 1))                     # wider than deep
+    m.lathe((0, 0, 0), [(22, 14), (37, 19), (45, 28), (48, 40)], WHITE, seg=26)
+    m.lathe((0, 0, 0), [(48.5, 34), (50, 42), (49, 54), (43, 70), (34, 86), (22, 98)], NAVY, seg=26)
+    m.pop()
+    m.bolts([(43 * cos(a), 48 * sin(a), 27) for a in [2 * pi * i / 10 for i in range(10)]], 2.4, STEEL)
+    m.box((-47, 0, 56), (8, 30, 24), STEEL, rot=(0, 14, 0), bevel=2)     # vents on the back
+    for z in (50, 56, 62):
+        m.box((-51.5 + (z - 56) * 0.25, 0, z), (3, 22, 3), HOT, bevel=0.5)
+    for s in SIDES:
+        m.ball((0, s * 39, 82), (34, 32, 32), ORANGE, seg=14, rings=9)   # sleeves
+        m.pipe([(0, s * 42, 80), (2, s * 57, 64)], 13, ORANGE, seg=12)
+        m.pipe([(2, s * 57, 64), (6, s * 63, 50)], 7, FUR, seg=10)
+        m.ball((8, s * 64, 45), (21, 17, 21), WHITE, seg=12, rings=8)    # gloves
+        for i in (-1, 0, 1):
+            m.ball((14 + 2 * (i == 0), s * 64 + 5 * i, 35), (8, 6, 15), WHITE, seg=8, rings=6)
+    # head: a black hood round a bronze face
+    m.ball((0, 0, 118), (50, 50, 52), Mat((0.035, 0.037, 0.045), wear=1.6), seg=18, rings=12)
+    m.ring((0, 0, 97), 26, 6, 8, ORANGE, seg=20)
+    m.ball((10, 0, 115), (36, 38, 38), BRASS, seg=16, rings=10)
+    for s in SIDES:
+        m.ball((25, s * 8, 120), (9, 11, 9), EYE, seg=10, rings=7)
+        m.box((27, s * 8, 124.5), (9, 13, 5), BRASS, rot=(0, 14, 0), bevel=1)   # sleepy lids
+        m.pipe([(0, s * 11, 138), (-3, s * 14, 152)], 4, STEEL, seg=8)          # small ears
+        m.ball((-5, s * 17, 169), (9, 15, 46), FUR, rot=(s * -9, 0, 0), seg=12, rings=8)
+        m.ball((-1.5, s * 17, 169), (5, 9, 34), Mat((0.75, 0.30, 0.32), wear=1.1), rot=(s * -9, 0, 0), seg=10, rings=7)
+    m.box((26, 0, 106), (5, 15, 2.5), DARK, bevel=0.8)
+
+
+@model(ground=False)
+def Foot_Chungus(m):  # hip at the origin, 30 above the ground
+    m.cyl((0, 0, -6), 10, 24, FUR, seg=12)
+    m.ball((11, 0, -21), (50, 26, 18), WHITE, seg=14, rings=8)
+    for s in SIDES:
+        m.box((32, s * 4, -19), (9, 1.6, 9), STEEL, bevel=0.4)

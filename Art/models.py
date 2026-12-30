@@ -2302,6 +2302,13 @@ def Stat_Chicken(m):
 
 
 @picture
+def Stat_ChickenGold(m):
+    hen(m, (-4, -8, 4), scale=1.0, body=Mat((1.0, 0.60, 0.06), metal=0.3, wear=1.3))
+    m.cyl((14, 24, -20), 14, 9, GOLD, "x", seg=6)
+    m.cyl((20, 24, -20), 6.5, 6, DARK, "x", seg=12, bevel=0)
+
+
+@picture
 def Stat_ChickenDamage(m):
     hen(m, (0, -10, -6), scale=1.0)
     for i in (0, 1):

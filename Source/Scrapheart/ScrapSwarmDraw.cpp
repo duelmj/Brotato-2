@@ -160,6 +160,14 @@ void AScrapSwarm::DrawChickens()
 		const FTransform Base(FRotator(0, C.Yaw, 0), C.Pos + FVector(0, 0, (7.f * FMath::Abs(FMath::Sin(C.Step)) * Run01 + 16.f * C.Peck) * Size), FVector(Size));
 		FRig P{ *this, Base };
 		P.Paint.Paint = bFire ? FLinearColor(0.8f, 0.3f, 0.1f) : FLinearColor(0.68f, 0.68f, 0.72f);
+		const bool bGold = i == 0 && Run->GetPerk(EScrapPerk::ChickenGold) > 0.f;
+		if (bGold)
+		{
+			P.Paint.Paint = FLinearColor(1.f, 0.56f, 0.03f);
+			DrawLight(EScrapSprite::Glow, Base.TransformPosition(FVector(0, 0, 42)), 150.f, FLinearColor(1.f, 0.7f, 0.12f), 0.35f);
+			const float Shine = FMath::Frac(Now * 0.8f);
+			DrawLight(EScrapSprite::Star, Base.TransformPosition(FVector(10, 14, 62)), 55.f, FLinearColor(1.f, 0.9f, 0.5f), 0.9f * FMath::Max(0.f, FMath::Sin(Shine * PI * 2.f)), Shine);
+		}
 		P.Paint.Accent = bLaser ? FLinearColor(1.f, 0.06f, 0.03f) : FLinearColor(1.f, 0.45f, 0.05f);
 		P.Paint.Glow = bLaser ? 2.2f : 1.1f;
 		const float Nod = 5.f * FMath::Sin(C.Step * 2.f) * Run01;

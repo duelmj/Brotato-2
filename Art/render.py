@@ -153,9 +153,11 @@ def shoot(path, width, height, yaw=35, pitch=22, margin=1.08):
 
 def character(name, shell, trim, accent=(0.5, 0.95, 1.0)):
     """Built the way ScrapPlayer.cpp draws it. The heart glows on its own, so only eyes and trim take colours."""
-    place("BotBody", shell, trim)
+    own = "Foot_" + name in MODELS
+    if not own:
+        place("BotBody", shell, trim)
     for s in SIDES:
-        place("BotFoot", shell, trim, at=(s * 7, s * 17, 30))
+        place("Foot_" + name if own else "BotFoot", shell, trim, at=(s * 7, s * (25 if own else 17), 30), rot=(0, 0, s * 14) if own else None)
     place("Char_" + name, shell, trim)
 
 

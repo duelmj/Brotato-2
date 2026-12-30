@@ -106,6 +106,7 @@ enum class EScrapPerk : uint8
 	BlastPower,   // % bigger and harder explosions of your own
 	Trail,        // burning footprints that hurt enemies
 	Crowd,        // % damage for each enemy near you
+	ChickenGold,  // a golden chicken that drops this many bolts a second
 	Count UMETA(Hidden)
 };
 
@@ -258,6 +259,8 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") float Weight = 1.f;
 	/** Only offered to those who have a chicken. */
 	UPROPERTY(EditAnywhere, Category = "Item") bool bNeedsChicken = false;
+	/** Never found in a mystery box. */
+	UPROPERTY(EditAnywhere, Category = "Item") bool bShopOnly = false;
 	/** Only sold on this map. Empty is everywhere. */
 	UPROPERTY(EditAnywhere, Category = "Item") FName Map;
 	/** Gained again at the end of every round. */
@@ -391,6 +394,12 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") float ArenaScale = 1.f;
 	/** The shop only offers hand weapons. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bMeleeOnly = false;
+	/** Never holds a weapon, and is never offered one. */
+	UPROPERTY(EditAnywhere, Category = "Character") bool bNoWeapons = false;
+	/** Multiplies every gain in HP regen from items and level ups. */
+	UPROPERTY(EditAnywhere, Category = "Character") float RegenScale = 1.f;
+	/** Its model is the whole body instead of parts on the normal one. Its feet are called Foot_ and its Id. */
+	UPROPERTY(EditAnywhere, Category = "Character") bool bOwnBody = false;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;
 	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Shell = FLinearColor::White;
 	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Trim = FLinearColor::White;

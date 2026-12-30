@@ -237,6 +237,8 @@ namespace
 		if (Chosen.SetScale != 1.f) Effects += FString::Printf(TEXT("\nWeapon set bonuses x%.0f"), Chosen.SetScale);
 		if (Chosen.ArenaScale != 1.f) Effects += FString::Printf(TEXT("\nThe arena is %.0f%% %s"), 100.f * FMath::Abs(Chosen.ArenaScale - 1.f), Chosen.ArenaScale > 1.f ? TEXT("bigger") : TEXT("smaller"));
 		if (Chosen.ChickenFavor > 1.f) Effects += TEXT("\nThe shop has more\nfor its chicken");
+		if (Chosen.bNoWeapons) Effects += TEXT("\nCannot hold any weapons");
+		if (Chosen.RegenScale != 1.f) Effects += FString::Printf(TEXT("\nGains %.0f%% more HP regen\nfrom items and level ups"), 100.f * (Chosen.RegenScale - 1.f));
 		if (Chosen.bMeleeOnly) Effects += TEXT("\nThe shop only offers it\nhand weapons");
 		for (const FScrapPerkMod& P : Chosen.Perks) Effects += TEXT("\n") + UScrapRun::DescribePerk(P.Perk, P.Amount);
 		for (const FName& Id : Chosen.StartingItems) if (const FScrapItemDef* I = B.FindItem(Id)) Effects += TEXT("\nOwns: ") + I->DisplayName;
@@ -1058,7 +1060,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 		for (const FScrapCharacterDef& C : B.Characters)
 		{
 			const FScrapWeaponDef* W = B.FindWeapon(C.StartingWeapon);
-			Add(TEXT("Char_") + C.Id.ToString(), C.DisplayName, FString::Printf(TEXT("Starts with the %s"), W ? *W->DisplayName : TEXT("?")) + (C.Home.IsNone() ? FString() : TEXT("\nFrom ") + B.FindMap(C.Home).DisplayName), ClankerEffects(C), C.Description, 1);
+			Add(TEXT("Char_") + C.Id.ToString(), C.DisplayName, (W ? TEXT("Starts with the ") + W->DisplayName : FString(TEXT("Fights without weapons"))) + (C.Home.IsNone() ? FString() : TEXT("\nFrom ") + B.FindMap(C.Home).DisplayName), ClankerEffects(C), C.Description, 1);
 		}
 		break;
 	case 7:
@@ -1351,8 +1353,8 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Shown.DisplayName, 30, ScrapStyle::Gold) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ SNew(SBox).HeightOverride(62)[ Fit(Label(Shown.Description, 15, Soft, false, 330.f), VAlign_Top) ] ]
 						+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(Effects, 17), VAlign_Center) ]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)[ Label(FString::Printf(TEXT("Starts with the %s"), W ? *W->DisplayName : TEXT("?")), 16, ScrapStyle::Teal) ]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ Picture(TEXT("Gun_") + Shown.StartingWeapon.ToString(), 80) ], 370, 20)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)[ Label(W ? TEXT("Starts with the ") + W->DisplayName : FString(TEXT("Fights without weapons")), 16, ScrapStyle::Teal) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ W ? Picture(TEXT("Gun_") + Shown.StartingWeapon.ToString(), 80) : SNullWidget::NullWidget ], 370, 20)
 				]
 			]
 		]
@@ -1696,7 +1698,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 		Name = I->DisplayName + (I->bUpgrade ? TierName(Offer.Tier) : FString());
 		Flavor = I->Description;
 		if (const int32 Have = Run.Items.FindRef(Offer.Id)) Kind += FString::Printf(TEXT("  (have %d)"), Have);
-		Effect = UScrapRun::DescribeItem(*I, Offer.Tier);
+		Effect = UScrapRun::DescribeItem(*I, Offer.Tier, Run.GetCharacter().RegenScale);
 	}
 	const bool bAfford = Run.Bolts >= Offer.Price;
 	const float Wrap = CardWide - 32.f;
@@ -1736,7 +1738,7 @@ TSharedRef<SWidget> SScrapRoot::BuildStats(bool bTwoColumns) const
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(24).HAlign(HAlign_Left)[ Picture(TEXT("Stat_") + StaticEnum<EScrapStat>()->GetNameStringByValue(i), 18) ] ]
 				+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left)[ Label(UScrapRun::StatName(Stat), 13, Soft, false) ]
-				+ SHorizontalBox::Slot().AutoWidth()[ Label(FString::FromInt(Value), 13, Color) ]
+				+ SHorizontalBox::Slot().AutoWidth()[ Label(Stat == EScrapStat::Regen ? FString::Printf(TEXT("%g"), FMath::RoundToFloat(Run.GetStat(Stat) * 10.f) / 10.f) : FString::FromInt(Value), 13, Color) ]
 			];
 		}
 		Columns->AddSlot().FillWidth(1).Padding(Start > 0 ? FMargin(22, 0, 0, 0) : FMargin(0))[ List ];
@@ -1766,7 +1768,8 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 	const int32 Slots = Run.GetMaxWeapons(), Columns = Slots > 6 ? 3 : 2;
 	const float Wide = 302.f, All = Columns * (Wide + 6.f);
 	const double Total = Run.GetRoundDamage();
-	const bool bFought = Run.Weapons.ContainsByPredicate([](const FScrapOwnedWeapon& W) { return W.bFought; });
+	const bool bUnarmed = Run.GetCharacter().bNoWeapons;
+	const bool bFought = bUnarmed || Run.Weapons.ContainsByPredicate([](const FScrapOwnedWeapon& W) { return W.bFought; });
 
 	const TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(3.f);
 	for (int32 i = 0; i < FMath::Max(Slots, Run.Weapons.Num()); ++i)
@@ -1849,7 +1852,7 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 		+ SVerticalBox::Slot().AutoHeight().Padding(3, 0, 3, 3)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left).VAlign(VAlign_Center)[ Label(FString::Printf(TEXT("Weapons  %d / %d"), Run.Weapons.Num(), Slots), 15) ]
+			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left).VAlign(VAlign_Center)[ Label(bUnarmed ? FString(TEXT("Fights without weapons")) : FString::Printf(TEXT("Weapons  %d / %d"), Run.Weapons.Num(), Slots), 15) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Last, 12, Soft, false) ]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[ Grid ]
@@ -1929,7 +1932,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(UScrapRun::RarityName(I->Tier) + FString(TEXT(" item")) + (Have > 0 ? FString::Printf(TEXT("  (have %d)"), Have) : FString()), 16, Shade) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Label(I->DisplayName, 28, ScrapStyle::Cream, true, 370.f) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Picture(ItemPicture(*I), 88) ]
-					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(UScrapRun::DescribeItem(*I), 20, ScrapStyle::Cream, true, 370.f), VAlign_Center) ]
+					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(UScrapRun::DescribeItem(*I, 1, Run.GetCharacter().RegenScale), 20, ScrapStyle::Cream, true, 370.f), VAlign_Center) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 18)[ Label(I->Description, 14, Soft, false, 370.f) ]
 					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(bPad ? Bin : Bin + TEXT("  (2)"), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
@@ -1963,7 +1966,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLevelUp()
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().FillHeight(1).HAlign(HAlign_Center).VAlign(VAlign_Center)[ Picture(StatPicture({ Choice.Mod }), 110) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 18)[ Label(UScrapRun::DescribeMods({ Choice.Mod }), 20, Choice.Tier > 1 ? FMath::Lerp(ScrapStyle::Tier(Choice.Tier), FLinearColor::White, 0.35f) : ScrapStyle::Cream, true, 250.f) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10, 0, 18)[ Label(UScrapRun::DescribeMods({ Choice.Mod }, 1.f, GetGame()->GetRun()->GetCharacter().RegenScale), 20, Choice.Tier > 1 ? FMath::Lerp(ScrapStyle::Tier(Choice.Tier), FLinearColor::White, 0.35f) : ScrapStyle::Cream, true, 250.f) ]
 					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(Controller->IsUsingPad() ? FString(TEXT("Pick")) : FString::Printf(TEXT("Pick  (%d)"), i + 1), true, [this, i]() { PickLevelUp(i); }, true, 18, 0.f, FString::Printf(TEXT("Pick %d"), i + 1)) ]
 				]
 			]

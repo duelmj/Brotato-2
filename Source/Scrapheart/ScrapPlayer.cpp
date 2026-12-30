@@ -318,14 +318,16 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 		const FTransform Base(Facing, Feet);
 		const FVector Shape(1.f + Squash * 0.6f, 1.f + Squash * 0.6f, 1.f - Squash);
 		const FTransform Upper(FRotator(Way.X * -8.f, 0, Way.Y * 8.f + FMath::Sin(WalkCycle) * 3.f * Stride), FVector(0, 0, Bob), Shape);
-		Swarm.DrawModel(EScrapModel::BotBody, Upper * Base, P);
+		const bool bOwn = Run->GetCharacter().bOwnBody;
+		const EScrapModel FootModel = bOwn ? ScrapModels::Find(TEXT("Foot_") + Run->CharacterId.ToString()) : EScrapModel::BotFoot;
+		if (!bOwn) Swarm.DrawModel(EScrapModel::BotBody, Upper * Base, P);
 		Swarm.DrawModel(ScrapModels::Find(TEXT("Char_") + Run->CharacterId.ToString()), Upper * Base, P);
 		for (const float Side : { -1.f, 1.f })
 		{
 			const float Swing = FMath::Sin(WalkCycle) * Side * Stride;
 			const float Lift = FMath::Max(0.f, FMath::Cos(WalkCycle) * Side) * 9.f * Stride;
-			const FTransform Foot(FRotator(bAir ? -24.f : Swing * 16.f, 0, 0), FVector(bAir ? -8.f * Side : Swing * 17.f, Side * 14.f, 30.f + (bAir ? 4.f : Lift)));
-			Swarm.DrawModel(EScrapModel::BotFoot, Foot * Base, P);
+			const FTransform Foot(FRotator(bAir ? -24.f : Swing * 16.f, bOwn ? Side * 14.f : 0.f, 0), FVector(bAir ? -8.f * Side : Swing * 17.f, Side * (bOwn ? 25.f : 14.f), 30.f + (bAir ? 4.f : Lift)));
+			Swarm.DrawModel(FootModel, Foot * Base, P);
 		}
 	}
 	for (int32 i = 0; i < Run->Weapons.Num(); ++i)

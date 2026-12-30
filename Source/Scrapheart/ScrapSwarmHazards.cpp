@@ -301,11 +301,11 @@ void AScrapSwarm::DrawHazards()
 		if (O.Kind == EScrapPool::Oil) continue;
 		const bool bToxic = O.Kind == EScrapPool::Toxic;
 		const float Grow = FMath::InterpEaseOut(0.f, 1.f, FMath::Min(1.f, O.Age * 3.f), 2.f), Fade = FMath::Clamp((O.Seconds - O.Age) * 1.4f, 0.f, 1.f);
-		// Yours burns blue. Anything orange or green on the floor is bad for you.
-		const FLinearColor C = O.bMine ? FLinearColor(0.12f, 0.5f, 1.f) : bToxic ? FLinearColor(0.32f, 1.f, 0.06f) : FLinearColor(1.f, 0.27f, 0.03f);
+		// Yours burns blue, or dark maroon for footprints. Anything orange or green on the floor is bad for you.
+		const FLinearColor C = O.bStep ? FLinearColor(0.075f, 0.001f, 0.008f) : O.bMine ? FLinearColor(0.12f, 0.5f, 1.f) : bToxic ? FLinearColor(0.32f, 1.f, 0.06f) : FLinearColor(1.f, 0.27f, 0.03f);
 		const float Wide = O.Radius * Grow, Beat = 0.85f + 0.15f * FMath::Sin(Now * 5.f + O.Turn * 9.f);
 		DrawMark(EScrapSprite::Scorch, O.Pos + FVector(0, 0, 2.4f), Wide * 2.6f, C * (bToxic ? 0.10f : 0.025f), 0.95f * Fade, O.Turn);
-		DrawMark(EScrapSprite::Scorch, O.Pos + FVector(0, 0, 3.f), Wide * 2.05f, C * 0.75f, 0.62f * Fade * Beat, O.Turn + 0.3f);
+		DrawMark(EScrapSprite::Scorch, O.Pos + FVector(0, 0, 3.f), Wide * 2.05f, C * 0.75f, (O.bStep ? 0.95f : 0.62f) * Fade * Beat, O.Turn + 0.3f);
 		DrawLight(EScrapSprite::Glow, O.Pos + FVector(0, 0, 5), Wide * 3.2f, C, 0.5f * Fade * Beat, 0.f, true);
 		DrawLight(EScrapSprite::Ring, O.Pos + FVector(0, 0, 4), Wide * 2.05f, C, 0.55f * Fade, 0.f, true);
 		const int32 Many = FMath::Clamp(FMath::RoundToInt(O.Radius / 22.f), 3, 8);
@@ -315,7 +315,7 @@ void AScrapSwarm::DrawHazards()
 			const FVector At = O.Pos + FRotator(0, 137.5f * i + O.Turn * 360.f, 0).Vector() * Wide * 0.8f * FMath::Sqrt((i + 0.3f) / Many);
 			if (!bToxic)
 			{
-				const float Tall = (58.f + 34.f * FMath::Frac(Seed * 3.3f)) * Fade * Grow;
+				const float Tall = (58.f + 34.f * FMath::Frac(Seed * 3.3f)) * Fade * Grow * (O.bStep ? 0.5f : 1.f);
 				if (!O.bMine) DrawFlame(At, Tall * 0.75f, Tall, 0.85f, Seed);
 				else DrawLight(EScrapSprite::Glow, At + FVector(0, 0, 14), Tall, C, 0.55f * Beat);
 				continue;

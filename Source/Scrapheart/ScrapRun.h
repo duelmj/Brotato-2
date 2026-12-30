@@ -122,8 +122,9 @@ public:
 
 	static FString FormatTime(float Seconds);
 	static FString StatName(EScrapStat Stat);
-	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f);
-	static FString DescribeItem(const FScrapItemDef& Item, int32 Tier = 1);
+	/** RegenScale is the clanker's own, for cards shown during a run. */
+	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f, float RegenScale = 1.f);
+	static FString DescribeItem(const FScrapItemDef& Item, int32 Tier = 1, float RegenScale = 1.f);
 	static FString DescribePerk(EScrapPerk Perk, float Amount);
 	static float WeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier);
 	static float UpgradeScale(const FScrapItemDef& Item, int32 Tier);

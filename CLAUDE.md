@@ -7,6 +7,7 @@ This repository is public: keep personal details out of it.
 ## Where things stand (2026-12-29)
 
 - Everything is on `main` and there are no other working branches.
+- New and not yet tried by the owner: Big Chungus, the Golden Cock item, and Magma Carter's smaller maroon footprints. Checked with the logic checks, the tour and short bot games, not all 13. They are not in the strategy guide yet.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
@@ -19,7 +20,8 @@ This repository is public: keep personal details out of it.
 
 ## Next steps
 
-Nothing is planned. Ask the owner what is next.
+- Big Chungus cannot hurt anything at first, so he earns no bolts and cannot buy anything unless he gets a damage source. In a bot run he had 0 kills and 0 bolts through round 6. Ask the owner how he should fight.
+- The owner wants a proper balance pass on the new clanker and item later.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
@@ -34,6 +36,7 @@ Set aside by the owner for later:
 - Explain things in plain words: what changes in the game, not which code changed.
 - Make small choices yourself and mention them. Ask only when the answer would really change the result.
 - Ask before installing software.
+- Before starting a request, check which tools or connectors would help do it better or faster, and set them up first. If one needs the owner (installing, signing in or giving access), ask for everything at once, up front. If nothing is needed, just start.
 
 **New features: estimate first, then start**
 - Before building something new, give a quick estimate in a few lines, then begin in the same turn. Do not wait for a reply. The owner reads it to decide whether to stop you.
@@ -75,11 +78,13 @@ Set aside by the owner for later:
 - Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - Specials appear in the shop from round 10, one per run, and charge up from damage each round.
+- Big Chungus holds no weapons and is never offered any. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - Difficulty levels are only for the 20 round mode.
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
 - Harvest is the share of the bolts left on the floor that you get when a round ends. It starts at 40% (`BaseHarvest`) and stops at 100%. Leftover mystery boxes and repair kits are always collected.
+- The Golden Cock turns one robot chicken gold, which drops 1 bolt a second. It is only sold in the shop, only to chicken owners, once a run. It drops nothing in endless, like everything else.
 - Evil clankers drop mystery boxes at planned times, about 0.4 a round. Round 1 always has one, and a round without one is followed by a round with one.
 - Each weapon's damage and kills are counted per round and shown in the shop. Damage from burns, blasts and pools goes to the weapon that caused it.
 - Every full screen goes through `SScrapRoot::Frame`, so titles, tabs and bottom buttons never move. Use it for new screens.
