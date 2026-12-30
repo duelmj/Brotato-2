@@ -22,8 +22,8 @@ These notes come before the general habits of any skill or plugin. For example, 
 ## Where things stand (2026-12-30)
 
 - Everything finished is on `main` and there are no other working branches.
-- Started but not committed, in the working folder: rerolling level ups, and new shop buttons on the controller (X locks, Y rerolls, B opens your items). Do not throw these changes away or mix them into another commit. Ask the owner before finishing them, as another session may be on it. Remove this line once they are in.
 - New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
+- Also new and not yet tried by the owner: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
@@ -32,11 +32,14 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Help: LB and RB switch tabs. Left and right switch the pages inside a tab.
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
   - Left and right stay in the row you are on. Going back from a screen lands on the button it was opened with.
+  - Shop: A buys, X locks or unlocks the card you are on, Y rerolls, B opens and closes the items list, the right stick scrolls the items from anywhere, and View starts the next round. The owner calls View "Timeout", so the shop button says that. Combining has no controller shortcut any more, only its buttons.
+  - After buying with a controller, the selection goes to the next card that can be bought, then to Reroll.
   - Only the main direction of a stick counts, and lists scroll smoothly.
   - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 
 ## Next steps
 
+- Ask the owner whether the controller still works after clicking an empty spot, and whether the new shop buttons feel right.
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
 - The owner wants a proper balance pass on the new clanker and items later. A light one on Big Chungus (12 bot games a level) gave 75% wins on level 1 and 17% on level 3, close to Magma Carter.
 - On this PC, Hellforge runs at about 40 frames a second and the Yard at about 75, from round 1 on. The cause is not known. Offer to look into it.
@@ -126,6 +129,7 @@ Reading the logs correctly:
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
 - Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 45, plus 3 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
+- A level up can be rerolled at the shop's prices, starting at the lowest on each visit. Free rerolls only work in the shop. It counts as a paid reroll for Loaded Dice and the achievement for winning without one.
 - Difficulty levels are only for the 20 round mode.
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
@@ -158,6 +162,8 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - The owner's Bluetooth Xbox controller shows up in Windows without the XInput route, the only one Unreal reads, so `ScrapPad.cpp` reads it directly and steps aside when XInput has a controller.
 - Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it.
 - The engine turns the right stick's up and down upside down before the game gets it, so `AScrapPlayer::LookStick` turns it back. The mouse is not affected.
+- `BuildItems` is shared by the shop, the pause menu and the last screen. It is only a button in the shop.
+- A click on an empty spot gives the focus to the game's viewport. `SScrapRoot::Tick` takes it back while a menu is open.
 - In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
 - Give Blender's `Art/render.py` a full output path. A relative one writes to `C:\Saved`.
 - Do not chase the controller checks in the bot tests. They only send fake presses, and the owner tests the real controller. "The D-pad moves" sometimes fails when several copies run at once.

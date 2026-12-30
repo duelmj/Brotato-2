@@ -33,6 +33,8 @@ public:
 	/** From the victory screen: one last wave that only ends when you do. */
 	void ContinueToEndless();
 	void PickLevelUp(int32 Index);
+	/** Pays for three other choices. */
+	bool RerollLevelUp();
 	/** Keep what was in the mystery box, or recycle it. */
 	void TakeLoot(bool bKeep);
 	/** Half the length of a side. Some clankers change it. */

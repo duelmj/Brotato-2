@@ -1,4 +1,5 @@
 #include "UI/SScrapRoot.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "ScrapAudio.h"
@@ -330,7 +331,7 @@ void SScrapRoot::Rebuild()
 	const bool bHandsOff = Game->IsWatching() && !Controller->IsPauseMenuOpen() && Phase != EScrapPhase::GameOver && Phase != EScrapPhase::Victory;
 	Screen->SetVisibility(bHandsOff ? EVisibility::HitTestInvisible : EVisibility::SelfHitTestInvisible);
 	const bool bMenuBehind = Phase == EScrapPhase::MainMenu || Controller->IsPauseMenuOpen();
-	if (!bMenuBehind && !(Phase == EScrapPhase::GameOver && Page == EScrapPage::ContinueWarning)) Page = EScrapPage::None;
+	if (!bMenuBehind && !(Phase == EScrapPhase::GameOver && Page == EScrapPage::ContinueWarning) && !(Phase == EScrapPhase::Shop && Page == EScrapPage::Items)) Page = EScrapPage::None;
 	// Every visit from the main menu starts without a clanker chosen.
 	if (Phase == EScrapPhase::MainMenu && Page == EScrapPage::None) Chosen = NAME_None;
 	// A different screen starts with its main button selected.
@@ -361,6 +362,7 @@ void SScrapRoot::Rebuild()
 	case EScrapPage::Achievements: Screen->SetContent(BuildAchievements()); return;
 	case EScrapPage::Keys: Screen->SetContent(BuildKeys()); return;
 	case EScrapPage::CheatWarning: Screen->SetContent(BuildCheatWarning()); return;
+	case EScrapPage::Items: Screen->SetContent(BuildOwned()); return;
 	case EScrapPage::ContinueWarning: Screen->SetContent(BuildContinueWarning()); return;
 	default: break;
 	}
@@ -385,7 +387,7 @@ FString SScrapRoot::DefaultButton() const
 		if (const FScrapCharacterDef* C = UScrapBalance::Get().FindCharacter(Picked)) return C->DisplayName;
 	if (Page == EScrapPage::Maps) return UScrapBalance::Get().FindMap(UScrapSave::Get().PickedMap).DisplayName;
 	if (Page == EScrapPage::Give && !GiveNames.IsEmpty()) return GiveNames[0];
-	for (const TCHAR* Name : { TEXT("Got it"), TEXT("Pick 1"), TEXT("Take it"), TEXT("Jump 3"), *AwardButton(AwardTab), TEXT("Continue anyway"), TEXT("Cancel"), TEXT("Unlimited money"), TEXT("Sound effects +"), TEXT("Resume"), TEXT("New run"), TEXT("Buy 1"), TEXT("Next round"), TEXT("Play") })
+	for (const TCHAR* Name : { TEXT("Got it"), TEXT("Close items"), TEXT("Pick 1"), TEXT("Take it"), TEXT("Jump 3"), *AwardButton(AwardTab), TEXT("Continue anyway"), TEXT("Cancel"), TEXT("Unlimited money"), TEXT("Sound effects +"), TEXT("Resume"), TEXT("New run"), TEXT("Buy 1"), TEXT("Next round"), TEXT("Play") })
 		if (Buttons.Contains(Name)) return Name;
 	return FString();
 }
@@ -492,6 +494,13 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 		else if (FPlatformTime::Seconds() - OpenedAt > 0.4 && (Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right)) ClosePage();
 		return true;
 	}
+	if (Page == EScrapPage::Items)
+	{
+		if (Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_LeftStick_Up || Key == EKeys::Gamepad_RightStick_Up) ScrollHelp(-140.f);
+		else if (Key == EKeys::Gamepad_DPad_Down || Key == EKeys::Gamepad_LeftStick_Down || Key == EKeys::Gamepad_RightStick_Down) ScrollHelp(140.f);
+		else if (!bRepeat && FPlatformTime::Seconds() - OpenedAt > 0.4 && (Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right)) ClosePage();
+		return true;
+	}
 	if (Page == EScrapPage::Achievements)
 	{
 		// The shoulder buttons turn the tabs and the right stick scrolls. The d-pad moves between buttons as usual.
@@ -526,6 +535,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 		if (Page != EScrapPage::None) ClosePage();
 		else if (Controller->IsPauseMenuOpen()) Controller->SetPauseMenu(false);
 		else if (Game->GetPhase() == EScrapPhase::GameOver || Game->GetPhase() == EScrapPhase::Victory) Game->GoToMainMenu();
+		else if (bShop) { AScrapAudio::Play(Controller.Get(), "Click"); OpenPage(EScrapPage::Items); }
 	}
 	else if (Key == EKeys::Gamepad_Special_Right)
 	{
@@ -540,8 +550,9 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	else if (Page == EScrapPage::Characters && (Key == EKeys::Gamepad_LeftShoulder || Key == EKeys::Gamepad_RightShoulder)) SetDifficulty(UScrapBalance::Get().FindLevelIndex(UScrapSave::Get().PickedDifficulty) + (Key == EKeys::Gamepad_RightShoulder ? 1 : -1));
 	else if (Game->GetPhase() == EScrapPhase::GameOver && Page == EScrapPage::None && Key == EKeys::Gamepad_FaceButton_Left) AskContinue();
 	else if (Game->GetPhase() == EScrapPhase::Victory && Key == EKeys::Gamepad_FaceButton_Left) Game->ContinueToEndless();
-	else if (bShop && Key == EKeys::Gamepad_FaceButton_Left) Reroll();
-	else if (bShop && Key == EKeys::Gamepad_FaceButton_Top) CombineFirst();
+	else if (bShop && Key == EKeys::Gamepad_FaceButton_Left) LockSelected();
+	else if (bShop && Key == EKeys::Gamepad_FaceButton_Top) Reroll();
+	else if (Game->GetPhase() == EScrapPhase::LevelUp && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) RerollLevelUp();
 	return true;
 }
 
@@ -580,13 +591,16 @@ void SScrapRoot::SwitchPad(bool bPad)
 	ScrollGoal = Goal;
 }
 
+float SScrapRoot::GetItemScroll() const { return ItemList ? ItemList->GetScrollOffset() : 0.f; }
+void SScrapRoot::SetItemScroll(float To) { if (ItemList) ItemList->SetScrollOffset(To); }
+
 float SScrapRoot::GetScroll() const { return HelpList ? HelpList->GetScrollOffset() : 0.f; }
 
 void SScrapRoot::TickSticks(float Dt)
 {
 	if (!KeyAction.IsNone()) return; // choosing a new button for something
 	const double Now = FPlatformTime::Seconds();
-	const bool bList = HelpList && (Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements);
+	const bool bList = HelpList && (Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements || Page == EScrapPage::Items);
 	// Lists glide to where the d-pad or the keys sent them.
 	if (bList && ScrollGoal >= 0.f)
 	{
@@ -602,14 +616,18 @@ void SScrapRoot::TickSticks(float Dt)
 		return;
 	}
 	// The sticks scroll as fast as they are pushed.
-	const bool bLeftScrolls = Page == EScrapPage::Help || (Page == EScrapPage::Achievements && AwardTab == 0);
+	const bool bLeftScrolls = Page == EScrapPage::Help || Page == EScrapPage::Items || (Page == EScrapPage::Achievements && AwardTab == 0);
 	const float Scroll = FMath::Abs(RightStickY) > 0.25f ? RightStickY : bLeftScrolls && Push.Y > 0.25 && Push.Y > Push.X ? LeftStick.Y : 0.f;
-	if (bList && Scroll != 0.f)
+	// Wherever your items are shown, the right stick scrolls them from anywhere on the screen.
+	const EScrapPhase Phase = GetGame() ? GetGame()->GetPhase() : EScrapPhase::MainMenu;
+	const bool bShopList = ItemList && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || Phase == EScrapPhase::GameOver || Phase == EScrapPhase::Victory || (Phase == EScrapPhase::Shop && !GetGame()->IsWatching()));
+	if ((bList || bShopList) && Scroll != 0.f)
 	{
 		SwitchPad(true);
 		MouseTravel = 0.f;
 		ScrollGoal = -1.f;
-		HelpList->SetScrollOffset(FMath::Clamp(HelpList->GetScrollOffset() - FMath::Sign(Scroll) * FMath::Square(Scroll) * 1500.f * FMath::Min(Dt, 0.05f), 0.f, HelpList->GetScrollOffsetOfEnd()));
+		SScrollBox& List = bList ? *HelpList : *ItemList;
+		List.SetScrollOffset(FMath::Clamp(List.GetScrollOffset() - FMath::Sign(Scroll) * FMath::Square(Scroll) * (bList ? 1500.f : 700.f) * FMath::Min(Dt, 0.05f), 0.f, List.GetScrollOffsetOfEnd()));
 	}
 	// Only the way it is pushed the most counts, and it has to be a real push.
 	FKey Way;
@@ -628,6 +646,10 @@ void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float 
 {
 	SCompoundWidget::Tick(Geometry, Time, Dt);
 	if (!Controller.IsValid()) return;
+	// A click on an empty spot gives the keys and the controller to the game behind the menu. Take them back once the button is up.
+	FSlateApplication& App = FSlateApplication::Get();
+	if (const UGameViewportClient* View = Controller->GetWorld()->GetGameViewport(); View && !Controller->CanAct() && App.GetPressedMouseButtons().IsEmpty())
+		if (const TSharedPtr<SWidget> Focus = App.GetUserFocusedWidget(App.GetUserIndexForKeyboard()); Focus && Focus == View->GetGameViewportWidget()) App.SetUserFocus(App.GetUserIndexForKeyboard(), AsShared());
 	// This redraws the menu, so never do it halfway through a click.
 	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons().IsEmpty()) SwitchPad(false);
 	TickSticks(Dt);
@@ -669,7 +691,7 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 	// The engine turns the slightest slant of a stick into two directions, so Tick reads the sticks itself.
 	if (KeyAction.IsNone() && Key.ToString().Contains(TEXT("Stick_")) && Key.IsGamepadKey()) return FReply::Handled();
 	if (Key.IsGamepadKey()) return OnPadKey(Key, Event.IsRepeat()) ? FReply::Handled() : FReply::Unhandled();
-	if ((Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements) && (Key == EKeys::Up || Key == EKeys::W || Key == EKeys::Down || Key == EKeys::S))
+	if ((Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements || Page == EScrapPage::Items) && (Key == EKeys::Up || Key == EKeys::W || Key == EKeys::Down || Key == EKeys::S))
 	{
 		ScrollHelp(Key == EKeys::Up || Key == EKeys::W ? -140.f : 140.f);
 		return FReply::Handled();
@@ -713,7 +735,7 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 	if (Page == EScrapPage::ContinueWarning && (Key == EKeys::Enter || Key == EKeys::C)) { Game->ContinueRun(); return FReply::Handled(); }
 	if (Page != EScrapPage::None)
 	{
-		if (bBack || (bConfirm && Page == EScrapPage::HowToPlay)) { ClosePage(); return FReply::Handled(); }
+		if (bBack || (bConfirm && (Page == EScrapPage::HowToPlay || Page == EScrapPage::Items))) { ClosePage(); return FReply::Handled(); }
 		return FReply::Unhandled();
 	}
 	if (Controller->IsPauseMenuOpen())
@@ -743,6 +765,7 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 		break;
 	case EScrapPhase::LevelUp:
 		if (Key == EKeys::One || Key == EKeys::Two || Key == EKeys::Three) { PickLevelUp(Key == EKeys::One ? 0 : Key == EKeys::Two ? 1 : 2); return FReply::Handled(); }
+		if (Key == EKeys::R) { RerollLevelUp(); return FReply::Handled(); }
 		break;
 	case EScrapPhase::Shop:
 	{
@@ -1456,7 +1479,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHowToPlay()
 			+ SUniformGridPanel::Slot(1, 0)[ Block(TEXT("Two views"), FString::Printf(TEXT("Pick your view before a run. Overhead, your guns aim themselves. In first person you aim: %s turns auto-fire on or off, and %s fires by hand."), *K("AutoFire"), *K("Fire"))) ]
 			+ SUniformGridPanel::Slot(2, 0)[ Block(TEXT("Move"), FString::Printf(TEXT("%s or the left stick to move, %s to jump. Red circles on the floor are about to explode. Jump over rolling shockwaves."), *Walk, *K("Jump"))) ]
 			+ SUniformGridPanel::Slot(3, 0)[ Block(TEXT("Shop"), TEXT("Evil clankers drop bolts to spend between rounds. Bolts you miss are lost, except for the share your Harvest brings in. Lock a card to keep it, or pay to reroll. Two of the same weapon at the same tier combine, and weapons from one set give a bonus together.")) ]
-			+ SUniformGridPanel::Slot(0, 1)[ Block(TEXT("Level ups"), TEXT("Every kill fills the green bar, and it carries on through the whole run. For each level, pick one of three small upgrades after the round.")) ]
+			+ SUniformGridPanel::Slot(0, 1)[ Block(TEXT("Level ups"), TEXT("Every kill fills the green bar, and it carries on through the whole run. For each level, pick one of three small upgrades after the round, or pay bolts for three others.")) ]
 			+ SUniformGridPanel::Slot(1, 1)[ Block(TEXT("Specials"), FString::Printf(TEXT("From round 10, the shop sometimes sells a special. You can own one a run. Deal damage to charge it, then press %s. It starts empty every round."), *K("Special"))) ]
 			+ SUniformGridPanel::Slot(2, 1)[ Block(TEXT("Endless"), TEXT("After you win, you can carry on into endless. Or pick Never Ending mode: one big shop, then one fight. There are no more shops, and level ups pause the fight.")) ]
 			+ SUniformGridPanel::Slot(3, 1)[ Block(TEXT("Watch for"), TEXT("Mystery boxes hold a free item, and any you miss are brought to you after the round. A golden Bolt Bandit sometimes runs past with a sack of bolts. Catch it! Menders heal their friends, so scrap them first. The Help page lists every evil clanker.")) ],
@@ -1611,7 +1634,7 @@ void SScrapRoot::Buy(int32 Index)
 	switch (Result)
 	{
 	case EScrapBuyResult::Bought:
-		Notice = Game->GetRun()->Offers[Index].Kind == EScrapOfferKind::Special ? FString::Printf(TEXT("Special unlocked. Deal damage to charge it, then press %s."), *Hint(TEXT("Q"), TEXT("Y"))) : FString();
+		Notice = Game->GetRun()->Offers[Index].Kind == EScrapOfferKind::Special ? FString::Printf(TEXT("Special unlocked. Deal damage to charge it, then press %s."), *ScrapKeys::Hint("Special", Controller->IsUsingPad())) : FString();
 		if (Game->GetRun()->bHurtNext) Notice = TEXT("Careful! You start the next round with 1 HP.");
 		break;
 	case EScrapBuyResult::Combined: Notice = TEXT("Combined with the one you had."); break;
@@ -1620,6 +1643,34 @@ void SScrapRoot::Buy(int32 Index)
 	case EScrapBuyResult::Unavailable: break;
 	}
 	AScrapAudio::Play(Game, Result == EScrapBuyResult::Bought ? "Buy" : Result == EScrapBuyResult::Combined ? "Combine" : "Deny");
+	Rebuild();
+	if (!Controller->IsUsingPad() || (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined)) return;
+	// On to the next card that can be bought, going round from the last to the first. With none left, to Reroll, or to the next round when even that costs too much.
+	const UScrapRun& Run = *Game->GetRun();
+	Selected = Buttons.Contains(TEXT("Reroll")) ? TEXT("Reroll") : TEXT("Next round");
+	for (int32 i = 1; i < Run.Offers.Num(); ++i)
+		if (const int32 Next = (Index + i) % Run.Offers.Num(); Run.CanBuy(Next)) { Selected = FString::Printf(TEXT("Buy %d"), Next + 1); break; }
+}
+
+void SScrapRoot::ToggleLock(int32 Index)
+{
+	GetGame()->GetRun()->ToggleLock(Index);
+	AScrapAudio::Play(Controller.Get(), "Lock");
+	Rebuild();
+}
+
+void SScrapRoot::LockSelected()
+{
+	FString What, Number;
+	if (!Selected.Split(TEXT(" "), &What, &Number) || (What != TEXT("Buy") && What != TEXT("Lock"))) return;
+	ToggleLock(FCString::Atoi(*Number) - 1);
+}
+
+void SScrapRoot::RerollLevelUp()
+{
+	AScrapGameMode* Game = GetGame();
+	if (!Game || FPlatformTime::Seconds() - OpenedAt < 0.4) return; // it can open in the middle of a fight
+	AScrapAudio::Play(Game, Game->RerollLevelUp() ? "Reroll" : "Deny");
 	Rebuild();
 }
 
@@ -1648,13 +1699,13 @@ void SScrapRoot::CombineFirst()
 TSharedRef<SWidget> SScrapRoot::MakeLock(int32 Index, bool bLocked)
 {
 	const TSharedRef<SOverlay> Lock = SNew(SOverlay)
-		+ SOverlay::Slot().VAlign(VAlign_Bottom)[ MakeButton(bLocked ? TEXT(" ") : TEXT("Lock"), false, [this, Index]() { GetGame()->GetRun()->ToggleLock(Index); AScrapAudio::Play(Controller.Get(), "Lock"); Rebuild(); }, true, 14, 0.f, FString::Printf(TEXT("Lock %d"), Index + 1)) ];
+		+ SOverlay::Slot().VAlign(VAlign_Bottom)[ MakeButton(bLocked ? TEXT(" ") : Hint(TEXT("Lock"), TEXT("Lock  (X)")), false, [this, Index]() { ToggleLock(Index); }, true, 14, 0.f, FString::Printf(TEXT("Lock %d"), Index + 1)) ];
 	if (bLocked)
 	{
 		Lock->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Bottom)[ SNew(SImage).Image(ScrapStyle::Picture(TEXT("Lock_Chain"), 52)).Visibility(EVisibility::HitTestInvisible) ];
 		Lock->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 0, 7)[ SNew(SBox).Visibility(EVisibility::HitTestInvisible)[ Label(TEXT("LOCKED"), 13, ScrapStyle::Gold) ] ];
 	}
-	else Lock->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, 66, 5)[ SNew(SImage).Image(ScrapStyle::Picture(TEXT("Lock_Open"), 24)).Visibility(EVisibility::HitTestInvisible) ];
+	else Lock->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0, 0, Controller->IsUsingPad() ? 100 : 66, 5)[ SNew(SImage).Image(ScrapStyle::Picture(TEXT("Lock_Open"), 24)).Visibility(EVisibility::HitTestInvisible) ];
 	return SNew(SBox).HeightOverride(52)[ Lock ];
 }
 
@@ -1747,18 +1798,98 @@ TSharedRef<SWidget> SScrapRoot::BuildStats(bool bTwoColumns) const
 	return Panel(Columns, bTwoColumns ? 450 : 320);
 }
 
-TSharedRef<SWidget> SScrapRoot::BuildItems() const
+TSharedRef<SWidget> SScrapRoot::BuildItems()
 {
 	const UScrapRun& Run = *GetGame()->GetRun();
-	FString Owned = Run.GetSpecial() ? TEXT("Special: ") + Run.GetSpecial()->DisplayName : FString();
+	const float Place = GetItemScroll();
+	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
+	int32 Count = 0;
+	auto Add = [&](const FString& Name, const FString& Effect, const FLinearColor& Color)
+	{
+		++Count;
+		List->AddSlot().AutoHeight().Padding(0, 0, 8, 7)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(Name)).Font(ScrapStyle::Font(13, true)).ColorAndOpacity(Color).WrapTextAt(268.f) ]
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(Effect)).Font(ScrapStyle::Font(12, false)).ColorAndOpacity(Soft).WrapTextAt(268.f) ]
+		];
+	};
+	if (const FScrapSpecialDef* S = Run.GetSpecial()) Add(S->DisplayName + TEXT("  (special)"), SpecialEffect(*S), FMath::Lerp(S->Color, FLinearColor::White, 0.3f));
+	for (const TPair<FName, int32>& Pair : Run.Items)
+		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Pair.Key); I && !I->bUpgrade)
+			Add(I->DisplayName + (Pair.Value > 1 ? FString::Printf(TEXT("  x%d, each:"), Pair.Value) : FString()), UScrapRun::DescribeItem(*I, 1, Run.GetCharacter().RegenScale), FMath::Lerp(ScrapStyle::Tier(I->Tier), FLinearColor::White, 0.45f));
+	if (Count == 0) List->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Label(TEXT("Nothing yet"), 12, Soft, false) ];
+
+	const bool bShop = GetGame()->GetPhase() == EScrapPhase::Shop && !Controller->IsPauseMenuOpen();
+	const TSharedRef<SWidget> Inside = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 5)[ Label(bShop ? Hint(TEXT("Items  (see all)"), TEXT("Items  (B)")) : FString(TEXT("Items")), 15) ]
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).HeightOverride(124)[ SAssignNew(ItemList, SScrollBox) + SScrollBox::Slot()[ List ] ] ];
+	ItemList->SetScrollOffset(Place);
+	if (!bShop) return Panel(Inside, 320); // the pause menu and the last screen only show them
+
+	// In the shop the whole panel is one button, which opens the big list.
+	const TFunction<void()> Open = [this]() { AScrapAudio::Play(Controller.Get(), "Click"); OpenPage(EScrapPage::Items); };
+	TSharedPtr<SButton> Button;
+	const TSharedRef<SWidget> Result = SNew(SBox).WidthOverride(320)
+	[
+		SAssignNew(Button, SButton).ButtonStyle(ScrapStyle::Button(false)).IsFocusable(false).ContentPadding(FMargin(12, 8)).HAlign(HAlign_Fill)
+		.OnHovered_Lambda([PC = Controller]() { AScrapAudio::Play(PC.Get(), "Hover"); })
+		.OnClicked_Lambda([this, Open]() { Selected = TEXT("Items"); Open(); return FReply::Handled(); })
+		[ Inside ]
+	];
+	Buttons.Add(TEXT("Items"), Button);
+	Presses.Add(TEXT("Items"), Open);
+	return Result;
+}
+
+TSharedRef<SWidget> SScrapRoot::BuildOwned()
+{
+	const UScrapRun& Run = *GetGame()->GetRun();
+	const TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(6.f);
+	int32 Count = 0;
+	auto Left = [](const FString& Text, int32 Size, const FLinearColor& Color, bool bBold) { return SNew(STextBlock).Text(FText::FromString(Text)).Font(ScrapStyle::Font(Size, bBold)).ColorAndOpacity(Color).WrapTextAt(270.f); };
+	auto Add = [&](const FString& Image, const FString& Name, const FString& Kind, const FString& Effect, const FString& Flavor, int32 Tier, const FLinearColor& Color)
+	{
+		Grid->AddSlot(Count % 3, Count / 3)
+		[
+			SNew(SBox).WidthOverride(430)
+			[
+				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(Tier)).Padding(FMargin(12, 10))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 12, 0)[ SNew(SBox).WidthOverride(110).HAlign(HAlign_Center)[ Picture(Image, 84) ] ]
+					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()[ Left(Name, 18, ScrapStyle::Cream, true) ]
+						+ SVerticalBox::Slot().AutoHeight()[ Left(Kind, 13, Color, true) ]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)[ Left(Effect, 14, ScrapStyle::Cream, true) ]
+						+ SVerticalBox::Slot().AutoHeight()[ Left(Flavor, 12, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), false) ]
+					]
+				]
+			]
+		];
+		++Count;
+	};
+	if (const FScrapSpecialDef* S = Run.GetSpecial()) Add(S->Picture, S->DisplayName, TEXT("Special"), SpecialEffect(*S), S->Description, 4, FMath::Lerp(S->Color, FLinearColor::White, 0.3f));
 	for (const TPair<FName, int32>& Pair : Run.Items)
 	{
 		const FScrapItemDef* I = UScrapBalance::Get().FindItem(Pair.Key);
-		if (I && !I->bUpgrade) Owned += (Owned.IsEmpty() ? TEXT("") : TEXT(",  ")) + I->DisplayName + (Pair.Value > 1 ? FString::Printf(TEXT(" x%d"), Pair.Value) : FString());
+		if (!I || I->bUpgrade) continue;
+		const float Regen = Run.GetCharacter().RegenScale;
+		FString Effect = UScrapRun::DescribeItem(*I, 1, Regen);
+		// More than one: also what the plain stats add up to.
+		if (Pair.Value > 1)
+		{
+			Effect = TEXT("Each one:\n") + Effect;
+			if (!I->Mods.IsEmpty()) Effect += FString::Printf(TEXT("\n\nAll %d together:\n"), Pair.Value) + UScrapRun::DescribeMods(I->Mods, Pair.Value, Regen);
+		}
+		Add(ItemPicture(*I), I->DisplayName + (Pair.Value > 1 ? FString::Printf(TEXT("  x%d"), Pair.Value) : FString()), UScrapRun::RarityName(I->Tier) + FString(TEXT(" item")), Effect, I->Description, I->Tier, FMath::Lerp(ScrapStyle::Tier(I->Tier), FLinearColor::White, 0.45f));
 	}
-	return Panel(SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 5)[ Label(TEXT("Items"), 15) ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(118)[ SNew(SScrollBox) + SScrollBox::Slot().HAlign(HAlign_Center)[ Label(Owned.IsEmpty() ? TEXT("Nothing yet") : Owned, 12, Soft, false, 260.f) ] ] ], 320);
+	const TSharedRef<SWidget> Body = Count > 0 ? StaticCastSharedRef<SWidget>(Grid) : StaticCastSharedRef<SWidget>(Label(TEXT("Nothing yet. Items you buy or find in mystery boxes show up here."), 18, Soft, false));
+	return Frame(TEXT("YOUR ITEMS"), Line(TEXT("Everything you own and what it gives you.")),
+		SNew(SBox).HeightOverride(BodyHeight)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(Count > 0) + SScrollBox::Slot().HAlign(HAlign_Center)[ Body ] ],
+		FString(), MakeButton(FString::Printf(TEXT("Close  (%s)"), *Hint(TEXT("Esc"), TEXT("B"))), true, [this]() { ClosePage(); }, true, 20, 260, TEXT("Close items")), 0.9f);
 }
 
 /** One card for each weapon slot: what it is, what it did last round, and the buttons. The classes in use go underneath. */
@@ -1892,8 +2023,8 @@ TSharedRef<SWidget> SScrapRoot::BuildShop()
 			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)
 			[
 				SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()[ MakeButton(FString::Printf(TEXT("Reroll  %s  (%s)"), Run.GetRerollCost() > 0 ? *FString::FromInt(Run.GetRerollCost()) : TEXT("free"), *Hint(TEXT("R"), TEXT("X"))), Run.IsShelfEmpty(), [this]() { Reroll(); }, Run.Bolts >= Run.GetRerollCost(), 18, 320, TEXT("Reroll")) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + FString::Printf(TEXT("  (%s)"), *Hint(TEXT("Enter"), TEXT("View"))), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round")) ]
+				+ SVerticalBox::Slot().AutoHeight()[ MakeButton(FString::Printf(TEXT("Reroll  %s  (%s)"), Run.GetRerollCost() > 0 ? *FString::FromInt(Run.GetRerollCost()) : TEXT("free"), *Hint(TEXT("R"), TEXT("Y"))), Run.IsShelfEmpty(), [this]() { Reroll(); }, Run.Bolts >= Run.GetRerollCost(), 18, 320, TEXT("Reroll")) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + FString::Printf(TEXT("  (%s)"), *Hint(TEXT("Enter"), TEXT("Timeout"))), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round")) ]
 				+ SVerticalBox::Slot().AutoHeight()[ BuildItems() ]
 			]
 		],
@@ -1975,7 +2106,14 @@ TSharedRef<SWidget> SScrapRoot::BuildLevelUp()
 	}
 	return Frame(TEXT("LEVEL UP"), Line(FString::Printf(TEXT("Level %d.  Pick one.%s"), Run.Level - Run.PendingLevels + 1, Run.PendingLevels > 1 ? *FString::Printf(TEXT("  %d more to go."), Run.PendingLevels - 1) : TEXT("")), 20), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Cards ]
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 24, 0, 0)[ BuildStats(true) ],
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14, 0, 0)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[ MakeButton(FString::Printf(TEXT("Reroll  %d  (%s)"), Run.GetLevelRerollCost(), *Hint(TEXT("R"), TEXT("Y"))), false, [this]() { RerollLevelUp(); }, Run.Bolts >= Run.GetLevelRerollCost(), 18, 290, TEXT("Reroll level")) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(20, 0, 8, 0)[ Picture(TEXT("Stat_Salvage"), 28) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(GetGame()->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), 20, ScrapStyle::Gold) ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14, 0, 0)[ BuildStats(true) ],
 		FString(), SNullWidget::NullWidget, 0.75f, ScrapStyle::Green);
 }
 

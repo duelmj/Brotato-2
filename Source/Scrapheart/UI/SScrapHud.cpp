@@ -143,7 +143,8 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	if (Player->IsFirstPerson() && !bWatch) Hints = FString::Printf(TEXT("%s  auto-fire is %s%s      "), *ScrapKeys::Hint("AutoFire", bPad), bAuto ? TEXT("ON") : TEXT("OFF"),
 		bAuto ? TEXT("") : *FString::Printf(TEXT(", hold %s to fire"), *ScrapKeys::Hint("Fire", bPad)));
 	if (bWatch) Hints = FString::Printf(TEXT("%s IS PLAYING      %s  speed %.0fx      %s  pause and stats"), Game->IsExpertPilot() ? TEXT("EXPERT BOT") : TEXT("GOOD BOT"), bPad ? TEXT("Y") : TEXT("F"), Game->GetWatchSpeed(), *ScrapKeys::Hint("Pause", bPad));
-	else Hints += FString::Printf(TEXT("%s  jump      %s  pause"), *ScrapKeys::Hint("Jump", bPad), *ScrapKeys::Hint("Pause", bPad));
+	else if (Run.GetSpecial()) Hints += FString::Printf(TEXT("Press %s for special      "), *ScrapKeys::Hint("Special", bPad));
+	if (!bWatch) Hints += FString::Printf(TEXT("%s  jump      %s  pause"), *ScrapKeys::Hint("Jump", bPad), *ScrapKeys::Hint("Pause", bPad));
 
 	// The special: a bar that fills with damage, then empties while the effect runs.
 	if (const FScrapSpecialDef* S = Run.GetSpecial())

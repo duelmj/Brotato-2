@@ -679,6 +679,17 @@ void AScrapBot::TickLevelUp()
 		Check(!PC->IsPauseMenuOpen() && PC->IsPaused() && Game->GetPhase() == EScrapPhase::LevelUp, TEXT("and goes back to it"));
 		return;
 	}
+	if (!bRerolledLevelUp)
+	{
+		const int32 Cost = Run->GetLevelRerollCost();
+		Run->Bolts = FMath::Max(Run->Bolts, Cost);
+		const int32 Had = Run->Bolts;
+		Tap(bTour ? EKeys::Gamepad_FaceButton_Top : EKeys::R);
+		if (Run->Bolts == Had) return; // the screen ignores input for a moment
+		bRerolledLevelUp = true;
+		Check(Run->Bolts == Had - Cost && Run->LevelChoices.Num() == 3 && Run->GetLevelRerollCost() > Cost && Game->GetPhase() == EScrapPhase::LevelUp, TEXT("a level up can be rerolled for bolts"));
+		return;
+	}
 	if (Run->LevelChoices.Num() != 3) { Check(false, TEXT("three choices are offered")); return; }
 	int32 Pick = 0;
 	auto Gain = [this](int32 i) { const FScrapStatMod& M = Run->LevelChoices[i].Mod; return WorthOfStat(*Run, M.Stat, M.Amount, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())); };
@@ -717,7 +728,9 @@ void AScrapBot::TickTourShop()
 	if (StepTime < 1.2f) return;
 	StepTime = 0.f;
 	const int32 Round = Game->GetRound();
-	if (Round > 1 && Step > 0 && Step < 20) Step = 20;
+	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
+	auto Stick = [](float Up) { FSlateApplication::Get().ProcessAnalogInputEvent(FAnalogInputEvent(EKeys::Gamepad_RightY, FModifierKeysState(), 0, false, 0, 0, Up)); };
+	if (Round > 1 && Step > 0 && Step < 40) Step = 40;
 	switch (Step++)
 	{
 	case 0:
@@ -758,9 +771,25 @@ void AScrapBot::TickTourShop()
 	}
 	case 10:
 	{
-		const int32 Cost = Run->GetRerollCost(), Had = Run->Bolts;
+		FString What, Number;
+		UI->GetSelected().Split(TEXT(" "), &What, &Number);
+		const int32 Card = FCString::Atoi(*Number) - 1;
+		if (!Run->Offers.IsValidIndex(Card)) { Check(false, TEXT("a card is selected: ") + UI->GetSelected()); break; }
+		const int32 Had = Run->Bolts;
+		const bool bWas = Run->Offers[Card].bLocked;
 		Tap(EKeys::Gamepad_FaceButton_Left);
-		Check(Run->Bolts == Had - Cost, TEXT("X rerolls"));
+		Check(Run->Offers[Card].bLocked != bWas && Run->Bolts == Had, TEXT("X locks the card you are on"));
+		Tap(EKeys::Gamepad_FaceButton_Left);
+		Check(Run->Offers[Card].bLocked == bWas, TEXT("and unlocks it"));
+		Tap(EKeys::Gamepad_FaceButton_Left);
+		break;
+	}
+	case 11: Shot(TEXT("shop01_locked_pad")); break;
+	case 12:
+	{
+		const int32 Cost = Run->GetRerollCost(), Had = Run->Bolts;
+		Tap(EKeys::Gamepad_FaceButton_Top);
+		Check(Run->Bolts == Had - Cost, TEXT("Y rerolls"));
 		const TArray<FScrapOffer> Shelf = Run->Offers;
 		Tap(EKeys::Escape);
 		Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses the shop"));
@@ -768,7 +797,67 @@ void AScrapBot::TickTourShop()
 		Check(!PC->IsPauseMenuOpen() && !PC->IsPaused() && Game->GetPhase() == EScrapPhase::Shop && Run->Offers.Num() == Shelf.Num() && Run->Offers[0].Id == Shelf[0].Id, TEXT("and the shop is the same after"));
 		break;
 	}
-	case 11: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
+	case 13: Tap(EKeys::Gamepad_DPad_Up); break; // Escape was the keyboard, so this push only shows where you are
+	case 14: if (UI->GetSelected().StartsWith(TEXT("Lock"))) Tap(EKeys::Gamepad_DPad_Up); break;
+	case 15:
+	case 16:
+	{
+		// The first time there is more to buy, the second time everything else is too dear.
+		const int32 Card = FCString::Atoi(*UI->GetSelected().RightChop(4)) - 1, Num = Run->Offers.Num();
+		if (!UI->GetSelected().StartsWith(TEXT("Buy")) || !Run->Offers.IsValidIndex(Card)) { Check(false, TEXT("Buy is selected: ") + UI->GetSelected()); break; }
+		const bool bLast = Step == 17;
+		if (bLast)
+		{
+			for (int32 i = 0; i < Num; ++i) if (i != Card) Run->Offers[i].Price = 9999;
+			Run->Bolts = Run->Offers[Card].Price + Run->GetRerollCost();
+		}
+		FString Want = TEXT("Reroll");
+		if (!bLast) for (int32 i = 1; i < Num; ++i) if (const int32 Next = (Card + i) % Num; !Run->Offers[Next].bSold) { Want = FString::Printf(TEXT("Buy %d"), Next + 1); break; }
+		Tap(EKeys::Gamepad_FaceButton_Bottom);
+		Check(Run->Offers[Card].bSold && UI->GetSelected() == Want, FString::Printf(TEXT("after buying, the selection goes to %s (%s)"), *Want, *UI->GetSelected()));
+		break;
+	}
+	case 17:
+	{
+		int32 Given = 0;
+		for (const FScrapItemDef& I : UScrapBalance::Get().Items)
+		{
+			if (I.bUpgrade || !I.Map.IsNone() || I.bNeedsChicken || I.Perk == EScrapPerk::StartHurt || Given >= 14) continue;
+			FScrapOffer O;
+			O.Id = I.Id; O.Tier = I.Tier;
+			for (int32 n = Given++ < 2 ? 0 : 1; n < 2; ++n) Run->Grant(O);
+		}
+		UI->ShowNotice(FString());
+		break;
+	}
+	case 18: Stick(-1.f); break;
+	case 19: Stick(0.f); Check(UI->GetItemScroll() > 20.f, FString::Printf(TEXT("the right stick scrolls the items (%.0f)"), UI->GetItemScroll())); Shot(TEXT("shop01_items")); break;
+	case 20:
+	{
+		// An empty spot in the corner. The game behind the menu gets the keys, until the menu takes them back.
+		FSlateApplication& App = FSlateApplication::Get();
+		const FVector2D At = FVector2D(UI->GetCachedGeometry().LocalToAbsolute(FVector2D(12, UI->GetCachedGeometry().GetLocalSize().Y - 12)));
+		App.ProcessMouseMoveEvent(FPointerEvent(0, At, At - FVector2D(3, 3), {}, EKeys::Invalid, 0, FModifierKeysState()));
+		App.ProcessMouseButtonDownEvent(nullptr, FPointerEvent(0, At, At, { EKeys::LeftMouseButton }, EKeys::LeftMouseButton, 0, FModifierKeysState()));
+		App.ProcessMouseButtonUpEvent(FPointerEvent(0, At, At, {}, EKeys::LeftMouseButton, 0, FModifierKeysState()));
+		Check(App.GetUserFocusedWidget(0) != UI, TEXT("a click on an empty spot takes the keys from the menu"));
+		break;
+	}
+	case 21: Check(FSlateApplication::Get().GetUserFocusedWidget(0) == UI, TEXT("and the menu takes them back")); Tap(EKeys::Gamepad_DPad_Up); break; // this push only shows where you are
+	case 22:
+	{
+		const FString Before = UI->GetSelected();
+		Tap(EKeys::Gamepad_DPad_Left);
+		Check(PC->IsUsingPad() && !Before.IsEmpty() && UI->GetSelected() != Before, TEXT("so the controller still works after that click"));
+		break;
+	}
+	case 23: Check(Click(TEXT("Items")) && UI->GetPage() == EScrapPage::Items, TEXT("a click on the items opens the big list")); break;
+	case 24: Shot(TEXT("shop01_all_items")); break;
+	case 25: Tap(EKeys::Gamepad_FaceButton_Right); Check(UI->GetPage() == EScrapPage::None && Game->GetPhase() == EScrapPhase::Shop && UI->GetSelected() == TEXT("Items"), TEXT("B goes back to the shop")); break;
+	case 26: break; // a screen ignores presses for its first moment
+	case 27: Tap(EKeys::Gamepad_FaceButton_Right); Check(UI->GetPage() == EScrapPage::Items, TEXT("B opens the items too")); break;
+	case 28: Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && !PC->IsPauseMenuOpen(), TEXT("Escape closes them")); break;
+	case 29: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
 	// fall through
 	default:
 	{
@@ -886,9 +975,9 @@ bool AScrapBot::PlayPauseMenu()
 	// With a controller, up from the first button is the last one. A few frames apart, as the menu has to be drawn in between.
 	case 12: if (bTour && !PC->IsUsingPad()) Tap(EKeys::Gamepad_DPad_Up); break; // this push only shows where you are
 	case 14: if (bTour) { Check(UI->GetSelected().IsEmpty() || UI->GetSelected() == TEXT("Resume"), TEXT("the pause menu starts on Resume")); Tap(EKeys::Gamepad_DPad_Up); } break;
-	case 16: if (bTour) { Check(UI->GetSelected() == TEXT("Quit game"), TEXT("up from the top goes to the bottom")); Tap(EKeys::Gamepad_DPad_Down); } break;
+	case 16: if (bTour) { Check(UI->GetSelected() == TEXT("Quit game"), FString::Printf(TEXT("up from the top goes to the bottom (%s, controller %d)"), *UI->GetSelected(), PC->IsUsingPad())); Tap(EKeys::Gamepad_DPad_Down); } break;
 	case 18: if (bTour) Check(UI->GetSelected() == TEXT("Resume"), TEXT("down from the bottom goes back to the top")); break;
-	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
+	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Check(!UI->FindButton(TEXT("Items")), TEXT("the items are only a button in the shop")); Shot(TEXT("05_pause")); break;
 	case 22: if (bTour) Check(Click(TEXT("Help")) && UI->GetPage() == EScrapPage::Help, TEXT("Help opens from the pause menu")); break;
 	case 24: if (bTour) Shot(TEXT("09_help_weapons")); break;
 	case 26: if (bTour) Check(Click(TEXT("Items")), TEXT("Help shows items")); break;

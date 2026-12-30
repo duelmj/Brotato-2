@@ -236,6 +236,34 @@ void UScrapRun::RollLevelChoices(bool bEndless)
 	}
 }
 
+int32 UScrapRun::GetLevelRerollCost() const
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	return B.RerollBaseCost + B.RerollCostStep * LevelRerolls + (FMath::Max(1, FightRound) - 1);
+}
+
+bool UScrapRun::TryLevelReroll(bool bEndless)
+{
+	const int32 Cost = GetLevelRerollCost();
+	if (PendingLevels <= 0 || Bolts < Cost) return false;
+	PayReroll(Cost);
+	++LevelRerolls;
+	Tell(TEXT("level_reroll"), FString::Printf(TEXT("\"cost\":%d"), Cost));
+	RollLevelChoices(bEndless);
+	return true;
+}
+
+/** What every reroll that costs bolts does, wherever it is. */
+void UScrapRun::PayReroll(int32 Cost)
+{
+	Bolts -= Cost;
+	Count("Rerolls");
+	Count("BoltsSpent", Cost);
+	if (Cost <= 0) return;
+	++RunRerolls;
+	RerollBonus = FMath::Min(60.f, RerollBonus + GetPerk(EScrapPerk::RerollPower));
+}
+
 bool UScrapRun::PickLevelChoice(int32 Index)
 {
 	if (PendingLevels <= 0 || !LevelChoices.IsValidIndex(Index)) return false;
@@ -446,10 +474,8 @@ bool UScrapRun::TryReroll()
 {
 	const int32 Cost = GetRerollCost();
 	if (Bolts < Cost) return false;
-	Bolts -= Cost;
-	Count("Rerolls");
-	Count("BoltsSpent", Cost);
-	if (Cost > 0) { ++RerollsThisShop; ++RunRerolls; RerollBonus = FMath::Min(60.f, RerollBonus + GetPerk(EScrapPerk::RerollPower)); }
+	PayReroll(Cost);
+	if (Cost > 0) ++RerollsThisShop;
 	else if (!IsShelfEmpty()) --FreeRerolls;
 	Tell(TEXT("reroll"), FString::Printf(TEXT("\"cost\":%d"), Cost));
 	RollOffers();
@@ -629,6 +655,17 @@ int32 UScrapRun::FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) cons
 	for (int32 i = 0; i < Weapons.Num(); ++i)
 		if (i != Ignore && Weapons[i] == Weapon) return i;
 	return INDEX_NONE;
+}
+
+bool UScrapRun::CanBuy(int32 OfferIndex) const
+{
+	if (!Offers.IsValidIndex(OfferIndex) || Offers[OfferIndex].bSold || Bolts < Offers[OfferIndex].Price) return false;
+	const FScrapOffer& O = Offers[OfferIndex];
+	if (O.Kind == EScrapOfferKind::Special) return Special.IsNone();
+	if (O.Kind != EScrapOfferKind::Weapon || Weapons.Num() < GetMaxWeapons()) return true;
+	const FScrapWeaponDef* W = UScrapBalance::Get().FindWeapon(O.Id);
+	const FScrapOwnedWeapon New{ O.Id, W ? FMath::Max(O.Tier, W->MinTier) : O.Tier };
+	return New.Tier < MaxTier && FindPartner(New, INDEX_NONE) != INDEX_NONE;
 }
 
 EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)

@@ -307,9 +307,11 @@ void AScrapGameMode::SpawnDataCenter()
 void AScrapGameMode::StartLevelUps()
 {
 	if (Phase == EScrapPhase::Combat) TimeBeforeLevelUp = PhaseTime;
-	Run->RollLevelChoices(bEndless || Round >= GetRoundCount());
+	Run->OpenLevelUps(bEndless || Round >= GetRoundCount());
 	SetPhase(EScrapPhase::LevelUp);
 }
+
+bool AScrapGameMode::RerollLevelUp() { return Phase == EScrapPhase::LevelUp && Run->TryLevelReroll(bEndless || Round >= GetRoundCount()); }
 
 void AScrapGameMode::PickLevelUp(int32 Index)
 {

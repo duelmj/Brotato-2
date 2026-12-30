@@ -10,7 +10,7 @@ class SBox;
 class SScrollBox;
 
 /** A screen opened on top of the main menu or the pause menu. */
-enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys, ContinueWarning, Maps };
+enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, Help, CheatWarning, Give, Achievements, Keys, ContinueWarning, Maps, Items };
 
 /** The whole interface: the HUD, plus whichever full screen the current phase needs. */
 class SScrapRoot : public SCompoundWidget
@@ -28,6 +28,9 @@ public:
 	int32 GetHelpTab() const { return HelpTab; }
 	int32 GetGuidePage() const { return GuideTab; }
 	float GetScroll() const;
+	/** How far down the items list in the shop is. */
+	float GetItemScroll() const;
+	void SetItemScroll(float To);
 	void ClosePage() { bGoingBack = true; OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); bGoingBack = false; }
 	EScrapPage GetPage() const { return Page; }
 	static FString PictureOfItem(const FScrapItemDef& Item);
@@ -98,7 +101,9 @@ private:
 	TSharedRef<SWidget> BuildCard(int32 Index);
 	TSharedRef<SWidget> BuildStats(bool bTwoColumns) const;
 	TSharedRef<SWidget> BuildGuns();
-	TSharedRef<SWidget> BuildItems() const;
+	TSharedRef<SWidget> BuildItems();
+	/** Every item you own on a card, opened from the shop. */
+	TSharedRef<SWidget> BuildOwned();
 	TSharedRef<SWidget> BuildEnd(bool bWon);
 	TSharedRef<SWidget> MakeButton(const FString& Label, bool bPrimary, TFunction<void()> Action, bool bEnabled = true, int32 FontSize = 20, float Width = 320.f, const FString& TestName = FString()) const;
 	TSharedRef<SWidget> Dim(TSharedRef<SWidget> Content, float Opacity) const;
@@ -106,6 +111,10 @@ private:
 
 	void Buy(int32 Index);
 	void Reroll();
+	void RerollLevelUp();
+	/** Locks or unlocks the card the controller is on. */
+	void LockSelected();
+	void ToggleLock(int32 Index);
 	void CombineFirst();
 	void PickCharacter(int32 Offset);
 	void ChooseCharacter(FName Id);
@@ -155,6 +164,7 @@ private:
 	FString GiveNotice;
 	TArray<FString> GiveNames; // the buttons in reading order, for a controller
 	TSharedPtr<SScrollBox> HelpList;
+	TSharedPtr<SScrollBox> ItemList; // the one in the shop
 	FString Notice;
 	mutable TMap<FString, TWeakPtr<SWidget>> Buttons;
 	mutable TMap<FString, TFunction<void()>> Presses;

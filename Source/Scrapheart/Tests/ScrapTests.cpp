@@ -323,6 +323,27 @@ bool FScrapLevelTest::RunTest(const FString&)
 		}
 		TestEqual("All different", Seen.Num(), 3);
 	}
+	// Rerolls are priced like the shop's, and free ones do not work here.
+	FScrapOffer Card;
+	Card.Id = "LoyaltyCard";
+	Run->Grant(Card);
+	Run->OpenLevelUps(false);
+	Run->OpenShop(1);
+	TestEqual("The shop has a free reroll", Run->GetRerollCost(), 0);
+	const int32 Cost = Run->GetLevelRerollCost();
+	TestTrue("A level up reroll costs bolts", Cost > 0);
+	Run->Bolts = Cost - 1;
+	TestFalse("Not without enough bolts", Run->TryLevelReroll(false));
+	Run->Bolts = 100;
+	TestTrue("It can be paid for", Run->TryLevelReroll(false) && Run->Bolts == 100 - Cost && Run->LevelChoices.Num() == 3 && Run->PendingLevels == 1);
+	TestEqual("The next one costs more", Run->GetLevelRerollCost(), Cost + UScrapBalance::Get().RerollCostStep);
+	TestEqual("The shop's free one is still there", Run->GetRerollCost(), 0);
+	TestEqual("It counts as a paid reroll", Run->RunRerolls, 1);
+	Run->TryReroll();
+	TestEqual("Without it, the shop asks the same first price", Run->GetRerollCost(), Cost);
+	Run->OpenLevelUps(false);
+	TestEqual("The next visit starts at the first price", Run->GetLevelRerollCost(), Cost);
+
 	const FScrapStatMod Mod = Run->LevelChoices[1].Mod;
 	const float Before = Run->GetStat(Mod.Stat);
 	TestTrue("It can be picked", Run->PickLevelChoice(1));

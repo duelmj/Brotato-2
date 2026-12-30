@@ -30,6 +30,8 @@ public:
 	bool IsUsingPad() const { return bUsingPad; }
 	void SetUsingPad(bool bPad);
 	void ApplySettings();
+	/** True during a fight, when no menu is open. */
+	bool CanAct() const;
 	/** Uses the current key choices. */
 	void ApplyKeys();
 	TSharedPtr<SScrapRoot> GetInterface() const { return Root; }
@@ -45,7 +47,6 @@ private:
 	void OnPausePressed();
 	void UpdateInputMode();
 	void UpdateRenderScale();
-	bool CanAct() const;
 	/** False while a bot plays. */
 	bool CanPlay() const;
 	AScrapPlayer* GetScrapPlayer() const;

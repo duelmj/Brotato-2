@@ -168,6 +168,7 @@ protected:
 	bool bTourEnd = false;
 	bool bEndless = false; // win, then carry on
 	bool bNever = false; // the never ending mode
+	bool bRerolledLevelUp = false;
 	bool bPausedLevelUp = false;
 	float PadDoneAt = 0.f;
 	int32 HelpFrames = 0;

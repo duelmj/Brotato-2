@@ -77,6 +77,11 @@ public:
 	float GetXPNeeded() const;
 	/** Puts three different buffs on offer. */
 	void RollLevelChoices(bool bEndless);
+	/** Starts a visit to the level up screen, where rerolls begin at the lowest price again. */
+	void OpenLevelUps(bool bEndless) { LevelRerolls = 0; RollLevelChoices(bEndless); }
+	/** Priced like the shop's, but free rerolls are only for the shop. */
+	int32 GetLevelRerollCost() const;
+	bool TryLevelReroll(bool bEndless);
 	/** Mystery boxes: picks the item inside, then either keeps it or turns it into bolts. */
 	bool RollLoot(int32 Round);
 	bool TakeLoot(bool bKeep);
@@ -113,6 +118,8 @@ public:
 	int32 GetRerollCost() const;
 	bool TryReroll();
 	EScrapBuyResult TryBuy(int32 OfferIndex);
+	/** Whether TryBuy would work: enough bolts, and room for it. */
+	bool CanBuy(int32 OfferIndex) const;
 	/** Hands over what a card shows, without paying. Forced, it swaps out the weakest weapon or the current special when there is no room. */
 	EScrapBuyResult Grant(const FScrapOffer& Offer, bool bForce = false);
 	/** Percent more often that cards raising this stat turn up. */
@@ -184,6 +191,8 @@ private:
 	mutable bool bSetsOld = true;
 	float Perks[static_cast<int32>(EScrapPerk::Count)] = {};
 	int32 FreeRerolls = 0;
+	int32 LevelRerolls = 0; // on this visit to the level up screen
+	void PayReroll(int32 Cost);
 	float RerollBonus = 0.f; // % damage until the end of the next round
 	int32 KillsTowardsHP = 0;
 	void RollOffers();
