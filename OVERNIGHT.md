@@ -22,9 +22,11 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - [x] 3. Mystery box: Y recycles the item you receive.
 
 ### Phase 2: stats and ability
-- [ ] 4. Show clearly when a stat is capped (e.g. Harvest at 100%) and warn on shop items that would add more of it.
-- [ ] 5. Make the stats list scrollable, with a Brotato-style tooltip explaining each stat.
+- [x] 4. Show clearly when a stat is capped (e.g. Harvest at 100%) and warn on shop items that would add more of it.
+- [x] 5. Make the stats list scrollable, with a Brotato-style tooltip explaining each stat.
 - [-] 6. SKIPPED, the owner said so on 2026-12-30: leave the charge from damage as it is. (Was: Abilities charge over 50 seconds of round time, not from damage. Limit: one use per round. Charge carries over between rounds, so short rounds don't make abilities unusable.)
+
+- [x] 5b. (asked while working) Clanker screen: the map is a row with all 3 maps as buttons, like the other settings.
 
 ### Phase 3: UI
 - [ ] 7. Salvage shop: show the Kick Me Sign "start next round with 1 HP" warning as white text on bright red with a light pulse.
@@ -35,7 +37,7 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - [ ] 12. Make all character and item text fit its container. Check the longest names and descriptions.
 
 ### Phase 4: extras
-- [ ] 13. Add the achievement "My Cock Is Best", unlocked by buying the Golden Cock.
+- [ ] 13. Add the achievement "My Cock Is Best", unlocked by buying the Golden Cock. (The owner confirmed: exactly My Cock Is Best, no comma in the name.)
 - [ ] 14. Add audio settings: separate volume and on/off for music and sound effects, saved between sessions.
 
 ### Phase 5: balance (only after everything above)
@@ -54,3 +56,5 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 
 - The owner agreed to: most bot games on Soldier, abilities as they are and Big Chungus; limit the Overflow Valve + Heart-Shaped Engine combo but keep both items worth buying alone; a check that measures text, shrink or wrap before rewording; M on the keyboard changes the map, like X.
 - Phase 1 done and tested in the tour (all checks pass). Choices: a controller now outlines the whole shop card; a card you cannot afford can also be selected, so X can lock it. The mouse still clicks the lock. M on the keyboard changes the map. Take it and Recycle show (A) and (Y).
+- Items 4, 5 and 5b were built together, as they share the stats panel and screen code. Tested with the short tour and the rule checks. Caps shown: Harvest, Life Steal, Crit Chance and Enemies explode at 100, Dodge at 60, Speed at +90, Enemy Damage at -75. The list shows the part that counts with a MAX badge; the explanation shows the full number. Warnings are on shop cards, level ups and mystery boxes, also when only a part would count ("Only +5% Dodge would count"). With a controller, go to the stats with the d-pad; the right stick scrolls them while you are on one, otherwise it scrolls the items as before.
+- New: `Tools/Test.ps1 -Only quick` is the tour up to the end of the first shop (1 minute instead of 3).

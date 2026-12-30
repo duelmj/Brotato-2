@@ -31,6 +31,9 @@ public:
 	/** How far down the items list in the shop is. */
 	float GetItemScroll() const;
 	void SetItemScroll(float To);
+	float GetStatScroll() const;
+	/** The stat being explained, such as Stat Luck. */
+	const FString& GetTip() const { return TipFor; }
 	void ClosePage() { bGoingBack = true; OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); bGoingBack = false; }
 	EScrapPage GetPage() const { return Page; }
 	static FString PictureOfItem(const FScrapItemDef& Item);
@@ -99,7 +102,17 @@ private:
 	void PickLevelUp(int32 Index);
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);
-	TSharedRef<SWidget> BuildStats(bool bTwoColumns) const;
+	/** Every stat in a list that scrolls. Pointing at one, or going to it with a controller, explains it. */
+	TSharedRef<SWidget> BuildStats(float Wide, float Tall);
+	/** Shows what the stat under the mouse or the selection does, next to the list. */
+	void UpdateTip(const FGeometry& Geometry);
+	static bool IsStatRow(const FString& Name) { return Name.StartsWith(TEXT("Stat ")); }
+	/** Lists scroll, so a row can be out of sight. */
+	bool IsRowVisible(const FString& Name) const;
+	TSharedPtr<SScrollBox> StatList;
+	TSharedPtr<SBox> Tip;
+	FString TipFor;
+	FVector2D TipAt = FVector2D::ZeroVector;
 	TSharedRef<SWidget> BuildGuns();
 	TSharedRef<SWidget> BuildItems();
 	/** Every item you own on a card, opened from the shop. */

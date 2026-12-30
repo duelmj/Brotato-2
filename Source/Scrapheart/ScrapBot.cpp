@@ -645,8 +645,13 @@ void AScrapBot::TickMenus()
 	}
 	case 45: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
 	case 46: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
-	case 47: Shot(TEXT("04_difficulty")); break;
-	case 48: Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
+	case 47:
+		Shot(TEXT("04_difficulty"));
+		Check(Click(TEXT("Map ") + UScrapBalance::Get().Maps[(FMath::Max(0, StartMap) + 1) % 3].DisplayName) && Game->GetMapIndex() == (FMath::Max(0, StartMap) + 1) % 3 && UI->GetPage() == EScrapPage::Characters, TEXT("a map can be clicked on the clanker screen"));
+		break;
+	case 48:
+		Check(Click(TEXT("Map ") + UScrapBalance::Get().Maps[FMath::Max(0, StartMap)].DisplayName) && Game->GetMapIndex() == FMath::Max(0, StartMap), TEXT("and changed back"));
+		Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
 	case 49: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
 	// Left and right with a controller follow the rows on the screen, also across a wide gap.
 	case 50: Click(TEXT("First person")); break;
@@ -869,7 +874,38 @@ void AScrapBot::TickTourShop()
 	case 26: break; // a screen ignores presses for its first moment
 	case 27: Tap(EKeys::Gamepad_FaceButton_Right); Check(UI->GetPage() == EScrapPage::Items, TEXT("B opens the items too")); break;
 	case 28: Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && !PC->IsPauseMenuOpen(), TEXT("Escape closes them")); break;
-	case 29: Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
+	// A stat at its max, a card with more of it, and the stats list.
+	case 29:
+	{
+		Run->AddStat(EScrapStat::Harvest, 100.f);
+		FScrapOffer& O = Run->Offers[1];
+		O = FScrapOffer();
+		O.Id = "UpHarvest"; O.Tier = 2; O.Price = 25;
+		UI->ShowNotice(FString());
+		Tap(EKeys::Gamepad_DPad_Up); // only shows where you are
+		break;
+	}
+	case 30:
+		for (int32 i = 0; i < 4 && !UI->GetSelected().StartsWith(TEXT("Stat ")); ++i) Tap(UI->GetSelected().StartsWith(TEXT("Buy")) ? EKeys::Gamepad_DPad_Down : EKeys::Gamepad_DPad_Left);
+		Check(UI->GetSelected().StartsWith(TEXT("Stat ")), TEXT("a controller gets to the stats: ") + UI->GetSelected());
+		for (int32 i = 0; i < 25 && UI->GetSelected() != TEXT("Stat Harvest"); ++i) Tap(EKeys::Gamepad_DPad_Down);
+		break;
+	case 31:
+		Check(UI->GetTip() == TEXT("Stat Harvest") && UI->GetStatScroll() > 20.f, FString::Printf(TEXT("the list follows and explains the stat (%s, %.0f)"), *UI->GetTip(), UI->GetStatScroll()));
+		Shot(TEXT("shop01_stats"));
+		break;
+	case 32: // the first move only takes over from the controller, which draws the screen again
+	case 33:
+	{
+		const TSharedPtr<SWidget> Row = UI->FindButton(TEXT("Stat Salvage"));
+		const FVector2D At = FVector2D(Row->GetCachedGeometry().LocalToAbsolute(Row->GetCachedGeometry().GetLocalSize() * 0.5f));
+		for (int32 i = 0; i < 6; ++i) FSlateApplication::Get().ProcessMouseMoveEvent(FPointerEvent(0, At + FVector2D(i % 2 * 4, 0), At + FVector2D((i + 1) % 2 * 4, 0), {}, EKeys::Invalid, 0, FModifierKeysState()));
+		break;
+	}
+	case 34: Check(!PC->IsUsingPad() && UI->GetTip() == TEXT("Stat Salvage"), TEXT("pointing at a stat explains it: ") + UI->GetTip()); break;
+	case 35:
+		if (FParse::Param(FCommandLine::Get(), TEXT("ScrapBotQuick"))) { Finish(TEXT("QUICK TOUR DONE")); return; }
+		Check(Click(TEXT("Next round")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == Round + 1, TEXT("the next round starts")); // then jump ahead
 	// fall through
 	default:
 	{

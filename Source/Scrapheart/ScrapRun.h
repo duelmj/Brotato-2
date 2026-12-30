@@ -14,6 +14,8 @@ class SCRAPHEART_API UScrapRun : public UObject
 
 public:
 	static constexpr int32 MaxTier = 4;
+	static constexpr float MaxSpeedScale = 1.9f;
+	static constexpr int32 MaxLeechPerSecond = 4; // health from life steal
 
 	void StartRun(int32 Seed, FName CharacterId = NAME_None);
 	const FScrapCharacterDef& GetCharacter() const;
@@ -55,6 +57,12 @@ public:
 	float GetEnemyDamageMultiplier() const;
 	/** True when this much of a stat is a good thing. */
 	static bool IsGood(EScrapStat Stat, float Amount) { return Stat == EScrapStat::EnemyDamage ? Amount < 0.f : Amount > 0.f; }
+	/** Where more of a stat stops helping, if it ever does. */
+	static TOptional<float> GetStatCap(EScrapStat Stat);
+	bool IsCapped(EScrapStat Stat) const;
+	/** What part of an item or a level up would be wasted, or nothing. */
+	FString CapWarning(const TArray<FScrapStatMod>& Mods, float Scale = 1.f) const;
+	FString CapWarning(const FScrapItemDef& Item, int32 Tier) const;
 	int32 GetMaxWeapons() const;
 	/** Damage of the explosion some clankers answer a hit with, or 0. */
 	float GetHurtBlast() const;

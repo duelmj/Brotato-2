@@ -177,6 +177,15 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	TestEqual("Everyone harvests a share of what is left", Run->GetHarvestPart(), B.BaseHarvest / 100.f, 0.001f);
 	Run->AddStat(EScrapStat::Harvest, 500.f);
 	TestEqual("But never more than all of it", Run->GetHarvestPart(), 1.f);
+	TestTrue("Which counts as its max", Run->IsCapped(EScrapStat::Harvest));
+	TestTrue("And more of it is a waste", Run->CapWarning({ { EScrapStat::Harvest, 5.f } }).Contains(TEXT("already at its max")));
+	TestTrue("But not less of it", Run->CapWarning({ { EScrapStat::Harvest, -5.f } }).IsEmpty());
+	Run->AddStat(EScrapStat::Dodge, B.MaxDodge - 5.f - Run->GetStat(EScrapStat::Dodge));
+	TestTrue("Below the max nothing is wasted", Run->CapWarning({ { EScrapStat::Dodge, 5.f } }).IsEmpty() && !Run->IsCapped(EScrapStat::Dodge));
+	TestTrue("Going over it wastes a part", Run->CapWarning({ { EScrapStat::Dodge, 9.f } }).Contains(TEXT("Only +5%")));
+	Run->AddStat(EScrapStat::EnemyDamage, -200.f);
+	TestTrue("Enemy damage is capped from below", Run->IsCapped(EScrapStat::EnemyDamage) && !Run->CapWarning({ { EScrapStat::EnemyDamage, -5.f } }).IsEmpty());
+	TestTrue("Damage has no max", !UScrapRun::GetStatCap(EScrapStat::Damage).IsSet());
 	Run->AddStat(EScrapStat::Harvest, -900.f);
 	TestEqual("Or less than nothing", Run->GetHarvestPart(), 0.f);
 

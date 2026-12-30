@@ -1,5 +1,6 @@
 # Runs every check and prints a short report. Build first.
 #   tour  real graphics: clicks through every menu, then visits rounds 1, 5, 9, 13, 17 and 20 and takes screenshots. After round 1 it uses the hardest difficulty
+#   quick  only with -Only: the tour up to the end of the first shop, for a fast look at a screen
 #   helltour, nuketour  the same tour on the two other maps
 #   play  a normal run from round 1, no graphics
 #   lose  stands still, no graphics
@@ -13,6 +14,7 @@ param([string]$Only = '')  # one or more names, such as -Only "tour,logic"
 . "$PSScriptRoot\Run.ps1"
 $runs = [ordered]@{
 	tour  = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
+	quick = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotTour -ScrapBotQuick -ScrapBotSpeed=4 -ExecCmds="DisableAllScreenMessages"'
 	helltour = '-game -RenderOffscreen -windowed -ResX=1600 -ResY=900 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ScrapBotMap=Hellforge -ExecCmds="DisableAllScreenMessages"'
 	nuketour = '-game -RenderOffscreen -windowed -ResX=1600 -ResY=900 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ScrapBotMap=Reactor -ExecCmds="DisableAllScreenMessages"'
 	play  = "$headless -ScrapBot"
@@ -26,6 +28,7 @@ $runs = [ordered]@{
 	watch = "$headless -ScrapBot -ScrapBotWatch"
 	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
 }
+if (-not $Only) { $runs.Remove('quick') }
 if ($Only) { foreach ($n in @($runs.Keys)) { if ($Only.Split(',') -notcontains $n) { $runs.Remove($n) } } }
 # The tour checks that settings start from their normal values.
 Get-ChildItem "$root\Saved\SaveGames\ScrapheartBot*.sav" -ErrorAction SilentlyContinue | Remove-Item

@@ -1,7 +1,7 @@
 #include "ScrapRun.h"
 #include "ScrapBalance.h"
 
-namespace { constexpr int32 MaxLeechPerSecond = 4; }
+
 
 void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 {
@@ -173,7 +173,7 @@ float UScrapRun::GetMaxHP() const { return FMath::Max(1.f, GetStat(EScrapStat::M
 float UScrapRun::GetMoveSpeed() const
 {
 	const float Boost = IsSpecialActive(EScrapSpecial::Speed) ? 1.f + GetSpecial()->Power / 100.f : 1.f;
-	return UScrapBalance::Get().BaseMoveSpeed * FMath::Clamp(1.f + GetStat(EScrapStat::Speed) / 100.f, 0.4f, 1.9f) * Boost;
+	return UScrapBalance::Get().BaseMoveSpeed * FMath::Clamp(1.f + GetStat(EScrapStat::Speed) / 100.f, 0.4f, MaxSpeedScale) * Boost;
 }
 float UScrapRun::GetPickupRadius() const { return UScrapBalance::Get().PickupRadius * FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Magnet) / 100.f); }
 float UScrapRun::GetDamageMultiplier() const
@@ -783,6 +783,54 @@ bool UScrapRun::SellWeapon(int32 WeaponIndex)
 	Bolts += GetSellValue(WeaponIndex);
 	Weapons.RemoveAt(WeaponIndex);
 	return true;
+}
+
+TOptional<float> UScrapRun::GetStatCap(EScrapStat Stat)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	switch (Stat)
+	{
+	case EScrapStat::Harvest:
+	case EScrapStat::LifeSteal:
+	case EScrapStat::CritChance:
+	case EScrapStat::Volatile: return 100.f;
+	case EScrapStat::Dodge: return B.MaxDodge;
+	case EScrapStat::Speed: return (MaxSpeedScale - 1.f) * 100.f;
+	case EScrapStat::EnemyDamage: return (B.EnemyDamageFloor - 1.f) * 100.f; // lower is better
+	default: return TOptional<float>();
+	}
+}
+
+bool UScrapRun::IsCapped(EScrapStat Stat) const
+{
+	const TOptional<float> Cap = GetStatCap(Stat);
+	return Cap && (IsGood(Stat, 1.f) ? GetStat(Stat) >= *Cap : GetStat(Stat) <= *Cap);
+}
+
+FString UScrapRun::CapWarning(const TArray<FScrapStatMod>& Mods, float Scale) const
+{
+	FString Out;
+	for (const FScrapStatMod& M : Mods)
+	{
+		const TOptional<float> Cap = GetStatCap(M.Stat);
+		if (!Cap || !IsGood(M.Stat, M.Amount)) continue;
+		FString Name = StatName(M.Stat);
+		Name.RemoveFromStart(TEXT("% "));
+		const float Adds = FMath::RoundToFloat(M.Amount * Scale), Room = *Cap - GetStat(M.Stat);
+		if (IsCapped(M.Stat)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Name + TEXT(" is already at its max");
+		else if (FMath::Abs(Adds) > FMath::Abs(Room) + 0.5f) Out += FString::Printf(TEXT("%sOnly %+.0f%% %s would count"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), Room, *Name);
+	}
+	return Out;
+}
+
+FString UScrapRun::CapWarning(const FScrapItemDef& Item, int32 Tier) const
+{
+	FString Out = CapWarning(Item.Mods, UpgradeScale(Item, Tier));
+	for (const TArray<FScrapStatMod>* Mods : { &Item.RoundMods, &Item.ForMods, &Item.FromMods })
+		if (const FString More = CapWarning(*Mods); !More.IsEmpty() && !Out.Contains(More)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + More;
+	if (Item.IsLucky() && IsCapped(Item.LuckStat))
+		if (const FString More = CapWarning({ { Item.LuckStat, IsGood(Item.LuckStat, 1.f) ? 1.f : -1.f } }); !Out.Contains(More)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + More;
+	return Out;
 }
 
 FString UScrapRun::StatName(EScrapStat Stat)
