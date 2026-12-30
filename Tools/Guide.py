@@ -81,7 +81,7 @@ def effects(runs):
 
 
 # These pay in bolts, luck or slow growth, which a short fight cannot show.
-SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt FridgeMagnet TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest".split())
+SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest".split())
 def slow(i): return i in SLOW or "LuckStat=" in ITEMS[i]
 
 

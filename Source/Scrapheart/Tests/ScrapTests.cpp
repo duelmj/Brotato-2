@@ -457,7 +457,7 @@ bool FScrapSoldierTest::RunTest(const FString&)
 {
 	UScrapRun* Run = NewObject<UScrapRun>();
 	Run->StartRun(1, "Soldier");
-	TestEqual("60% more damage", Run->GetStat(EScrapStat::Damage), 60.f);
+	TestEqual("80% more damage", Run->GetStat(EScrapStat::Damage), 80.f);
 	TestEqual("60% more attack speed", Run->GetStat(EScrapStat::AttackSpeed), 60.f);
 	TestEqual("10% more speed", Run->GetStat(EScrapStat::Speed), 10.f);
 	TestEqual("Three times the pickup range", Run->GetPickupRadius(), UScrapBalance::Get().PickupRadius * 3.f, 0.1f);
@@ -480,11 +480,11 @@ bool FScrapChungusTest::RunTest(const FString&)
 	TestEqual("20 more HP", Run->GetMaxHP(), B.BaseMaxHP + 20.f);
 	TestEqual("15 regen, not scaled", Run->GetStat(EScrapStat::Regen), 15.f);
 	TestEqual("10 armor", Run->GetStat(EScrapStat::Armor), 10.f);
-	TestEqual("Explodes for 45", Run->GetHurtBlast(), 45.f, 0.01f);
+	TestEqual("Explodes for 50", Run->GetHurtBlast(), 50.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 20.f);
-	TestEqual("And 4 more for each 1% Damage", Run->GetHurtBlast(), 125.f, 0.01f);
+	TestEqual("And 5 more for each 1% Damage", Run->GetHurtBlast(), 150.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, -80.f);
-	TestEqual("But never fizzles out", Run->GetHurtBlast(), 15.f, 0.01f);
+	TestEqual("But never fizzles out", Run->GetHurtBlast(), 50.f / 3.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 60.f);
 	Run->AddStat(EScrapStat::Explosive, 50.f);
 	TestEqual("Explosive Damage multiplies", Run->GetExplosiveMultiplier(), 1.5f, 0.01f);

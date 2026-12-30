@@ -103,3 +103,14 @@ Tuning 1 (old -> new, why):
 Round B (cal2, 315 games): 86 / 68 / 44 / 14 / 3 %. Soldier 2 of 3 on level 1, Big Chungus 3 of 3 on level 1 and one win each on levels 2 and 3.
 Tuning 2: level 1 enemies HP 0.96->0.94, damage 0.92->0.90. Level 2: 1.3->1.36, 1.36->1.45. Level 3: 2.0->2.15, 2.25->2.5. Level 4: 2.65->2.7, 3.0->3.05. Level 5: 3.15->3.05, 3.5->3.4. Soldier: Max HP 15->18, Armor 5->6, Life Steal 3->4. Bulwark: Armor 5->7. Dukes: Max HP 13->9 (won over 80% of his games).
 Round C: the full 1,575 games the owner asked for (Saved/Playtest/full1.json, seed 9000).
+- Now running: full1.json. Next: python Saved/Temp/cal.py and items.py on it, final small tuning, a short check run, all checks, morning report.
+Round C result (1,575 games): 89 / 64 / 31 / 20 / 11 %. Best Dukes 76%, Hoarder 73%; worst Big Chungus 24% (11 of 15 on level 1), Soldier 7% (4 of 15 on level 1).
+Tuning 3 (old -> new, why):
+- Soldier: Max HP 18->25, Armor 6->8, Life Steal 4->5, Damage 60->80 (far last). Big Chungus: explosion 45->50 (stronger on level 1, matters less later).
+- Hoarder: Salvage 9->7. Dukes: Damage +3->-3 (both far ahead of the rest).
+- Weakest guns up, for every clanker: Rivet Gun damage 10.5->12, Staple Sprayer 3.4->3.8, Arc Welder 7->8.2, Curtain Rod Bow 27->30, Rail Spike 32->35. Strongest hand weapon down: Lava Ladle 24->22.
+- Level 4: enemy HP 2.7->2.95, damage 3.05->3.35. Level 5: 3.05->3.35, 3.4->3.75 (twice as many wins as the target).
+Round D: a check of tuning 3 (Saved/Playtest/chk1.json, plus Soldier and Big Chungus alone in chk2.json).
+Round D (315 + 120 games): 89 / 67 / 32 / 17 / 8 %. Over both runs Soldier won 6 of 15 on level 1, 3 of 15 on level 2, 1 of 15 on level 3; Big Chungus 12, 4 and 0 of 15.
+Tuning 4: Big Chungus explosion per 1% Damage 4->5 (0 of 30 on levels 3 to 5). Level 4: HP 2.95->3.1, damage 3.35->3.5. Level 5: 3.35->3.45, 3.75->3.85. Soldier left alone: he is already far above his Brotato numbers, and the bot is not a fair judge of when to stand still.
+Round E: levels 4 and 5 again (chk3.json) and Big Chungus on levels 1 to 3 (chk4.json), then the full regression (Saved/test_out.txt).
