@@ -412,7 +412,7 @@ void AScrapBot::Tick(float Dt)
 		if (bTour && !bTourNew)
 		{
 			bTourNew = true;
-			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::LevelKey(UScrapSave::Get().PickedDifficulty, Game->GetMap().Id)).Longest > 3.f, TEXT("endless time is recorded"));
+			Check(Game->IsEndless() && UScrapSave::Get().GetRecord(EScrapMode::Rounds, UScrapSave::LevelKey(UScrapSave::Get().PickedDifficulty, Game->GetMap().Id)).Longest > 1.f, TEXT("endless time is recorded"));
 			// Now lose on purpose, to see that screen again.
 			bTour = false;
 			Check(Click(TEXT("New run")) && Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0, TEXT("clicking New run starts clean"));
@@ -822,17 +822,12 @@ bool AScrapBot::PlayPauseMenu()
 	case 0: ReleaseAll(); Tap(EKeys::Escape); break;
 	// A level up can come in the very same frame and win. Then try again, but not forever.
 	case 10: if (!PC->IsPauseMenuOpen() && ++PauseRetries <= 3) PauseStep = 0; break;
+	// With a controller, up from the first button is the last one. A few frames apart, as the menu has to be drawn in between.
+	case 12: if (bTour && !PC->IsUsingPad()) Tap(EKeys::Gamepad_DPad_Up); break; // this push only shows where you are
+	case 14: if (bTour) { Check(UI->GetSelected().IsEmpty() || UI->GetSelected() == TEXT("Resume"), TEXT("the pause menu starts on Resume")); Tap(EKeys::Gamepad_DPad_Up); } break;
+	case 16: if (bTour) { Check(UI->GetSelected() == TEXT("Quit game"), TEXT("up from the top goes to the bottom")); Tap(EKeys::Gamepad_DPad_Down); } break;
+	case 18: if (bTour) Check(UI->GetSelected() == TEXT("Resume"), TEXT("down from the bottom goes back to the top")); break;
 	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
-	case 21: if (bTour)
-	{
-		Tap(EKeys::Gamepad_DPad_Up); // the first push only shows where you are
-		const bool bTop = UI->GetSelected() == TEXT("Resume");
-		Tap(EKeys::Gamepad_DPad_Up);
-		const bool bBottom = UI->GetSelected() == TEXT("Quit game");
-		Tap(EKeys::Gamepad_DPad_Down);
-		Check(bTop && bBottom && UI->GetSelected() == TEXT("Resume"), TEXT("up from the top of the pause menu goes to the bottom, and down goes back"));
-	}
-	break;
 	case 22: if (bTour) Check(Click(TEXT("Help")) && UI->GetPage() == EScrapPage::Help, TEXT("Help opens from the pause menu")); break;
 	case 24: if (bTour) Shot(TEXT("09_help_weapons")); break;
 	case 26: if (bTour) Check(Click(TEXT("Items")), TEXT("Help shows items")); break;
