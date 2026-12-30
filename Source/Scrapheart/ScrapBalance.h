@@ -39,7 +39,7 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Player") float BaseHarvest = 40.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float InvulnerableSeconds = 0.45f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float ArmorHalfPoint = 15.f;
-	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 60.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 70.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") int32 MaxWeapons = 6;
 
 	UPROPERTY(config, EditAnywhere, Category = "View") float ArenaHalfSize = 2200.f;

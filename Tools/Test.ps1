@@ -3,6 +3,7 @@
 #   quick  only with -Only: the tour up to the end of the first shop, for a fast look at a screen
 #   helltour, nuketour  the same tour on the two other maps
 #   play  a normal run from round 1, no graphics
+#   screens  opens every card and the longest screens, and measures whether all text fits
 #   lose  stands still, no graphics
 #   boss  goes into round 20 unarmed and outlasts the clock
 #   endless wins round 20 with help, then plays on until it dies
@@ -19,6 +20,7 @@ $runs = [ordered]@{
 	nuketour = '-game -RenderOffscreen -windowed -ResX=1600 -ResY=900 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ScrapBotMap=Reactor -ExecCmds="DisableAllScreenMessages"'
 	play  = "$headless -ScrapBot"
 	top   = "$headless -ScrapBot -ScrapBotView=top"
+	screens = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotScreens -ExecCmds="DisableAllScreenMessages"'
 	lose  = "$headless -ScrapBot -ScrapBotDie"
 	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
 	endless = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotEndless"

@@ -178,7 +178,7 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	Run->AddStat(EScrapStat::Harvest, 500.f);
 	TestEqual("But never more than all of it", Run->GetHarvestPart(), 1.f);
 	TestTrue("Which counts as its max", Run->IsCapped(EScrapStat::Harvest));
-	TestTrue("And more of it is a waste", Run->CapWarning({ { EScrapStat::Harvest, 5.f } }).Contains(TEXT("already at its max")));
+	TestTrue("And more of it is a waste", Run->CapWarning({ { EScrapStat::Harvest, 5.f } }).Contains(TEXT("is at its max")));
 	TestTrue("But not less of it", Run->CapWarning({ { EScrapStat::Harvest, -5.f } }).IsEmpty());
 	Run->AddStat(EScrapStat::Dodge, B.MaxDodge - 5.f - Run->GetStat(EScrapStat::Dodge));
 	TestTrue("Below the max nothing is wasted", Run->CapWarning({ { EScrapStat::Dodge, 5.f } }).IsEmpty() && !Run->IsCapped(EScrapStat::Dodge));

@@ -91,9 +91,11 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 		}
 	};
 	if (const FScrapSpecialDef* S = Run.SpecialLeft > 0.f && Phase == EScrapPhase::Combat ? Run.GetSpecial() : nullptr) Edges(S->Color, 0.4f * FMath::Min(1.f, Run.SpecialLeft * 2.f), 0.12f);
-	const float Danger = Run.HP > 0.f && Run.HP < Run.GetMaxHP() * 0.3f ? 0.25f + 0.1f * FMath::Sin(Game->GetWorld()->GetRealTimeSeconds() * 6.f) : 0.f;
-	const float Edge = FMath::Max(Player->HurtFlash * 0.65f, Danger);
-	if (Edge > 0.01f) Edges(FLinearColor(0.8f, 0.02f, 0.01f), Edge, 0.22f);
+	// A hit flashes, more so the less health is left. Below 30% a faint glow stays on, without pulsing.
+	const float Health = FMath::Clamp(Run.HP / Run.GetMaxHP(), 0.f, 1.f);
+	const float Glow = Run.HP > 0.f && Health < 0.3f ? FMath::Lerp(0.2f, 0.09f, Health / 0.3f) : 0.f;
+	const float Edge = FMath::Max(FMath::Square(Player->HurtFlash) * FMath::Lerp(0.55f, 0.18f, Health), Glow);
+	if (Edge > 0.01f) Edges(FLinearColor(0.8f, 0.02f, 0.01f), Edge, 0.18f);
 	++P.Layer;
 
 	// Health bars over wounded enemies.

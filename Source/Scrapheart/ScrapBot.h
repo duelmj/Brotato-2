@@ -18,6 +18,7 @@ class UScrapRun;
  *   -ScrapBotEndless        beat round 20 with help, then play endless until it dies
  *   -ScrapBotNever          play the never ending mode until it dies
  *   -ScrapBotWatch          let the in-game bot play three rounds and check that watching works
+ *   -ScrapBotScreens        open every card and the longest screens, and measure whether all text fits
  *   -ScrapBotSpeed=3        run faster than real time
  *   -ScrapBotCharacter=Fuse play this character
  *   -ScrapBotRuns=8         play this many runs, moving on to the next character each time
@@ -67,6 +68,11 @@ protected:
 
 	void TickMenus();
 	void TickWatch(EScrapPhase Phase);
+	/** Opens every card and the longest screens, and measures whether all text fits. */
+	void TickScreens();
+	bool bScreens = false;
+	int32 ScreenWait = 0, ScreenAt = 0;
+	TSet<FString> Misfits;
 	bool bWatch = false;
 	int32 WatchStep = 0;
 	FVector WatchFrom = FVector::ZeroVector;

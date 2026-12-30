@@ -543,6 +543,14 @@ void AScrapGameMode::PlanBandits()
 	for (int32 i = 0; i < Count; ++i) BanditTimes.Add(TimeLeft * FMath::FRandRange(0.1f, 0.6f));
 }
 
+void AScrapGameMode::ShowForTest(int32 AtRound, EScrapPhase What)
+{
+	Round = AtRound;
+	bBossKilled = true;
+	Swarm->Clear();
+	SetPhase(What);
+}
+
 void AScrapGameMode::LeaveShop()
 {
 	if (Phase != EScrapPhase::Shop) return;

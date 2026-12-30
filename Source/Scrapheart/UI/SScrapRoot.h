@@ -31,6 +31,8 @@ public:
 	/** How far down the items list in the shop is. */
 	float GetItemScroll() const;
 	void SetItemScroll(float To);
+	/** Test helper: text on this screen that is cut off, sticks out of its box, is shrunk a lot or lies over something else. */
+	TArray<FString> FindMisfits() const;
 	float GetStatScroll() const;
 	/** The stat being explained, such as Stat Luck. */
 	const FString& GetTip() const { return TipFor; }
@@ -118,7 +120,8 @@ private:
 	/** Every item you own on a card, opened from the shop. */
 	TSharedRef<SWidget> BuildOwned();
 	TSharedRef<SWidget> BuildEnd(bool bWon);
-	TSharedRef<SWidget> MakeButton(const FString& Label, bool bPrimary, TFunction<void()> Action, bool bEnabled = true, int32 FontSize = 20, float Width = 320.f, const FString& TestName = FString()) const;
+	TSharedRef<SWidget> BuildHaul(float Wide, float Tall);
+	TSharedRef<SWidget> MakeButton(const FString& Label, bool bPrimary, TFunction<void()> Action, bool bEnabled = true, int32 FontSize = 20, float Width = 320.f, const FString& TestName = FString(), TSharedPtr<SWidget> Icon = nullptr) const;
 	TSharedRef<SWidget> Dim(TSharedRef<SWidget> Content, float Opacity) const;
 	TSharedRef<SWidget> Frame(const FString& Title, TSharedRef<SWidget> Top, TSharedRef<SWidget> Body, const FString& Note, TSharedRef<SWidget> Bottom, float Opacity, const FLinearColor& Color = ScrapStyle::Orange) const;
 

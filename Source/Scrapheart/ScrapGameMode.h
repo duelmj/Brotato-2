@@ -29,6 +29,8 @@ public:
 	void StartRun(FName Character = NAME_None);
 	/** Test helper: begins at a later round with gear a normal run would have by then. */
 	void StartRunAt(int32 FirstRound, FName Character);
+	/** Test helper: shows a screen as it would be at this round. */
+	void ShowForTest(int32 AtRound, EScrapPhase What);
 	void LeaveShop();
 	/** From the victory screen: one last wave that only ends when you do. */
 	void ContinueToEndless();

@@ -62,6 +62,8 @@ void AScrapBot::BeginPlay()
 	bEndless = FParse::Param(Cmd, TEXT("ScrapBotEndless"));
 	bNever = FParse::Param(Cmd, TEXT("ScrapBotNever"));
 	bWatch = FParse::Param(Cmd, TEXT("ScrapBotWatch"));
+	bScreens = FParse::Param(Cmd, TEXT("ScrapBotScreens"));
+	bPictures |= bScreens;
 	int32 Level = 0;
 	if (FParse::Value(Cmd, TEXT("ScrapBotLevel="), Level)) UScrapSave::Get().PickedDifficulty = UScrapBalance::Get().DifficultyLevels[FMath::Clamp(Level, 1, UScrapBalance::Get().DifficultyLevels.Num()) - 1].Id;
 	FString Map;
@@ -192,7 +194,7 @@ void AScrapBot::Finish(const FString& Why)
 		Check(Written.Contains(TEXT("\"e\":\"start\"")) && Written.Contains(TEXT("\"e\":\"round\"")) && (Game->GetPhase() != EScrapPhase::GameOver && Game->GetPhase() != EScrapPhase::Victory || Written.Contains(TEXT("\"e\":\"end\""))), TEXT("the run is written to the play log"));
 		// Saving included. A frame lasts 16 ms at 60 frames a second.
 		const double Each = J.Cost / FMath::Max(1, J.Ticks) * 1000.0;
-		Check(Each < 0.25, FString::Printf(TEXT("the play log costs next to nothing (%.4f ms a frame, %d characters)"), Each, Written.Len()));
+		if (!bScreens) Check(Each < 0.25, FString::Printf(TEXT("the play log costs next to nothing (%.4f ms a frame, %d characters)"), Each, Written.Len()));
 	}
 	UE_LOG(LogScrap, Display, TEXT("BOT RESULT: %s, %s, round %d, %d failed checks, %.0f s real time"), *Why, *Run->CharacterId.ToString(), Game->GetRound(), Failures, RealTime);
 	PC->QuitGame();
@@ -295,6 +297,7 @@ void AScrapBot::Tick(float Dt)
 	}
 	PhaseTime += Dt;
 	StepTime += Dt;
+	if (bScreens) { if (PhaseTime > 1.f || ScreenAt > 0) TickScreens(); return; }
 	if (bWatch) { TickWatch(Phase); return; }
 	if (Phase == EScrapPhase::Combat && StopAfter > 0.f && (Played += Dt) > StopAfter)
 	{
@@ -463,6 +466,106 @@ void AScrapBot::Tick(float Dt)
 
 	default:
 		break;
+	}
+}
+
+void AScrapBot::TickScreens()
+{
+	if (++ScreenWait < 5) return; // a new screen has to be drawn first
+	ScreenWait = 0;
+	const UScrapBalance& B = UScrapBalance::Get();
+	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
+	const int32 Clankers = B.Characters.Num();
+	TArray<FScrapOffer> All;
+	for (const FScrapWeaponDef& W : B.Weapons) { FScrapOffer O; O.Kind = EScrapOfferKind::Weapon; O.Id = W.Id; O.Tier = UScrapRun::MaxTier; O.Price = 1234; All.Add(O); }
+	for (const FScrapItemDef& I : B.Items) { FScrapOffer O; O.Id = I.Id; O.Tier = I.bUpgrade ? UScrapRun::MaxTier : I.Tier; O.Price = 1234; All.Add(O); }
+	for (const FScrapSpecialDef& S : B.Specials) { FScrapOffer O; O.Kind = EScrapOfferKind::Special; O.Id = S.Id; O.Price = 1234; All.Add(O); }
+	const int32 Pages = FMath::DivideAndRoundUp(All.Num(), 5), Bosses = B.Maps.Num() * B.DifficultyLevels.Num();
+	const int32 AtShop = Clankers + 2, AtLoot = AtShop + Pages, AtBoss = AtLoot + B.Items.Num(), AtEnd = AtBoss + Bosses;
+	auto Look = [&](const FString& Where, const FString& Picture)
+	{
+		bool bNew = false;
+		for (const FString& M : UI->FindMisfits()) if (!Misfits.Contains(M)) { Misfits.Add(M); bNew = true; UE_LOG(LogScrap, Display, TEXT("BOT note: %s: %s"), *Where, *M); }
+		if (bNew || !Picture.IsEmpty()) Shot(TEXT("fit_") + (Picture.IsEmpty() ? Where : Picture));
+	};
+	auto Shelf = [&](int32 Page)
+	{
+		Run->Offers.Reset();
+		for (int32 i = Page * 5; i < FMath::Min(All.Num(), Page * 5 + 5); ++i) Run->Offers.Add(All[i]);
+		Run->Bolts = 99999;
+		UI->ShowNotice(FString());
+	};
+	const int32 Now = ScreenAt++;
+	if (Now == 0) UI->OpenPage(EScrapPage::Characters);
+	else if (Now <= Clankers)
+	{
+		if (Now > 1) Look(TEXT("clanker_") + UI->GetChosen().ToString(), FString());
+		if (UI->GetChosen() == "Cooper" && !Shots.Contains(TEXT("fit_clanker_Cooper"))) { Shot(TEXT("fit_clanker_Cooper")); --ScreenAt; return; }
+		Tap(EKeys::D);
+	}
+	else if (Now == Clankers + 1)
+	{
+		Look(TEXT("clanker_last"), FString());
+		Game->StartRunAt(19, "Octave");
+		for (const FScrapItemDef& I : B.Items) if (!I.bUpgrade && I.Perk != EScrapPerk::StartHurt) { FScrapOffer O; O.Id = I.Id; O.Tier = I.Tier; Run->Grant(O); }
+		Run->Special = B.Specials[0].Id;
+		Run->bHurtNext = true;
+		Game->ShowForTest(19, EScrapPhase::Shop);
+		Tap(EKeys::Gamepad_DPad_Up);
+		Shelf(0);
+	}
+	else if (Now < AtLoot)
+	{
+		const int32 Page = Now - AtShop;
+		Look(FString::Printf(TEXT("shop_%02d"), Page), Page == 0 || Page == Pages - 1 ? FString::Printf(TEXT("shop_%02d"), Page) : FString());
+		if (Page + 1 < Pages) Shelf(Page + 1);
+		else { Run->PendingBoxes = 9; Run->LootItem = B.Items[0].Id; Game->ShowForTest(19, EScrapPhase::Loot); }
+	}
+	else if (Now < AtBoss)
+	{
+		const int32 i = Now - AtLoot;
+		Look(TEXT("box_") + B.Items[i].Id.ToString(), FString());
+		if (i + 1 < B.Items.Num()) { Run->LootItem = B.Items[i + 1].Id; UI->Rebuild(); }
+	}
+	else if (Now <= AtEnd)
+	{
+		// The button that leads to the boss, with every name it can have.
+		const int32 i = Now - AtBoss;
+		if (i > 0) Look(FString::Printf(TEXT("boss_%02d"), i - 1), i == Bosses ? FString() : i == 1 || Game->GetBoss()->DisplayName.Len() > 18 ? TEXT("boss_") + Game->GetBoss()->DisplayName.Replace(TEXT(" "), TEXT("")) : FString());
+		if (i == Bosses) { Game->ShowForTest(20, EScrapPhase::Victory); return; }
+		UScrapSave::Get().PickedMap = B.Maps[i / B.DifficultyLevels.Num()].Id;
+		UScrapSave::Get().PickedDifficulty = B.DifficultyLevels[i % B.DifficultyLevels.Num()].Id;
+		Game->StartRunAt(19, "Octave");
+		for (const FScrapItemDef& I : B.Items) if (!I.bUpgrade) { FScrapOffer O; O.Id = I.Id; O.Tier = I.Tier; Run->Grant(O); if (I.MaxOwned != 1) Run->Grant(O); }
+		Run->Special = B.Specials[0].Id;
+		Game->ShowForTest(19, EScrapPhase::Shop);
+	}
+	else switch (Now - AtEnd)
+	{
+	case 1: Look(TEXT("victory"), TEXT("victory")); break;
+	case 2: Tap(EKeys::Down); break; // from the controller to the keyboard, which draws the screen again
+	case 3: { const float Was = UI->GetItemScroll(); for (int32 i = 0; i < 8; ++i) Tap(EKeys::Down); Check(UI->GetItemScroll() > Was + 100.f, FString::Printf(TEXT("the arrow keys scroll the table on the last screen (%.0f to %.0f)"), Was, UI->GetItemScroll())); break; }
+	case 4: Shot(TEXT("fit_victory_down")); Game->ShowForTest(13, EScrapPhase::GameOver); break;
+	case 5: Look(TEXT("gameover"), TEXT("gameover")); Game->ShowForTest(19, EScrapPhase::Shop); break;
+	case 6: UI->OpenPage(EScrapPage::Items); break;
+	case 7: Look(TEXT("owned"), TEXT("owned")); UI->ClosePage(); PC->SetPauseMenu(true); break;
+	case 8: Look(TEXT("pause"), TEXT("pause")); PC->SetPauseMenu(false); Game->StartRunAt(3, "Pip"); break;
+	// The red edges: a hit at full health, a hit when nearly scrapped, and the glow that stays.
+	case 9: Run->HP = Run->GetMaxHP(); Player->HurtFlash = 1.f; Shot(TEXT("hurt_1_healthy")); break;
+	case 10: Run->HP = Run->GetMaxHP() * 0.15f; Player->HurtFlash = 1.f; Shot(TEXT("hurt_2_low")); break;
+	case 11: Run->HP = Run->GetMaxHP() * 0.15f; Player->HurtFlash = 0.f; Shot(TEXT("hurt_3_glow")); break;
+	case 12: Run->HP = Run->GetMaxHP(); PC->SetPauseMenu(true); UI->OpenPage(EScrapPage::Help); break;
+	default:
+	{
+		// Every tab of the help, with every page in it.
+		static const TCHAR* const Tabs[] = { TEXT("weapons"), TEXT("items"), TEXT("upgrades"), TEXT("specials"), TEXT("sets"), TEXT("enemies"), TEXT("clankers"), TEXT("guide") };
+		const int32 Tab = UI->GetHelpTab();
+		Look(FString::Printf(TEXT("help_%s"), Tabs[Tab]), FString());
+		if (Now - AtEnd < 21) { Tap(EKeys::D); break; }
+		PC->SetPauseMenu(false);
+		Check(Misfits.IsEmpty(), FString::Printf(TEXT("all text fits (%d problems, see the notes)"), Misfits.Num()));
+		Finish(TEXT("SCREENS DONE"));
+	}
 	}
 }
 

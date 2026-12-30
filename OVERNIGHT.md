@@ -29,12 +29,12 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - [x] 5b. (asked while working) Clanker screen: the map is a row with all 3 maps as buttons, like the other settings.
 
 ### Phase 3: UI
-- [ ] 7. Salvage shop: show the Kick Me Sign "start next round with 1 HP" warning as white text on bright red with a light pulse.
-- [ ] 8. The round 20 start button after the round 19 shop overflows the screen. Replace the word "Timeout" with the Xbox View button icon (two stacked squares). Keep its current function.
-- [ ] 9. Win screen: enlarge the items box and fill it with a detailed, scrollable table.
-- [ ] 10. Red damage effect: subtler overall, brighter as health drops. Flash on hit, with only a faint steady glow at low health.
-- [ ] 11. Fix Cooper's card, where text overlaps his weapon. Check every character card.
-- [ ] 12. Make all character and item text fit its container. Check the longest names and descriptions.
+- [x] 7. Salvage shop: show the Kick Me Sign "start next round with 1 HP" warning as white text on bright red with a light pulse.
+- [x] 8. The round 20 start button after the round 19 shop overflows the screen. Replace the word "Timeout" with the Xbox View button icon (two stacked squares). Keep its current function.
+- [x] 9. Win screen: enlarge the items box and fill it with a detailed, scrollable table.
+- [x] 10. Red damage effect: subtler overall, brighter as health drops. Flash on hit, with only a faint steady glow at low health.
+- [x] 11. Fix Cooper's card, where text overlaps his weapon. Check every character card.
+- [x] 12. Make all character and item text fit its container. Check the longest names and descriptions.
 
 ### Phase 4: extras
 - [ ] 13. Add the achievement "My Cock Is Best", unlocked by buying the Golden Cock. (The owner confirmed: exactly My Cock Is Best, no comma in the name.)
@@ -58,3 +58,8 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - Phase 1 done and tested in the tour (all checks pass). Choices: a controller now outlines the whole shop card; a card you cannot afford can also be selected, so X can lock it. The mouse still clicks the lock. M on the keyboard changes the map. Take it and Recycle show (A) and (Y).
 - Items 4, 5 and 5b were built together, as they share the stats panel and screen code. Tested with the short tour and the rule checks. Caps shown: Harvest, Life Steal, Crit Chance and Enemies explode at 100, Dodge at 60, Speed at +90, Enemy Damage at -75. The list shows the part that counts with a MAX badge; the explanation shows the full number. Warnings are on shop cards, level ups and mystery boxes, also when only a part would count ("Only +5% Dodge would count"). With a controller, go to the stats with the d-pad; the right stick scrolls them while you are on one, otherwise it scrolls the items as before.
 - New: `Tools/Test.ps1 -Only quick` is the tour up to the end of the first shop (1 minute instead of 3).
+- The owner asked for a dodge cap of about 70 while this was going on. There was one already, at 60, so `MaxDodge` went from 60 to 70. This makes dodge stronger: check it in the balance pass.
+- Items 7 to 12 were built together, because one new check covers them all: `Tools/Test.ps1 -Only screens` opens every clanker, item, weapon, special, boss button, mystery box, the last screens and the help, and reports text that is cut off, sticks out, overlaps or is shrunk below 60%.
+- Cooper: text that shrinks to fit kept the line spacing of its full size and ran into the weapon. Fixed in `SFit`, so it is fixed everywhere.
+- The last screen has the big table after a win and also after a loss. Upgrades are left out, as before.
+- Red damage: a hit at full health flashes a third as strong as one near zero; below 30% health a faint, steady glow stays. Checked in pictures, not in motion.

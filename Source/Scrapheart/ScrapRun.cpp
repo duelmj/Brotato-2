@@ -817,7 +817,7 @@ FString UScrapRun::CapWarning(const TArray<FScrapStatMod>& Mods, float Scale) co
 		FString Name = StatName(M.Stat);
 		Name.RemoveFromStart(TEXT("% "));
 		const float Adds = FMath::RoundToFloat(M.Amount * Scale), Room = *Cap - GetStat(M.Stat);
-		if (IsCapped(M.Stat)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Name + TEXT(" is already at its max");
+		if (IsCapped(M.Stat)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Name + TEXT(" is at its max");
 		else if (FMath::Abs(Adds) > FMath::Abs(Room) + 0.5f) Out += FString::Printf(TEXT("%sOnly %+.0f%% %s would count"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), Room, *Name);
 	}
 	return Out;
