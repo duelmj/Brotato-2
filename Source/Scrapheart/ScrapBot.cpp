@@ -847,7 +847,7 @@ bool AScrapBot::PlayPauseMenu()
 		bool bAll = true;
 		for (int32 i = 1; i <= 7; ++i)
 		{
-			Tap(i % 2 ? EKeys::Gamepad_DPad_Right : EKeys::Gamepad_LeftStick_Right);
+			Tap(EKeys::Gamepad_DPad_Right);
 			bAll &= UI->GetHelpTab() == 7 && UI->GetGuidePage() == i % 7;
 		}
 		Check(bAll, TEXT("right turns the pages of the strategy guide"));
@@ -859,7 +859,18 @@ bool AScrapBot::PlayPauseMenu()
 		Check(Before == 6 && UI->GetHelpTab() == 7, TEXT("LB and RB switch the Help tabs"));
 	}
 	break;
-	case 46: if (bTour) Shot(TEXT("09_help_guide")); break;
+	// The stick pushed down and a little sideways: it scrolls, and stays on the page.
+	case 46: if (bTour)
+	{
+		if (HelpFrames == 0) Shot(TEXT("09_help_guide"));
+		ScrapPad::FState S;
+		const bool bPush = HelpFrames > 20 && HelpFrames < 60;
+		if (bPush) { S.LY = -0.8f; S.LX = 0.4f; }
+		ScrapPad::Feed(S);
+		if (++HelpFrames < 64) { --PauseStep; break; }
+		Check(UI->GetScroll() > 60.f && UI->GetHelpTab() == 7 && UI->GetGuidePage() == 6, FString::Printf(TEXT("a slanted stick only scrolls the guide (%.0f)"), UI->GetScroll()));
+	}
+	break;
 	// The last Rare items are the ones whose text depends on the build.
 	case 47: if (bTour) Check(Click(TEXT("Items")), TEXT("Help goes back to items")); break;
 	case 48: if (bTour) UI->SetRarity(3); break;

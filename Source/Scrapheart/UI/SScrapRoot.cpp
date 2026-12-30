@@ -243,6 +243,7 @@ void SScrapRoot::Rebuild()
 	Buttons.Reset();
 	Presses.Reset();
 	Fields.Reset();
+	ScrollGoal = -1.f;
 
 	const EScrapPhase Phase = Game->GetPhase();
 	// Look, but do not touch, while a bot is shopping.
@@ -259,6 +260,10 @@ void SScrapRoot::Rebuild()
 		LastScreen = Now;
 		LastPage = Page;
 		OpenedAt = FPlatformTime::Seconds();
+		LeftStick = FVector2D::ZeroVector;
+		RightStickY = 0.f;
+		StickWay = FKey();
+		bStickWait = true;
 		Selected = bBack ? LeftBy.FindRef(Now) : FString();
 		GiveNotice.Reset();
 	}
@@ -312,7 +317,7 @@ bool SScrapRoot::CentreOf(const FString& Name, FVector2D& Out) const
 }
 
 /** Goes to the closest button in that direction, preferring ones straight ahead. */
-void SScrapRoot::MoveSelection(const FVector2D& Way)
+void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 {
 	FVector2D From;
 	if (!CentreOf(Selected, From)) return;
@@ -328,8 +333,8 @@ void SScrapRoot::MoveSelection(const FVector2D& Way)
 		const float Cost = Ahead + Aside * 2.2f;
 		if (Cost < BestCost) { BestCost = Cost; Best = B.Key; }
 	}
-	// Past either end of the pause or main menu, carry on at the other end.
-	if (Best.IsEmpty() && Way.Y != 0.f && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || (GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu)))
+	// Past either end of the pause or main menu, carry on at the other end. Holding the button stops there instead.
+	if (bWrap && Best.IsEmpty() && Way.Y != 0.f && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || (GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu)))
 	{
 		float Furthest = -4.f;
 		for (const TPair<FString, TWeakPtr<SWidget>>& B : Buttons)
@@ -377,7 +382,10 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	if (!bRepeat && Key.IsGamepadKey() && Controller.IsValid() && OnWatchKey(Key)) return true;
 	if (!Key.IsGamepadKey() || !Controller.IsValid()) return false;
 	const bool bWasPad = Controller->IsUsingPad();
-	Controller->SetUsingPad(true);
+	// Holding a direction only starts to repeat after a moment, so a slow push is still one step.
+	if (!bRepeat) PressedAt = FPlatformTime::Seconds();
+	else if (FPlatformTime::Seconds() - PressedAt < 0.4) return true;
+	SwitchPad(true);
 	MouseTravel = 0.f;
 	AScrapGameMode* Game = GetGame();
 	if (!Game || Buttons.IsEmpty()) return false;
@@ -415,7 +423,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	else if (Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right) Way.X = 1.f;
 	if (!Way.IsZero())
 	{
-		if (bWasPad) MoveSelection(Way); // the first push only shows where you are
+		if (bWasPad) MoveSelection(Way, !bRepeat); // the first push only shows where you are
 		return true;
 	}
 	// Someone still jumping as the round ends should not buy the first card.
@@ -463,12 +471,77 @@ FReply SScrapRoot::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& E
 	return FReply::Unhandled();
 }
 
+FReply SScrapRoot::OnAnalogValueChanged(const FGeometry&, const FAnalogInputEvent& Event)
+{
+	const FKey Key = Event.GetKey();
+	if (Key == EKeys::Gamepad_LeftX) LeftStick.X = Event.GetAnalogValue();
+	else if (Key == EKeys::Gamepad_LeftY) LeftStick.Y = Event.GetAnalogValue();
+	else if (Key == EKeys::Gamepad_RightY) RightStickY = Event.GetAnalogValue();
+	else return FReply::Unhandled();
+	return FReply::Handled();
+}
+
+/** Changes the button hints without losing the place in a list. */
+void SScrapRoot::SwitchPad(bool bPad)
+{
+	if (Controller->IsUsingPad() == bPad) return;
+	const float Place = HelpList ? HelpList->GetScrollOffset() : 0.f, Goal = ScrollGoal;
+	Controller->SetUsingPad(bPad);
+	if (HelpList) HelpList->SetScrollOffset(Place);
+	ScrollGoal = Goal;
+}
+
+float SScrapRoot::GetScroll() const { return HelpList ? HelpList->GetScrollOffset() : 0.f; }
+
+void SScrapRoot::TickSticks(float Dt)
+{
+	if (!KeyAction.IsNone()) return; // choosing a new button for something
+	const double Now = FPlatformTime::Seconds();
+	const bool bList = HelpList && (Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements);
+	// Lists glide to where the d-pad or the keys sent them.
+	if (bList && ScrollGoal >= 0.f)
+	{
+		const float At = HelpList->GetScrollOffset(), To = FMath::FInterpTo(At, ScrollGoal, FMath::Min(Dt, 0.05f), 16.f);
+		HelpList->SetScrollOffset(FMath::Abs(To - ScrollGoal) < 1.f ? ScrollGoal : To);
+		if (FMath::Abs(To - ScrollGoal) < 1.f) ScrollGoal = -1.f;
+	}
+	const FVector2D Push = LeftStick.GetAbs();
+	// A stick still held from the last screen does nothing here until it is let go.
+	if (bStickWait)
+	{
+		if (Now - OpenedAt > 0.15 && Push.GetMax() < 0.35 && FMath::Abs(RightStickY) < 0.35f) bStickWait = false;
+		return;
+	}
+	// The sticks scroll as fast as they are pushed.
+	const bool bLeftScrolls = Page == EScrapPage::Help || (Page == EScrapPage::Achievements && AwardTab == 0);
+	const float Scroll = FMath::Abs(RightStickY) > 0.25f ? RightStickY : bLeftScrolls && Push.Y > 0.25 && Push.Y > Push.X ? LeftStick.Y : 0.f;
+	if (bList && Scroll != 0.f)
+	{
+		SwitchPad(true);
+		MouseTravel = 0.f;
+		ScrollGoal = -1.f;
+		HelpList->SetScrollOffset(FMath::Clamp(HelpList->GetScrollOffset() - FMath::Sign(Scroll) * FMath::Square(Scroll) * 1500.f * FMath::Min(Dt, 0.05f), 0.f, HelpList->GetScrollOffsetOfEnd()));
+	}
+	// Only the way it is pushed the most counts, and it has to be a real push.
+	FKey Way;
+	const double Needed = StickWay.IsValid() ? 0.35 : 0.55;
+	if (Push.X > Push.Y && Push.X > Needed) Way = LeftStick.X > 0.0 ? EKeys::Gamepad_LeftStick_Right : EKeys::Gamepad_LeftStick_Left;
+	else if (Push.Y >= Push.X && Push.Y > Needed && !bLeftScrolls) Way = LeftStick.Y > 0.0 ? EKeys::Gamepad_LeftStick_Up : EKeys::Gamepad_LeftStick_Down;
+	if (!Way.IsValid() || Buttons.IsEmpty()) { StickWay = FKey(); return; }
+	const bool bRepeat = Way == StickWay;
+	if (bRepeat && Now < StickAgainAt) return;
+	StickAgainAt = Now + (bRepeat ? 0.13 : 0.4);
+	StickWay = Way;
+	OnPadKey(Way, bRepeat);
+}
+
 void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float Dt)
 {
 	SCompoundWidget::Tick(Geometry, Time, Dt);
 	if (!Controller.IsValid()) return;
 	// This redraws the menu, so never do it halfway through a click.
-	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons().IsEmpty()) Controller->SetUsingPad(false);
+	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons().IsEmpty()) SwitchPad(false);
+	TickSticks(Dt);
 	if (!Controller->IsUsingPad() || Buttons.IsEmpty()) return;
 
 	if (Buttons.Contains(Selected)) { CentreOf(Selected, LastCentre); return; }
@@ -504,6 +577,8 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 {
 	AScrapGameMode* Game = GetGame();
 	const FKey Key = Event.GetKey();
+	// The engine turns the slightest slant of a stick into two directions, so Tick reads the sticks itself.
+	if (KeyAction.IsNone() && Key.ToString().Contains(TEXT("Stick_")) && Key.IsGamepadKey()) return FReply::Handled();
 	if (Key.IsGamepadKey()) return OnPadKey(Key, Event.IsRepeat()) ? FReply::Handled() : FReply::Unhandled();
 	if ((Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements) && (Key == EKeys::Up || Key == EKeys::W || Key == EKeys::Down || Key == EKeys::S))
 	{
@@ -708,7 +783,7 @@ void SScrapRoot::TurnHelpPage(int32 By)
 
 void SScrapRoot::ScrollHelp(float By)
 {
-	if (HelpList) HelpList->SetScrollOffset(FMath::Clamp(HelpList->GetScrollOffset() + By, 0.f, HelpList->GetScrollOffsetOfEnd()));
+	if (HelpList) ScrollGoal = FMath::Clamp((ScrollGoal >= 0.f ? ScrollGoal : HelpList->GetScrollOffset()) + By, 0.f, HelpList->GetScrollOffsetOfEnd());
 }
 
 /** Everything that can turn up in a run. It reads the same data as the game, so it is never out of date. */

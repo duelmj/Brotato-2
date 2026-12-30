@@ -27,6 +27,7 @@ public:
 	void ShowNotice(const FString& Text);
 	int32 GetHelpTab() const { return HelpTab; }
 	int32 GetGuidePage() const { return GuideTab; }
+	float GetScroll() const;
 	void ClosePage() { bGoingBack = true; OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); bGoingBack = false; }
 	EScrapPage GetPage() const { return Page; }
 	static FString PictureOfItem(const FScrapItemDef& Item);
@@ -40,6 +41,7 @@ public:
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
 	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnAnalogValueChanged(const FGeometry& Geometry, const FAnalogInputEvent& Event) override;
 	virtual void Tick(const FGeometry& Geometry, const double Time, const float Dt) override;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
 	/** The button a controller would press. */
@@ -105,7 +107,15 @@ private:
 	void PickCharacter(int32 Offset);
 	/** True when the key was a controller button and has been dealt with. */
 	bool OnPadKey(const FKey& Key, bool bRepeat);
-	void MoveSelection(const FVector2D& Way);
+	void MoveSelection(const FVector2D& Way, bool bWrap);
+	void SwitchPad(bool bPad);
+	void TickSticks(float Dt);
+	FVector2D LeftStick = FVector2D::ZeroVector;
+	float RightStickY = 0.f;
+	FKey StickWay; // the way the left stick is held
+	double StickAgainAt = 0.0, PressedAt = 0.0;
+	bool bStickWait = false;
+	float ScrollGoal = -1.f; // where a list is gliding to
 	void PressSelected();
 	FString DefaultButton() const;
 	bool CentreOf(const FString& Name, FVector2D& Out) const;

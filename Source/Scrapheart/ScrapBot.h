@@ -169,6 +169,7 @@ protected:
 	bool bNever = false; // the never ending mode
 	bool bPausedLevelUp = false;
 	float PadDoneAt = 0.f;
+	int32 HelpFrames = 0;
 	int32 LevelsPicked = 0;
 	float TimeAtLevelUp = 0.f;
 	bool bDie = false;
