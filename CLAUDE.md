@@ -1,0 +1,101 @@
+# Rise of the Clankers: notes for Claude
+
+An arena survival roguelite in Unreal Engine 5.9 C++, inspired by Brotato's loop, with original names, characters, items and art.
+README.md describes the game and its controls. This file holds decisions, how to work here, and what is next.
+This repository is public: keep personal details out of it.
+
+## Where things stand (2026-12-29)
+
+- The game code on `main` on GitHub is from `a830fd9`: Bluetooth controller support, the Clankers and Strategy guide tabs in Help, pausing in the shop and level up screens, and one layout for every screen.
+- The local branch `guide-buttons` is ahead of `main` and **not pushed**. The owner said "Let me test first" when asked about adding it to `main`. It contains:
+  - Help: LB and RB switch tabs. Left and right switch the pages inside a tab (guide pages, rarities, maps).
+  - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
+  - Going back from a screen lands on the button it was opened with.
+  - Sticks in menus: only the main direction counts, and lists scroll smoothly. Before this, a slanted push scrolled and flipped pages at the same time.
+- `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `guide-buttons`. All 13 checks passed on it.
+
+## Next steps
+
+1. Get the owner's verdict on the controller in the packaged game. The stick fix was only tested with simulated input. The owner had reported that scrolling with the real Xbox controller "did not look right at all"; the slanted push was the likely cause, but the owner has not confirmed that it is fixed.
+2. If something is still off, find out the screen and the button, and look in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
+3. When the owner is happy, merge `guide-buttons` into `main`, push, and delete the branch. From then on, work directly on `main`.
+
+Set aside by the owner for later:
+- Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
+- More work on sound.
+- A public version 1.0 release. The game is still in development, so wait until the owner brings it up.
+
+## How to work here
+
+**Who does what**
+- The owner does not code or model, and describes what they want in chat. Do all the work: code, art, testing, Git and packaging. Never hand over code or commands for something you can do yourself.
+- Ask for the owner's help only when there is no other way, such as holding a real controller or judging how something feels. Then give click-by-click steps.
+- Explain things in plain words: what changes in the game, not which code changed.
+- Make small choices yourself and mention them. Ask only when the answer would really change the result.
+- Ask before installing software.
+
+**New features: estimate first, then start**
+- Before building something new, give a quick estimate in a few lines, then begin in the same turn. Do not wait for a reply. The owner reads it to decide whether to stop you.
+- The estimate says: the size (small, medium, large or massive), roughly how heavy the token use will be (light, moderate, heavy or very heavy), what makes it hard or risky, and anything you will not be able to test.
+- Say plainly at the top when something is large or massive, and name a smaller version if there is a good one. Still begin, with a part that is useful by itself, so that stopping early wastes little.
+- Look at the code briefly first if you need to, but do not turn the estimate into a research project. If the work turns out much bigger than you said, say so as soon as you know, and carry on.
+- Skip the estimate for questions, small fixes and tweaks.
+
+**Testing and honesty**
+- Test when a change can affect the game. Changes to notes or other text outside the game need no game checks.
+- Run the checks that a change affects while working, and the full set once before packaging. Look at the screenshots after changing a screen. Package once, at the end, and only after the checks pass.
+- Never say something works unless it was built and tested. If a check fails or was skipped, say so.
+- End each piece of work by saying what was tested, what could not be, and what the owner should try, if anything. Be honest about limits: you cannot press a real controller, hear the sound, or tell whether the game is fun or feels right. Simulated input and bot games are not the same as a person playing.
+- If you are unsure or guessing, say so. If you cannot do something, say that early and offer the closest thing you can do.
+
+**Git: straight to `main`**
+- Work on `main`, commit after every working step, and push to `main` on GitHub when the work is finished and its checks pass. This is standing permission: do not ask each time.
+- Do not make a branch or a pull request unless the owner asks for one.
+- If the owner says to hold something back or wants to test first, do not push it until they say so.
+- If something could not be fully tested, it can still go to `main`, but say so in the reply.
+- Never force push, and never push builds that do not compile. Check that no personal details are in what you push.
+
+**Speed**
+- Keep it quick. Small fixes have taken too long before. Do what was asked, without extra features or clean-up.
+
+**Keeping these notes current**
+- Update "Where things stand" and "Next steps" when a piece of work is finished. Add lasting decisions and costly mistakes here without being asked, and remove what is no longer true. Keep it short.
+
+## Design decisions
+
+- Balance for the overhead view first. First person is meant to be the harder mode. The view is chosen before a run and locked during it.
+- Weapons aim themselves only in the overhead view. In first person the player aims, with an auto-fire toggle.
+- Clankers and evil clankers should differ in strength. Every clanker can beat every difficulty, but level 5 should be extremely hard, and the harder levels should not fall on a first try.
+- Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
+- Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
+- Specials appear in the shop from round 10, one per run, and charge up from damage each round.
+- Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
+- Difficulty levels are only for the 20 round mode.
+- In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
+- Every full screen goes through `SScrapRoot::Frame`, so titles, tabs and bottom buttons never move. Use it for new screens.
+
+## Tools
+
+Run from the project folder in PowerShell with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
+
+- `Tools/Build.ps1` builds the game.
+- `Tools/Test.ps1` runs all 13 checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
+- `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
+- `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.
+- `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
+
+Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scrapheart.
+
+## Things that cost time before
+
+- Do not build while test copies of the game run, or edit source files during a build.
+- Run the checks in one `Test.ps1` call, which runs them side by side. Several calls at once clash over a network port and report false errors.
+- `Package.ps1` writes its own log to `Saved/package.txt`. Sending its output to that same file makes it fail.
+- Close `Dist/Windows/Rise of the Clankers.exe` before swapping it. If the owner has it open, ask; do not stop it.
+- To check a packaged copy without a window appearing on the owner's screen, start it with `-RenderOffscreen`.
+- The owner's Bluetooth Xbox controller shows up in Windows without the XInput route, the only one Unreal reads, so `ScrapPad.cpp` reads it directly and steps aside when XInput has a controller.
+- Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it.
+- In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
+- Large pushes can fail with HTTP 401. `git -c http.postBuffer=104857600 push` works.
+- Never push the local branch `backup-before-github`. It holds private details.
+- The PC has a Ryzen 7 6800U with built-in graphics and about 20 GB of memory: run at most 8 copies of the game at once.
