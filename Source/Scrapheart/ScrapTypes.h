@@ -397,6 +397,8 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") bool bMeleeOnly = false;
 	/** Never holds a weapon, and is never offered one. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bNoWeapons = false;
+	/** Its weapons only work while it stands still. */
+	UPROPERTY(EditAnywhere, Category = "Character") bool bStandToAttack = false;
 	/** Multiplies every gain in HP regen from items and level ups. */
 	UPROPERTY(EditAnywhere, Category = "Character") float RegenScale = 1.f;
 	/** Explodes for this much whenever it loses health, plus HurtBlastPerDamage for every 1% Damage. Only enemies feel it. */

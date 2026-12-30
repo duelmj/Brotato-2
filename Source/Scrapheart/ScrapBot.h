@@ -144,6 +144,9 @@ protected:
 	bool bSurvive = false; // unarmed, to test outlasting the boss
 	int32 Failures = 0;
 	int32 MovedInRound = 0;
+	// For clankers that cannot attack while moving.
+	int32 LastFired = 0, FiredStanding = 0, FiredMoving = 0;
+	float LastPace = 0.f;
 	int32 MoveCheckedRound = 0;
 	float LookYaw = 0.f;
 	float LookPitch = 0.f;

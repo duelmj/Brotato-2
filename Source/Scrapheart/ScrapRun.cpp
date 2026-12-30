@@ -13,7 +13,7 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	for (float& S : Stats) S = 0.f;
 	for (float& P : Perks) P = 0.f;
 	for (const FScrapPerkMod& P : C.Perks) Perks[static_cast<int32>(P.Perk)] += P.Amount;
-	bHurtNext = bStandingStill = false;
+	bHurtNext = bStandingStill = bWalking = false;
 	Nearby = 0;
 	Tally.Reset();
 	RoundHits = RunRerolls = KillsTowardsHP = 0;

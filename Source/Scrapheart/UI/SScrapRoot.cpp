@@ -239,6 +239,7 @@ namespace
 		if (Chosen.ArenaScale != 1.f) Effects += FString::Printf(TEXT("\nThe arena is %.0f%% %s"), 100.f * FMath::Abs(Chosen.ArenaScale - 1.f), Chosen.ArenaScale > 1.f ? TEXT("bigger") : TEXT("smaller"));
 		if (Chosen.ChickenFavor > 1.f) Effects += TEXT("\nThe shop has more\nfor its chicken");
 		if (Chosen.bNoWeapons) Effects += TEXT("\nCannot hold any weapons");
+		if (Chosen.bStandToAttack) Effects += TEXT("\nCannot attack while moving");
 		if (Chosen.HurtBlast > 0.f) Effects += FString::Printf(TEXT("\nExplodes when hurt for %.0f damage,\n+%.0f per 1%% Damage, max every %.1f s"), Chosen.HurtBlast, Chosen.HurtBlastPerDamage, Chosen.HurtBlastSeconds);
 		if (Chosen.RegenScale != 1.f) Effects += FString::Printf(TEXT("\nGains %.0f%% more HP regen\nfrom items and level ups"), 100.f * (Chosen.RegenScale - 1.f));
 		if (Chosen.bMeleeOnly) Effects += TEXT("\nThe shop only offers it\nhand weapons");

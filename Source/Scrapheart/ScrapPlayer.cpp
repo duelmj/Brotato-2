@@ -157,6 +157,9 @@ void AScrapPlayer::Tick(float Dt)
 	GetCharacterMovement()->MaxWalkSpeed = Game->GetRun()->GetMoveSpeed() * Game->GetSwarm()->GetPlayerSlow();
 	if (Game->GetPhase() == EScrapPhase::Combat) Game->GetRun()->Count("Metres", Vel.Size() * Dt / 100.f);
 	Game->GetRun()->bStandingStill = Vel.SizeSquared() < 900.f;
+	// Running into a wall is not standing still either.
+	Game->GetRun()->bWalking = !GetPendingMovementInputVector().IsNearlyZero(0.05f) || !GetLastMovementInputVector().IsNearlyZero(0.05f);
+	Lowered = FMath::FInterpConstantTo(Lowered, Game->GetRun()->CanAttack() ? 0.f : 1.f, Dt, 9.f);
 	GetCharacterMovement()->JumpZVelocity = UScrapBalance::Get().JumpSpeed;
 
 	if (bMenu) {} // the menu poses the robot
@@ -179,7 +182,7 @@ FTransform AScrapPlayer::WeaponTransform(int32 Index, bool bFirstPersonPose) con
 		const UScrapRun* Run = GetGame() ? GetGame()->GetRun() : nullptr;
 		const FScrapWeaponDef* W = Run && Run->Weapons.IsValidIndex(Index) ? UScrapBalance::Get().FindWeapon(Run->Weapons[Index].Id) : nullptr;
 		const bool bBulky = W && (W->Shape == EScrapGunShape::Launcher || W->Shape == EScrapGunShape::Flame || W->Shape == EScrapGunShape::Welder || W->Shape == EScrapGunShape::Minigun || W->Shape == EScrapGunShape::Rocket || W->IsMelee());
-		return FTransform(FRotator::ZeroRotator, Slot + Sway - FVector(0, 0, bBulky ? 3.f : 0.f), FVector(bBulky ? 0.38f : 0.5f)) * FTransform(GetControlRotation(), GetEyeLocation());
+		return FTransform(FRotator(-22.f * Lowered, 0, 0), Slot + Sway - FVector(0, 0, (bBulky ? 3.f : 0.f) + 7.f * Lowered), FVector(bBulky ? 0.38f : 0.5f)) * FTransform(GetControlRotation(), GetEyeLocation());
 	}
 	const AScrapGameMode* Game = GetGame();
 	const int32 Count = FMath::Max(1, Game && Game->GetRun() ? Game->GetRun()->Weapons.Num() : 1);
@@ -234,6 +237,12 @@ void AScrapPlayer::TickWeapons(float Dt)
 		const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id);
 		Recoils[i] = FMath::Max(0.f, Recoils[i] - Dt * (W && W->IsMelee() ? 4.5f : 7.f)); // a swing takes longer to see
 		if (!W || Game->GetPhase() != EScrapPhase::Combat) continue;
+		if (!Run->CanAttack())
+		{
+			// Guns point at the floor until it stops. They still get ready on the way.
+			if (Recoils[i] <= 0.3f) GunAims[i] = FMath::RInterpTo(GunAims[i], FRotator(-32.f, BodyYaw, 0), Dt, 14.f);
+			continue;
+		}
 
 		if (W->IsMelee())
 		{

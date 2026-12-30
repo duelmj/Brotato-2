@@ -211,6 +211,8 @@ void AScrapBot::ReportRound()
 		if (FMath::Abs(Run->GetRoundDamage() - Dealt) > 2.f + Dealt * 0.01f || Run->GetRoundKills() != Run->Kills - KillsBefore)
 			Check(false, FString::Printf(TEXT("damage and kills per weapon add up (%.0f of %.0f, %d of %d)"), Run->GetRoundDamage(), Dealt, Run->GetRoundKills(), Run->Kills - KillsBefore));
 	}
+	if (Run->GetCharacter().bStandToAttack) Check(FiredMoving == 0, FString::Printf(TEXT("only attacks while standing still (%d standing, %d moving)"), FiredStanding, FiredMoving));
+	FiredStanding = FiredMoving = 0;
 	UE_LOG(LogScrap, Display, TEXT("BOT ROUND %d: %.0f s, lowest HP %.0f%%, took %.0f of %.0f, killed %d, earned %d, dealt %.0f, peak %d enemies, frame %.1f ms avg %.0f worst (game %.1f, draw %.1f, gpu %.1f) |%s"),
 		Game->GetRound(), PhaseTime, LowestHP * 100.f, DamageTaken, Run->GetMaxHP(), Run->Kills - KillsBefore, Run->BoltsEarned - EarnedBefore, Run->DamageDealt - DealtBefore,
 		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0,
@@ -1163,12 +1165,23 @@ FVector AScrapBot::ChooseDirection() const
 		if (Swarm.IsProp(E) && To.Size() * 1.4f < Closest && To.Size() > (bBrawl ? 130.f : 450.f)) { Closest = To.Size() * 1.4f; Bolt = To.GetSafeNormal(); }
 	}
 
+	// Whoever has to stand still to attack stops when something is in reach, and lets it come closer before moving on.
+	bool bPlant = false;
+	if (Run->GetCharacter().bStandToAttack)
+	{
+		float Longest = 0.f;
+		for (const FScrapOwnedWeapon& W : Run->Weapons)
+			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Longest = FMath::Max(Longest, D->Range * (D->IsMelee() ? 0.9f : Run->GetRangeMultiplier()));
+		bPlant = Swarm.FindNearest(Me, Longest) != nullptr;
+	}
+	const float Worry = bPlant ? 120.f : 420.f;
+
 	FVector Best = FVector::ZeroVector;
 	float BestCost = MAX_flt;
 	for (int32 i = 0; i <= 16; ++i)
 	{
 		const FVector Dir = i == 16 ? FVector::ZeroVector : FRotator(0, 22.5f * i, 0).Vector();
-		float Cost = i == 16 ? 0.3f : 0.f;
+		float Cost = i < 16 ? 0.f : bPlant ? -14.f : 0.3f;
 		Cost -= FVector::DotProduct(Dir, Bolt) * 1.2f;
 		for (const float T : { 0.15f, 0.4f, 0.8f })
 		{
@@ -1176,10 +1189,10 @@ FVector AScrapBot::ChooseDirection() const
 			const float Weight = 1.2f - T;
 			for (const FScrapEnemy& E : Swarm.GetEnemies())
 			{
-				if (bBull || Swarm.IsProp(E)) continue;
+				if (bBull || (bPlant && T > 0.5f) || Swarm.IsProp(E)) continue; // holds its ground until something is about to touch it
 				const float Gap = FVector::Dist2D(At, E.Pos + E.Vel * T) - Swarm.RadiusOf(E) - Body;
 				if (bBrawl) Cost += Weight * (Gap < 20.f ? 25.f : Gap < 170.f ? 60.f / (Gap + 20.f) : 0.f);
-				else if (Gap < 420.f) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));
+				else if (Gap < Worry) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));
 			}
 			for (const FScrapHostileShot& S : Swarm.GetHostileShots())
 				if (FVector::Dist2D(At, S.Pos + S.Vel * T) < S.Radius + Body + 45.f) Cost += 14.f * Weight;
@@ -1194,7 +1207,7 @@ FVector AScrapBot::ChooseDirection() const
 			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
 			if (Edge < 420.f) Cost += (420.f - Edge) / 420.f * 5.f * Weight;
 		}
-		if (Has(Plans))
+		if (Has(Plans) && !bPlant)
 		{
 			// Where would this lead? Away from the thick of it, and never into a dead end.
 			const FVector Far = Me + Dir * Speed * 1.4f;
@@ -1434,7 +1447,13 @@ void AScrapBot::Play(float Dt)
 	}
 
 	// Held keys must really move the robot, in every round.
-	if (Player->GetVelocity().Size2D() > 200.f) MovedInRound = Game->GetRound();
+	const float Pace = Player->GetVelocity().Size2D();
+	if (Pace > 200.f) MovedInRound = Game->GetRound();
+	// A shot between two moving frames was fired on the move.
+	const int32 Fired = Swarm->TimesFired - LastFired;
+	(Pace > 100.f && LastPace > 100.f ? FiredMoving : FiredStanding) += FMath::Max(0, Fired);
+	LastFired = Swarm->TimesFired;
+	LastPace = Pace;
 	if (PhaseTime > FMath::Max(bTour ? 14.f : 9.f, MoveCheckedRound == 0 ? PadDoneAt + 4.f : 0.f) && MoveCheckedRound != Game->GetRound())
 	{
 		MoveCheckedRound = Game->GetRound();

@@ -453,6 +453,25 @@ bool FScrapSetTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapSoldierTest, "Scrapheart.Run.Soldier", ScrapFlags)
+bool FScrapSoldierTest::RunTest(const FString&)
+{
+	UScrapRun* Run = NewObject<UScrapRun>();
+	Run->StartRun(1, "Soldier");
+	TestEqual("50% more damage", Run->GetStat(EScrapStat::Damage), 50.f);
+	TestEqual("50% more attack speed", Run->GetStat(EScrapStat::AttackSpeed), 50.f);
+	TestEqual("10% more speed", Run->GetStat(EScrapStat::Speed), 10.f);
+	TestEqual("Three times the pickup range", Run->GetPickupRadius(), UScrapBalance::Get().PickupRadius * 3.f, 0.1f);
+	TestFalse("Cannot attack on the move", Run->CanAttack());
+	Run->bStandingStill = true;
+	TestTrue("Attacks when standing still", Run->CanAttack());
+	Run->bWalking = true;
+	TestFalse("Pushing against a wall does not count", Run->CanAttack());
+	Run->StartRun(1, "Pip");
+	TestTrue("Everyone else attacks on the move", Run->CanAttack());
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapChungusTest, "Scrapheart.Run.BigChungus", ScrapFlags)
 bool FScrapChungusTest::RunTest(const FString&)
 {

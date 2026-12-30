@@ -383,3 +383,48 @@ def Foot_Chungus(m):  # hip at the origin, 30 above the ground
     m.ball((11, 0, -21), (50, 26, 18), WHITE, seg=14, rings=8)
     for s in SIDES:
         m.box((32, s * 4, -19), (9, 1.6, 9), STEEL, bevel=0.4)
+
+
+# ------------------------------------------------------------------ Soldier: helmet, face paint, a full pack and a belt of rounds
+
+OLIVE = Mat((0.105, 0.135, 0.045), wear=1.5)
+OLIVE_DARK = Mat((0.050, 0.068, 0.026), wear=1.5)
+CANVAS = Mat((0.33, 0.25, 0.12), wear=1.3)
+
+
+@model(ground=False)
+def Char_Soldier(m):
+    m.push((0, 0, 0), None, (1, 1.13, 1))                     # the helmet, wider than deep
+    m.lathe((-1, 0, 0), [(43, 131), (44, 134), (38, 138), (36, 148), (30, 159), (19, 167), (0, 170)], OLIVE, seg=24)
+    m.ring((-1, 0, 141), 37.5, 3, 5, CANVAS, seg=24)
+    m.pop()
+    for x, y, z, a in ((24, 15, 155, 20), (6, -27, 157, 70), (-19, 14, 160, 130), (12, 5, 166, 40)):   # camouflage
+        m.ball((x, y, z), (17, 13, 9), OLIVE_DARK, rot=(0, 0, a), seg=9, rings=6)
+    m.star((36.5, 0, 152), 8, 3, Mat((0.80, 0.77, 0.66), wear=1.1), rot=(0, 62, 0), points=5, inner=0.42)
+    for s in SIDES:
+        m.pipe([(6, s * 41, 133), (15, s * 35, 108), (20, s * 18, 97)], 2, CANVAS, seg=6)              # chin strap
+        m.box((28.5, s * 21, 109), (2, 11, 3), BLACK, rot=(s * 8, 0, 0), bevel=0.5)                    # face paint
+        m.box((28.5, s * 21, 104.5), (2, 9, 3), BLACK, rot=(s * 8, 0, 0), bevel=0.5)
+        m.dome((0, s * 36, 80), (32, 26, 18), OLIVE, seg=14)                                           # shoulders with stripes
+        for i in range(2):
+            for t in SIDES:
+                m.box((t * 4.5, s * 48.5, 73 - 6 * i), (11, 2, 3), Mat((0.90, 0.62, 0.10), wear=1.1), rot=(0, t * 32, 0), bevel=0.4)
+        m.box((22, s * 21, 34), (13, 15, 15), CANVAS, bevel=2.5)                                       # pouches
+        m.box((23, s * 21, 40), (14, 16, 4), OLIVE_DARK, bevel=1.2)
+    m.box((0, 0, 34), (49, 59, 6), OLIVE_DARK, bevel=1.5)     # belt
+    for i in range(9):                                        # rounds across the chest
+        t = i / 8
+        y, z = -25 + 50 * t, 84 - 40 * t
+        if abs(t - 0.5) > 0.2:                                # not over the heart
+            m.push((31, y, z), (39, 0, 0))
+            m.box((-2.5, 0, 0), (4, 7, 13), CANVAS, bevel=0.8)
+            m.cyl((1, 0, 0), 2.3, 12, BRASS, seg=8, bevel=0)
+            m.cone((1, 0, 8), 2.3, 5, STEEL, seg=8)
+            m.pop()
+    m.box((-41, 0, 72), (24, 50, 44), OLIVE, bevel=5)         # the pack
+    m.box((-54, 0, 62), (8, 34, 20), OLIVE_DARK, bevel=2.5)
+    m.cyl((-41, 0, 103), 10, 60, CANVAS, "y", seg=14, bevel=2)   # bedroll
+    for s in SIDES:
+        m.ring((-41, s * 17, 103), 10.6, 2, 4, OLIVE_DARK, "y", seg=14)
+    m.pipe([(-44, 21, 92), (-46, 23, 125), (-52, 25, 172)], 1.3, STEEL, seg=6)                         # radio antenna
+    m.ball((-52, 25, 173), 5, RED, seg=8, rings=6)

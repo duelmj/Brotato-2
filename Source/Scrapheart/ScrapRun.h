@@ -167,6 +167,9 @@ public:
 	float SpecialLeft = 0.f; // seconds the effect still lasts
 	FRandomStream Rng;
 	bool bStandingStill = false; // kept up to date by the player
+	bool bWalking = false; // trying to move, even against a wall. Kept up to date by the player
+	/** Whether weapons may be used right now. */
+	bool CanAttack() const { return !GetCharacter().bStandToAttack || (bStandingStill && !bWalking); }
 	int32 Nearby = 0; // enemies close by, kept up to date by the swarm
 	static constexpr int32 MostNearby = 10;
 	bool bHurtNext = false; // the next round starts at 1 HP

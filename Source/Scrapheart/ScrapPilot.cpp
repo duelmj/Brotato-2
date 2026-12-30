@@ -113,7 +113,7 @@ void AScrapPilot::Fight(float Dt)
 	Player->SetFireHeld(bFirst && Target);
 
 	if ((ReactIn -= Dt) <= 0.f) { ReactIn = Has(Quick) ? 0.12f : 0.22f; Chosen = ChooseDirection(); }
-	Heading = FMath::VInterpTo(Heading, Chosen, Dt, 14.f);
+	Heading = FMath::VInterpTo(Heading, Chosen, Dt, Run->GetCharacter().bStandToAttack ? 40.f : 14.f);
 	const FVector Want = bFirst ? FRotator(0, -PC->GetControlRotation().Yaw, 0).RotateVector(Heading) : Heading;
 	if (Want.SizeSquared() > 0.02f) Player->Move(FVector2D(Want.Y, Want.X));
 }
