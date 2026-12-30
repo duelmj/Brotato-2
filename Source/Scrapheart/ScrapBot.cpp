@@ -519,7 +519,10 @@ void AScrapBot::TickMenus()
 	// The same menus with a controller.
 	case 12: Tap(EKeys::Gamepad_DPad_Down); break; // the first push only shows the selection
 	case 13:
-		Check(PC->IsUsingPad() && UI->GetSelected() == TEXT("Play"), TEXT("a controller starts on Play"));
+		Check(PC->IsUsingPad() && UI->GetSelected() == TEXT("Settings"), TEXT("a controller starts on the button used last"));
+		Tap(EKeys::Gamepad_DPad_Down);
+		Tap(EKeys::Gamepad_DPad_Down);
+		Check(UI->GetSelected() == TEXT("Play"), TEXT("down from the last button goes to the first"));
 		Tap(EKeys::Gamepad_DPad_Down);
 		Check(UI->GetSelected() == TEXT("Achievements"), TEXT("the d-pad moves down"));
 		break;
@@ -820,6 +823,16 @@ bool AScrapBot::PlayPauseMenu()
 	// A level up can come in the very same frame and win. Then try again, but not forever.
 	case 10: if (!PC->IsPauseMenuOpen() && ++PauseRetries <= 3) PauseStep = 0; break;
 	case 20: Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses")); Shot(TEXT("05_pause")); break;
+	case 21: if (bTour)
+	{
+		Tap(EKeys::Gamepad_DPad_Up); // the first push only shows where you are
+		const bool bTop = UI->GetSelected() == TEXT("Resume");
+		Tap(EKeys::Gamepad_DPad_Up);
+		const bool bBottom = UI->GetSelected() == TEXT("Quit game");
+		Tap(EKeys::Gamepad_DPad_Down);
+		Check(bTop && bBottom && UI->GetSelected() == TEXT("Resume"), TEXT("up from the top of the pause menu goes to the bottom, and down goes back"));
+	}
+	break;
 	case 22: if (bTour) Check(Click(TEXT("Help")) && UI->GetPage() == EScrapPage::Help, TEXT("Help opens from the pause menu")); break;
 	case 24: if (bTour) Shot(TEXT("09_help_weapons")); break;
 	case 26: if (bTour) Check(Click(TEXT("Items")), TEXT("Help shows items")); break;
@@ -833,6 +846,24 @@ bool AScrapBot::PlayPauseMenu()
 	case 40: if (bTour) Check(Click(TEXT("Clankers")), TEXT("Help shows the playable clankers")); break;
 	case 42: if (bTour) Shot(TEXT("09_help_clankers")); break;
 	case 44: if (bTour) Check(Click(TEXT("Strategy guide")), TEXT("Help shows the strategy guide")); break;
+	case 45: if (bTour)
+	{
+		// Every page of the guide with a controller, and back around to the first.
+		bool bAll = true;
+		for (int32 i = 1; i <= 7; ++i)
+		{
+			Tap(i % 2 ? EKeys::Gamepad_DPad_Right : EKeys::Gamepad_LeftStick_Right);
+			bAll &= UI->GetHelpTab() == 7 && UI->GetGuidePage() == i % 7;
+		}
+		Check(bAll, TEXT("right turns the pages of the strategy guide"));
+		Tap(EKeys::Gamepad_DPad_Left);
+		Check(UI->GetHelpTab() == 7 && UI->GetGuidePage() == 6, TEXT("left turns them back"));
+		Tap(EKeys::Gamepad_LeftShoulder);
+		const int32 Before = UI->GetHelpTab();
+		Tap(EKeys::Gamepad_RightShoulder);
+		Check(Before == 6 && UI->GetHelpTab() == 7, TEXT("LB and RB switch the Help tabs"));
+	}
+	break;
 	case 46: if (bTour) Shot(TEXT("09_help_guide")); break;
 	// The last Rare items are the ones whose text depends on the build.
 	case 47: if (bTour) Check(Click(TEXT("Items")), TEXT("Help goes back to items")); break;
@@ -841,7 +872,7 @@ bool AScrapBot::PlayPauseMenu()
 	case 51: if (bTour) Shot(TEXT("09_help_rare")); break;
 	case 53: if (bTour) { UI->SetRarity(0); Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Help closes")); } break;
 	case 54: if (bTour) Check(Click(TEXT("Settings")) && UI->GetPage() == EScrapPage::Settings, TEXT("Settings opens while paused")); break;
-	case 56: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); } break;
+	case 56: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::None && PC->IsPauseMenuOpen(), TEXT("Escape goes back one screen")); Check(UI->GetSelected() == TEXT("Settings"), TEXT("and lands on the button it left by")); } break;
 	case 57: if (bTour) Check(Click(TEXT("Cheats")) && UI->GetPage() == EScrapPage::CheatWarning, TEXT("Cheats asks first")); break;
 	case 58: if (bTour) Shot(TEXT("08_cheat_warning")); break;
 	case 59: if (bTour) Check(Click(TEXT("Cancel")) && UI->GetPage() == EScrapPage::None && Game->CountsForStats(), TEXT("saying no keeps the run normal")); break;

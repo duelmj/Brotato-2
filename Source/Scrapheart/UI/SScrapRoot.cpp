@@ -253,9 +253,13 @@ void SScrapRoot::Rebuild()
 	// A different screen starts with its main button selected.
 	if (const int32 Now = static_cast<int32>(Phase) * 1000 + static_cast<int32>(Page) * 10 + (Controller->IsPauseMenuOpen() ? 1 : 0); Now != LastScreen)
 	{
+		// Going back lands on the button you left by.
+		const bool bBack = bGoingBack || (Page == EScrapPage::None && LastPage != EScrapPage::None && LastScreen - static_cast<int32>(LastPage) * 10 == Now);
+		if (LastScreen >= 0) LeftBy.Add(LastScreen, Selected);
 		LastScreen = Now;
+		LastPage = Page;
 		OpenedAt = FPlatformTime::Seconds();
-		Selected.Reset();
+		Selected = bBack ? LeftBy.FindRef(Now) : FString();
 		GiveNotice.Reset();
 	}
 	switch (Page)
@@ -324,6 +328,13 @@ void SScrapRoot::MoveSelection(const FVector2D& Way)
 		const float Cost = Ahead + Aside * 2.2f;
 		if (Cost < BestCost) { BestCost = Cost; Best = B.Key; }
 	}
+	// Past either end of the pause or main menu, carry on at the other end.
+	if (Best.IsEmpty() && Way.Y != 0.f && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || (GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu)))
+	{
+		float Furthest = -4.f;
+		for (const TPair<FString, TWeakPtr<SWidget>>& B : Buttons)
+			if (FVector2D At; CentreOf(B.Key, At) && ((At - From) | Way) < Furthest) { Furthest = (At - From) | Way; Best = B.Key; }
+	}
 	if (Best.IsEmpty()) return;
 	Selected = Best;
 	CentreOf(Selected, LastCentre);
@@ -377,11 +388,10 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 		if (Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_LeftStick_Up || Key == EKeys::Gamepad_RightStick_Up) ScrollHelp(-140.f);
 		else if (Key == EKeys::Gamepad_DPad_Down || Key == EKeys::Gamepad_LeftStick_Down || Key == EKeys::Gamepad_RightStick_Down) ScrollHelp(140.f);
 		else if (bRepeat) return true;
-		else if (Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_LeftStick_Left || Key == EKeys::Gamepad_LeftShoulder) TurnHelpTab(-1);
-		else if (Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right || Key == EKeys::Gamepad_RightShoulder) TurnHelpTab(1);
-		else if (Key == EKeys::Gamepad_FaceButton_Left && HelpTab == 1) SetRarity((Rarity + 1) % (UScrapRun::MaxTier + 1));
-		else if (Key == EKeys::Gamepad_FaceButton_Left && HelpTab == 5) { HelpMap = (HelpMap + 1) % UScrapBalance::Get().Maps.Num(); Rebuild(); }
-		else if (Key == EKeys::Gamepad_FaceButton_Left && HelpTab == 7) { GuideTab = (GuideTab + 1) % UE_ARRAY_COUNT(GuideTabs); Rebuild(); }
+		else if (Key == EKeys::Gamepad_LeftShoulder) TurnHelpTab(-1);
+		else if (Key == EKeys::Gamepad_RightShoulder) TurnHelpTab(1);
+		else if (Key == EKeys::Gamepad_DPad_Left || Key == EKeys::Gamepad_LeftStick_Left) TurnHelpPage(-1);
+		else if (Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right) TurnHelpPage(1);
 		else if (FPlatformTime::Seconds() - OpenedAt > 0.4 && (Key == EKeys::Gamepad_FaceButton_Bottom || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right)) ClosePage();
 		return true;
 	}
@@ -600,7 +610,7 @@ TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, T
 		.VAlign(VAlign_Center)
 		.ContentPadding(FMargin(FontSize * 0.6f, FontSize * 0.45f))
 		.OnHovered_Lambda([PC = Controller]() { AScrapAudio::Play(PC.Get(), "Hover"); })
-		.OnClicked_Lambda([Press]() { Press(); return FReply::Handled(); })
+		.OnClicked_Lambda([this, Press, Name = TestName.IsEmpty() ? Text : TestName]() { Selected = Name; Press(); return FReply::Handled(); })
 		[ Label(Text, FontSize, bEnabled ? ScrapStyle::Cream : ScrapStyle::Muted) ]
 	];
 	if (bEnabled)
@@ -682,6 +692,18 @@ void SScrapRoot::TurnHelpTab(int32 By)
 	AScrapAudio::Play(Controller.Get(), "Hover");
 	Rebuild();
 	if (Page == EScrapPage::Give) Selected = DefaultButton();
+}
+
+/** The second row of buttons on some Help tabs: rarities, maps, or the pages of the strategy guide. */
+void SScrapRoot::TurnHelpPage(int32 By)
+{
+	auto Turn = [By](int32& Now, int32 Num) { Now = (Now + By + Num) % Num; };
+	if (HelpTab == 1) Turn(Rarity, UScrapRun::MaxTier + 1);
+	else if (HelpTab == 5) Turn(HelpMap, UScrapBalance::Get().Maps.Num());
+	else if (HelpTab == 7) Turn(GuideTab, UE_ARRAY_COUNT(GuideTabs));
+	else return;
+	AScrapAudio::Play(Controller.Get(), "Hover");
+	Rebuild();
 }
 
 void SScrapRoot::ScrollHelp(float By)
@@ -949,7 +971,9 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 	if (HelpTab == 7)
 		for (int32 i = 0; i < UE_ARRAY_COUNT(GuideTabs); ++i)
 			Tiers->AddSlot().AutoWidth().Padding(4, 0)[ MakeButton(GuideTabs[i], i == GuideTab, [this, i]() { GuideTab = i; Rebuild(); }, true, 14, 172, TEXT("Guide ") + FString(GuideTabs[i])) ];
-	if (!bGive && Controller->IsUsingPad() && (HelpTab == 1 || HelpTab == 5 || HelpTab == 7)) Note += TEXT("  X shows the next part.");
+	FString PadHint;
+	if (Controller->IsUsingPad() && !bGive)
+		PadHint = TEXT("LB and RB switch tabs.") + FString(HelpTab == 7 ? TEXT("  Left and right switch pages.") : HelpTab == 1 ? TEXT("  Left and right switch rarity.") : HelpTab == 5 ? TEXT("  Left and right switch maps.") : TEXT("")) + TEXT("  Up and down scroll.");
 	const TSharedRef<SWidget> Above = HelpTab == 5 ? MapTabs(HelpMap, TEXT("Help ")) : StaticCastSharedRef<SWidget>(Tiers);
 	const float Scroll = bKeepScroll && HelpList ? HelpList->GetScrollOffset() : 0.f;
 	bKeepScroll = false;
@@ -962,7 +986,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(Note, 15, bGive ? ScrapStyle::Cream : Soft, false, 1300.f) ];
 	if (bGive || HelpTab == 1 || HelpTab == 5 || HelpTab == 7) Middle->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Above ];
 	Middle->AddSlot().FillHeight(1).HAlign(HAlign_Center)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Grid ] ];
-	const TSharedRef<SWidget> Result = Frame(bGive ? TEXT("GIVE ITEMS") : TEXT("HELP"), Tabs, SNew(SBox).HeightOverride(BodyHeight)[ Middle ], FString(),
+	const TSharedRef<SWidget> Result = Frame(bGive ? TEXT("GIVE ITEMS") : TEXT("HELP"), Tabs, SNew(SBox).HeightOverride(BodyHeight)[ Middle ], PadHint,
 		MakeButton(bGive ? TEXT("Back") : TEXT("Close"), true, [this]() { ClosePage(); }, true, 20, 260), 0.88f);
 	HelpList->SetScrollOffset(Scroll);
 	return Result;

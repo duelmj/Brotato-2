@@ -25,7 +25,9 @@ public:
 	void OpenPage(EScrapPage NewPage);
 	/** Shows a line of text at the top of the shop. */
 	void ShowNotice(const FString& Text);
-	void ClosePage() { OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); }
+	int32 GetHelpTab() const { return HelpTab; }
+	int32 GetGuidePage() const { return GuideTab; }
+	void ClosePage() { bGoingBack = true; OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); bGoingBack = false; }
 	EScrapPage GetPage() const { return Page; }
 	static FString PictureOfItem(const FScrapItemDef& Item);
 	void SetRarity(int32 Tier);
@@ -119,6 +121,7 @@ private:
 	FName Picked;
 	int32 HelpTab = 0;
 	int32 GuideTab = 0;
+	void TurnHelpPage(int32 By);
 	int32 AwardTab = 0;
 	int32 Rarity = 0; // 0 shows every item
 	int32 RecordView = 0; // both, first person, overhead
@@ -139,9 +142,12 @@ private:
 	mutable TMap<FString, TWeakPtr<SWidget>> Buttons;
 	mutable TMap<FString, TFunction<void()>> Presses;
 	TMap<FString, TWeakPtr<SWidget>> Fields; // boxes to type in, which a controller skips
-	FString Selected;
+	mutable FString Selected;
 	FVector2D LastCentre = FVector2D::ZeroVector;
 	float MouseTravel = 0.f; // since a controller button was last pressed
 	int32 LastScreen = -1;
+	EScrapPage LastPage = EScrapPage::None;
+	TMap<int32, FString> LeftBy; // the button last selected on each screen
+	bool bGoingBack = false;
 	double OpenedAt = 0.0;
 };
