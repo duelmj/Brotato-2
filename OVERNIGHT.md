@@ -22,7 +22,7 @@ The last row is smaller runs: 63 games a level for levels 1 to 3, 126 each for 4
 
 **Still off**
 - The danger is all in rounds 5 to 13. After round 13 hardly any run is lost, on any level: whoever gets that far usually wins. Not changed, because it needs a decision on how hard the end should be.
-- Soldier is last: 6 of 15 on level 1, 3 of 15 on level 2, and 1 win in 27 above that. He got a lot more than a slight buff. The bot may be bad at him, so play him before changing him again.
+- Soldier is last: 6 of 15 on level 1, 3 of 15 on level 2, and 1 win in 57 above that. He got a lot more than a slight buff. The bot may be bad at him, so play him before changing him again.
 - Big Chungus: 12 of 15 on level 1, 4 of 15 on level 2, 2 of 15 on level 3, none in 6 on each of levels 4 and 5. Good on level 1, still below normal above it.
 - Hand weapons beat guns for the bot, which likes to stand close. The weakest guns got a small boost.
 - Overflow Valve + Heart-Shaped Engine were weakened a little, but the pair was not tested again by itself.
