@@ -127,6 +127,15 @@ namespace
 			+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom)[ SNew(SImage).Image(ScrapStyle::Picture(TEXT("Stat_Luck"), Height * 0.5f)) ];
 	}
 
+	/** A picture on a soft glow in the color of its rarity. The glow takes no extra room. */
+	TSharedRef<SWidget> Glowing(const FString& Name, float Height, int32 Tier)
+	{
+		const FLinearColor Shine = Tier > 1 ? ScrapStyle::Tier(Tier).CopyWithNewOpacity(0.75f) : FLinearColor(0.55f, 0.58f, 0.66f, 0.28f);
+		return SNew(SOverlay)
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(FMargin(-Height * 0.45f))[ SNew(SImage).Tag("Glow").Image(ScrapStyle::Picture(TEXT("Glow"), Height * 1.9f)).ColorAndOpacity(Shine) ]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)[ Picture(Name, Height) ];
+	}
+
 	const TCHAR* const AwardTabs[] = { TEXT("Achievements"), TEXT("Win badges"), TEXT("Records"), TEXT("Lifetime stats") };
 	FString AwardButton(int32 Tab) { return TEXT("Tab ") + FString(AwardTabs[Tab]); }
 
@@ -827,6 +836,7 @@ TArray<FString> SScrapRoot::FindMisfits() const
 		}
 		if (Type == "SImage")
 		{
+			if (W->GetTag() == "Glow") return; // only a shine behind a picture
 			// Long flat ones are the shadows at the ends of a list.
 			if (bInSight && Rect.GetSize().Y < 260.f && Rect.GetSize().X < Rect.GetSize().Y * 6.f) Leaves.Add({ TEXT("a picture"), Rect, false });
 			return;
@@ -2019,9 +2029,12 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 	const bool bAfford = Run.Bolts >= Offer.Price;
 	// A card with a lot to say gets a smaller picture, so that the text can stay large.
 	int32 Lines = Waste.IsEmpty() ? 0 : 1;
-	for (const TCHAR C : Effect + Waste) Lines += C == TCHAR('\n');
+	TArray<FString> Rows;
+	(Effect + TEXT("\n") + Waste).ParseIntoArray(Rows, TEXT("\n"));
+	if (Offer.Kind != EScrapOfferKind::Weapon) Lines = 0;
+	for (const FString& Row : Rows) Lines += FMath::DivideAndRoundUp(Row.Len(), 24); // long ones wrap
 	if (Offer.Kind == EScrapOfferKind::Weapon && WeaponExtras(*B.FindWeapon(Offer.Id)).Len() > 28) Lines = 4;
-	const float Tall = Lines > 4 ? 46.f : Lines > 2 ? 58.f : 74.f;
+	const float Tall = Offer.Kind == EScrapOfferKind::Weapon ? (Lines > 3 ? 46.f : 74.f) : Lines > 4 ? 58.f : Lines > 3 ? 68.f : Lines > 2 ? 78.f : Lines > 1 ? 100.f : 116.f;
 	const float Wrap = CardWide - 32.f;
 	if (!Top) Top = Label(Kind, 13, Accent, true, Wrap);
 	if (!Middle) Middle = Fit(WithWarning(Label(Effect, 16, ScrapStyle::Cream, true, Wrap), Waste, 13, Wrap), VAlign_Center);
@@ -2032,7 +2045,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(24).VAlign(VAlign_Center)[ Top.ToSharedRef() ] ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2)[ Label(Name, 19, Offer.Tier > 1 ? FMath::Lerp(ScrapStyle::Tier(Offer.Tier), FLinearColor::White, 0.35f) : ScrapStyle::Cream, true, Wrap) ]
-			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2)[ Picture(Image, Tall) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2)[ Glowing(Image, Tall, Offer.Tier) ]
 			+ SVerticalBox::Slot().FillHeight(1).Padding(0, 2)[ Middle.ToSharedRef() ]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 6)[ Label(Flavor, 11, ScrapStyle::Cream.CopyWithNewOpacity(0.55f), false, Wrap) ]
 			+ SVerticalBox::Slot().AutoHeight()[ MakeButton(FString::Printf(TEXT("Buy  %d"), Offer.Price), bAfford, [this, Index]() { Buy(Index); }, bAfford, 16, 0.f, FString::Printf(TEXT("Buy %d"), Index + 1)) ]
@@ -2153,20 +2166,25 @@ TSharedRef<SWidget> SScrapRoot::BuildItems()
 	const float Place = GetItemScroll();
 	const TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	int32 Count = 0;
-	auto Add = [&](const FString& Name, const FString& Effect, const FLinearColor& Color)
+	auto Add = [&](const FString& Image, const FString& Name, const FString& Effect, const FLinearColor& Color)
 	{
 		++Count;
 		List->AddSlot().AutoHeight().Padding(0, 0, 8, 7)
 		[
-			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(Name)).Font(ScrapStyle::Font(13, true)).ColorAndOpacity(Color).WrapTextAt(268.f) ]
-			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(Effect)).Font(ScrapStyle::Font(12, false)).ColorAndOpacity(Soft).WrapTextAt(268.f) ]
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top).Padding(0, 0, 8, 0)[ Picture(Image, 38) ]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(Name)).Font(ScrapStyle::Font(13, true)).ColorAndOpacity(Color).WrapTextAt(220.f) ]
+				+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(FText::FromString(Effect)).Font(ScrapStyle::Font(12, false)).ColorAndOpacity(Soft).WrapTextAt(220.f) ]
+			]
 		];
 	};
-	if (const FScrapSpecialDef* S = Run.GetSpecial()) Add(S->DisplayName + TEXT("  (special)"), SpecialEffect(*S), FMath::Lerp(S->Color, FLinearColor::White, 0.3f));
+	if (const FScrapSpecialDef* S = Run.GetSpecial()) Add(S->Picture, S->DisplayName + TEXT("  (special)"), SpecialEffect(*S), FMath::Lerp(S->Color, FLinearColor::White, 0.3f));
 	for (const TPair<FName, int32>& Pair : Run.Items)
 		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Pair.Key); I && !I->bUpgrade)
-			Add(I->DisplayName + (Pair.Value > 1 ? FString::Printf(TEXT("  x%d, each:"), Pair.Value) : FString()), UScrapRun::DescribeItem(*I, 1, Run.GetCharacter().RegenScale), FMath::Lerp(ScrapStyle::Tier(I->Tier), FLinearColor::White, 0.45f));
+			Add(ItemPicture(*I), I->DisplayName + (Pair.Value > 1 ? FString::Printf(TEXT("  x%d, each:"), Pair.Value) : FString()), UScrapRun::DescribeItem(*I, 1, Run.GetCharacter().RegenScale), FMath::Lerp(ScrapStyle::Tier(I->Tier), FLinearColor::White, 0.45f));
 	if (Count == 0) List->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Label(TEXT("Nothing yet"), 12, Soft, false) ];
 
 	const bool bShop = GetGame()->GetPhase() == EScrapPhase::Shop && !Controller->IsPauseMenuOpen();
@@ -2418,14 +2436,14 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 	return Frame(TEXT("MYSTERY BOX"), Line(Run.PendingBoxes > 1 ? FString::Printf(TEXT("Free, and yours to keep or recycle.  %d more to open."), Run.PendingBoxes - 1) : FString(TEXT("It is free. Keep what is inside, or recycle it for bolts.")), 20), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
-			SNew(SBox).WidthOverride(480).HeightOverride(500)
+			SNew(SBox).WidthOverride(480).HeightOverride(520)
 			[
 				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(I->Tier)).Padding(14)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(UScrapRun::RarityName(I->Tier) + FString(TEXT(" item")) + (Have > 0 ? FString::Printf(TEXT("  (have %d)"), Have) : FString()), 16, Shade) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2)[ Label(I->DisplayName, 27, ScrapStyle::Cream, true, 430.f) ]
-					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2)[ Picture(ItemPicture(*I), 76) ]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Glowing(ItemPicture(*I), 128, I->Tier) ]
 					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(WithWarning(Label(UScrapRun::DescribeItem(*I, 1, Run.GetCharacter().RegenScale), 19, ScrapStyle::Cream, true, 430.f), Run.CapWarning(*I, 1), 14, 430.f), VAlign_Center) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(I->Description, 14, Soft, false, 430.f) ]
 					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it  (A)") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
@@ -2457,7 +2475,7 @@ static TSharedRef<SWidget> ChoiceCard(float Wide, float Tall, int32 Tier, const 
 				+ SHorizontalBox::Slot().AutoWidth()
 				[
 					SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(1.f, 1.f, 1.f, 0.09f)).Padding(8)
-					[ SNew(SBox).WidthOverride(80).HeightOverride(80).HAlign(HAlign_Center).VAlign(VAlign_Center)[ Picture(Image, 76) ] ]
+					[ SNew(SBox).WidthOverride(80).HeightOverride(80).HAlign(HAlign_Center).VAlign(VAlign_Center)[ Glowing(Image, 78, Tier) ] ]
 				]
 				+ SHorizontalBox::Slot().FillWidth(1).Padding(14, 2, 0, 0)
 				[

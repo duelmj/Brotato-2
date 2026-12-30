@@ -12,7 +12,7 @@ import bpy
 from mathutils import Matrix, Vector
 from kit import *
 from models import MODELS, SIDES
-for extra in ("fire", "nuke", "arms"):
+for extra in ("fire", "nuke", "arms", "items"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), extra + ".py")):
         __import__(extra)
 PREFIX = ""  # the map whose machines are being drawn

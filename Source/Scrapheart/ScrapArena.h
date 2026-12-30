@@ -53,4 +53,5 @@ private:
 	UPROPERTY() TObjectPtr<class UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<class USkyLightComponent> Sky;
 	UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
+	UPROPERTY() TObjectPtr<class UPostProcessComponent> Grade;
 };

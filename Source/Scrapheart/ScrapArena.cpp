@@ -2,6 +2,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -36,6 +37,16 @@ AScrapArena::AScrapArena()
 	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>("Fog");
 	Fog->SetupAttachment(RootComponent);
 	Fog->SetVisibility(false);
+
+	// Richer color and a touch of contrast. This is worked out in a step the engine takes anyway, so it costs nothing.
+	Grade = CreateDefaultSubobject<UPostProcessComponent>("Grade");
+	Grade->SetupAttachment(RootComponent);
+	Grade->bUnbound = true;
+	FPostProcessSettings& G = Grade->Settings;
+	G.bOverride_ColorSaturation = G.bOverride_ColorContrast = G.bOverride_ColorGammaShadows = G.bOverride_VignetteIntensity = true;
+	G.ColorSaturation = FVector4(1.0, 1.0, 1.0, 1.14);
+	G.ColorContrast = FVector4(1.0, 1.0, 1.0, 1.06);
+	G.VignetteIntensity = 0.5f;
 }
 
 UStaticMeshComponent* AScrapArena::AddShape(const TCHAR* Mesh, const TCHAR* Material, const FVector& Pos, const FVector& Size,
@@ -123,6 +134,8 @@ void AScrapArena::Build()
 	Fog->SetFogMaxOpacity(0.72f);
 	Fog->SetFogCutoffDistance(27000.f);
 	Fog->SetFogInscatteringColor(bFire ? FLinearColor(0.34f, 0.075f, 0.025f) : FLinearColor(0.20f, 0.25f, 0.095f));
+	// Shadows lean blue in the yard, purple in the fire and green at the plant, so that they set off the warm lights. The fire gets brighter shadows, as its machines are dark.
+	Grade->Settings.ColorGammaShadows = bFire ? FVector4(1.02, 0.99, 1.10, 1.10) : bToxic ? FVector4(0.98, 1.03, 1.04, 1.02) : FVector4(0.97, 1.0, 1.08, 1.02);
 	if (bFire) BuildHell(); else if (bToxic) BuildReactor(); else BuildYard();
 }
 

@@ -60,8 +60,17 @@ surface(m, color, node(m, unreal.MaterialExpressionPerInstanceCustomData, -700, 
 finish(m)
 
 
-def custom(material, code, inputs):
+def custom(material, code, inputs, more=None):
+    """more: further results the code writes, as name: number of values."""
     n = node(material, unreal.MaterialExpressionCustom, -400, 0, code=code, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    if more:
+        outs = []
+        for name, size in more.items():
+            o = unreal.CustomOutput()
+            o.set_editor_property("output_name", name)
+            o.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1 if size == 1 else unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+            outs.append(o)
+        n.set_editor_property("additional_outputs", outs)
     pins = []
     for name in inputs:
         pin = unreal.CustomInput()
@@ -115,13 +124,15 @@ c = lerp(c, float3(0.50, 0.23, 0.025), paint * worn);
 float band = step(455, r) * step(r, 515);
 float stripe = step(0.5, frac(a * 12 / 6.28318 * 2 + r / 160.0));
 c = lerp(c, lerp(float3(0.02, 0.02, 0.022), float3(0.60, 0.29, 0.02), stripe), band * worn * 0.8);
+float oil = smoothstep(0.70, 0.80, N.Clouds(w / 270.0 + 90.0));
+Rough = lerp(lerp(0.80, 0.52, saturate(bars + rivet + 0.7 * n * grime)), 0.16, oil);
 return c;
 """, {
     "WorldPos": node(m, unreal.MaterialExpressionWorldPosition, -800, 0),
     "Color": node(m, unreal.MaterialExpressionVectorParameter, -800, 200, parameter_name="Color", default_value=unreal.LinearColor(0.2, 0.17, 0.15, 1)),
-})
-out(floor, P.MP_BASE_COLOR)
-out(node(m, unreal.MaterialExpressionConstant, -300, 200, r=0.72), P.MP_ROUGHNESS)
+}, {"Rough": 1})
+out(floor, P.MP_BASE_COLOR, "return")
+out(floor, P.MP_ROUGHNESS, "Rough")
 finish(m)
 
 m = new_material("M_ScrapSky")
@@ -174,7 +185,7 @@ return lerp(c, Flash > 0 ? float3(1, 1, 1) : float3(0.1, 1, 0.25), saturate(abs(
 out(base, P.MP_BASE_COLOR)
 out(custom(m, """
 float rim = pow(1 - saturate(dot(Normal, View)), 3);
-return Base * (saturate(1 - UV0.y) * Glow + abs(Flash) * 0.8 + rim * 0.35);
+return Base * (saturate(1 - UV0.y) * Glow + abs(Flash) * 0.8 + rim * 0.55) + rim * float3(0.050, 0.060, 0.085);
 """, {"Base": base, "UV0": uv0, "Glow": glow, "Flash": flash,
       "Normal": node(m, unreal.MaterialExpressionPixelNormalWS, -900, 950), "View": node(m, unreal.MaterialExpressionCameraVectorWS, -900, 1050)}), P.MP_EMISSIVE_COLOR)
 
@@ -258,20 +269,16 @@ struct FCracks
 	/** x: distance to the nearest crack between plates, y: a number for the plate. */
 	float2 Plates(float2 p)
 	{
-		float2 n = floor(p), f = frac(p), mg = 0, mr = 0;
-		float best = 8;
+		float2 n = floor(p), f = frac(p), mg = 0, r1 = 0, r2 = 8;
+		float d1 = 64, d2 = 64;
 		for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
 		{
 			float2 g = float2(i, j), r = g + 0.12 + 0.76 * Hash2(n + g) - f;
 			float d = dot(r, r);
-			if (d < best) { best = d; mr = r; mg = g; }
+			if (d < d1) { d2 = d1; r2 = r1; d1 = d; r1 = r; mg = g; }
+			else if (d < d2) { d2 = d; r2 = r; }
 		}
-		best = 8;
-		for (int l = -2; l <= 2; l++) for (int k = -2; k <= 2; k++)
-		{
-			float2 g = mg + float2(k, l), r = g + 0.12 + 0.76 * Hash2(n + g) - f;
-			if (dot(mr - r, mr - r) > 0.00001) best = min(best, dot(0.5 * (mr + r), normalize(r - mr)));
-		}
+		float best = dot(0.5 * (r1 + r2), normalize(r2 - r1));
 		return float2(best, Hash2(n + mg).x);
 	}
 } C;
@@ -284,12 +291,13 @@ def where(material):
             "Color": node(material, unreal.MaterialExpressionVectorParameter, -800, 200, parameter_name="Color", default_value=unreal.LinearColor(0.1, 0.08, 0.08, 1))}
 
 
-def ground(name, color, glow, rough=0.8):
+def ground(name, code):
+    """The code returns the colour and sets Light (what glows) and Rough. One node for all three, because the plates are costly to work out."""
     material = new_material(name)
-    inputs = where(material)
-    out(custom(material, NOISE + CRACKS + color, inputs), P.MP_BASE_COLOR)
-    out(custom(material, NOISE + CRACKS + glow, inputs), P.MP_EMISSIVE_COLOR)
-    out(node(material, unreal.MaterialExpressionConstant, -300, 200, r=rough), P.MP_ROUGHNESS)
+    all_in_one = custom(material, NOISE + CRACKS + code, where(material), {"Light": 3, "Rough": 1})
+    out(all_in_one, P.MP_BASE_COLOR, "return")
+    out(all_in_one, P.MP_EMISSIVE_COLOR, "Light")
+    out(all_in_one, P.MP_ROUGHNESS, "Rough")
     finish(material)
 
 
@@ -309,20 +317,16 @@ float r = length(w), a = atan2(w.y, w.x);
 float teeth = 470 + 46 * smoothstep(-0.25, 0.25, sin(a * 12));
 float mark = step(400, r) * step(r, teeth) + step(150, r) * step(r, 186) + step(186, r) * step(r, 400) * step(abs(sin(a * 3)) * r, 22);
 c = lerp(c, float3(0.25, 0.018, 0.010), saturate(mark) * 0.75 * smoothstep(0.34, 0.62, N.Clouds(w / 70.0 + 3.0)));
-return c;
-""", """
-float2 w = WorldPos.xy, bend = float2(N.Clouds(w / 170.0), N.Clouds(w / 170.0 + 31.0)) - 0.5;
-float2 v = C.Plates(w / 330.0 + bend * 0.55);
+Rough = lerp(0.85, 0.34, saturate(smoothstep(0.62, 0.78, N.Clouds(w / 390.0 + 60.0)) + 0.35 * v.y * mid));
 float heat = smoothstep(0.36, 0.66, N.Clouds(w / 640.0 + 17.0));
 float flow = 0.65 + 0.35 * sin(Time * 0.9 + N.Clouds(w / 130.0) * 14.0);
 float core = 1 - smoothstep(0.003, 0.017, v.x), halo = pow(saturate(1 - v.x / 0.16), 3);
-return (float3(1.0, 0.24, 0.025) * core * 0.26 + float3(0.8, 0.07, 0.006) * halo * 0.075) * heat * flow;
+Light = (float3(1.0, 0.24, 0.025) * core * 0.26 + float3(0.8, 0.07, 0.006) * halo * 0.075) * heat * flow;
+return c;
 """)
 
 # The sea of lava around it: dark crust that drifts, bright where it breaks.
 ground("M_Lava", """
-return float3(0.03, 0.02, 0.02);
-""", """
 float2 w = WorldPos.xy, drift = float2(Time * 9.0, Time * 4.0);
 float2 bend = float2(N.Clouds((w + drift) / 420.0), N.Clouds((w - drift) / 420.0 + 31.0)) - 0.5;
 float2 v = C.Plates((w + drift) / 620.0 + bend * 1.3), u = C.Plates((w + drift * 1.4) / 210.0 + bend * 1.8);
@@ -331,8 +335,10 @@ float open = smoothstep(0.52, 0.74, hot);
 float crack = 1 - smoothstep(0.0, lerp(0.05, 0.22, open), v.x), small = 1 - smoothstep(0.0, 0.07 + 0.2 * open, u.x);
 float heat = saturate(crack + small * 0.45 + open * 0.16 + pow(saturate(1 - v.x / 0.3), 3) * 0.25);
 float pulse = 0.85 + 0.15 * sin(Time * 1.3 + hot * 20.0);
-return lerp(float3(0.035, 0.008, 0.004), lerp(float3(0.75, 0.065, 0.006), float3(1.35, 0.36, 0.035), heat * heat), heat) * pulse;
-""", 0.9)
+Light = lerp(float3(0.035, 0.008, 0.004), lerp(float3(0.75, 0.065, 0.006), float3(1.35, 0.36, 0.035), heat * heat), heat) * pulse;
+Rough = 0.9;
+return float3(0.03, 0.02, 0.02);
+""")
 
 # Reactor Nine: poured concrete, cracked, with old markings and things growing in the joints.
 ground("M_FloorReactor", """
@@ -355,14 +361,14 @@ float r = length(w), a = atan2(w.y, w.x);
 float blade = step(150, r) * step(r, 470) * step(0.0, cos(a * 3));
 float sign = saturate(blade + step(r, 92) + step(520, r) * step(r, 556));
 c = lerp(c, float3(0.46, 0.31, 0.012), sign * worn * 0.72);
-return c;
-""", """
-float2 w = WorldPos.xy;
-float mid = N.Clouds(w / 55.0);
-float2 v = C.Plates(w / 210.0 + (float2(mid, N.Clouds(w / 55.0 + 9.0)) - 0.5) * 0.5);
-float broken = smoothstep(0.52, 0.68, N.Clouds(w / 520.0 + 44.0));
+// Puddles, where the concrete has sunk.
+float wet = smoothstep(0.62, 0.70, N.Clouds(w / 350.0 + 27.0) + 0.05 * mid);
+c *= lerp(1, 0.45, wet);
+Rough = lerp(0.82, 0.10, wet);
+broken = smoothstep(0.52, 0.68, N.Clouds(w / 520.0 + 44.0));
 float pulse = 0.6 + 0.4 * sin(Time * 0.8 + mid * 9.0);
-return float3(0.22, 1.0, 0.05) * broken * pulse * ((1 - smoothstep(0.002, 0.014, v.x)) * 0.24 + pow(saturate(1 - v.x / 0.09), 3) * 0.05);
+Light = float3(0.22, 1.0, 0.05) * broken * pulse * ((1 - smoothstep(0.002, 0.014, v.x)) * 0.24 + pow(saturate(1 - v.x / 0.09), 3) * 0.05);
+return c;
 """)
 
 ground("M_Wasteland", """
@@ -371,13 +377,12 @@ float2 v = C.Plates(w / 260.0 + (N.Clouds(w / 120.0) - 0.5) * 0.8);
 float mid = N.Clouds(w / 340.0), big = N.Clouds(w / 2100.0 + 3.0);
 float3 c = lerp(Color * 0.65, Color * float3(1.7, 1.45, 1.1), mid) * lerp(0.6, 1.25, big);
 c *= lerp(0.45, 1, smoothstep(0.0, 0.06, v.x));
-return lerp(c, float3(0.020, 0.040, 0.012), smoothstep(0.62, 0.68, N.Clouds(w / 900.0 + 50.0)));
-""", """
-float2 w = WorldPos.xy;
 float deep = N.Clouds(w / 900.0 + 50.0), pool = smoothstep(0.66, 0.72, deep), rim = smoothstep(0.60, 0.67, deep) * (1 - pool);
 float swirl = N.Clouds(w / 190.0 + float2(Time * 0.05, -Time * 0.03) + N.Clouds(w / 260.0) * 2.0);
-return float3(0.20, 0.85, 0.05) * (pool * lerp(0.30, 1.0, smoothstep(0.35, 0.7, swirl)) + rim * 0.08);
-""", 0.75)
+Light = float3(0.20, 0.85, 0.05) * (pool * lerp(0.30, 1.0, smoothstep(0.35, 0.7, swirl)) + rim * 0.08);
+Rough = lerp(0.8, 0.2, pool);
+return lerp(c, float3(0.020, 0.040, 0.012), smoothstep(0.62, 0.68, deep));
+""")
 
 
 def dome(name, code):

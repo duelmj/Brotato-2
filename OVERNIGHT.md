@@ -81,3 +81,13 @@ Phase 5 log (resume here)
 - DONE and checked (screens, quick, ten, never, logic): level up screen, mystery box with all 20 stats, special pick after round 10, specials out of the shop. Pictures sent to the owner. New check `ten` plays through round 10 and picks.
 - Balance change 1, Soldier: Max HP 0 -> +8, Armor 0 -> +3, Attack Speed 50 -> 60. Reason: 1 win in 14 on level 1, a third of the usual damage.
 - Next: calibration pass, 1 game per clanker, level and map (315 games): Saved/Playtest/cal1.json. Tune the levels to 90/60/30/10/5, repeat, then the full 1575.
+- OWNER'S NEW JOB (visuals): give every item a cool picture of its own; remake those too similar or identical. Then review other models and looks for more ways to make the game look better. Keep the PC in mind: goal at least 50 fps on this system (measure with Tools/Speed.ps1 before and after). Do this next to the balance job.
+- Owner: if Hellforge runs badly, tone it down very slightly. Under 50 fps is ok there, but never under 40.
+- Owner: items that share a picture AND do nearly the same thing: consider removing one of them.
+
+### Visuals (done 2026-12-30)
+- Every one of the 190 items has a picture no other item uses. 127 new models in Art/items.py.
+- Removed 11 items that shared a picture and did nearly the same as another (the one kept is in brackets): Manhole Cover (Welded Shut), Tea Cosy (Old Blanket), Leaky Fireworks (Gremlin Oil), Cactus Vest (Porcupine Plate), Jitter Juice (Loose Wire), Spring Heels (Oil Can), Brass Knees (Rusty Medal), Alarm Clock (Hot Capacitor), Coffee Can Engine (Adrenaline Pump), Chipped Lens (Second-Hand Eye), Fridge Magnet (Ferrous Heart).
+- Larger item pictures with a glow in the color of the rarity in the shop, mystery box and level ups. Small pictures in the items list.
+- Game: richer color, shadows tinted per map, a thin light edge on all machines, shiny oil and puddles on the floors.
+- Hellforge at round 13: 24.1 ms a frame before (42 fps), 15.8 ms after (63 fps). The floor worked out its cracks 5 times over. Reactor 59 fps, Yard 57 fps (Yard measured before the change).
