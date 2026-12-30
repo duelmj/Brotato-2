@@ -10,6 +10,8 @@
 
 **Failed:** nothing was reverted.
 
+**Update, later on 2026-12-30: harder end and calm rounds.** Rounds now climb steadily up to a tougher boss, with calm rounds at 4, 8, 12 and 16 that pay more bolts. Last bot run, 315 games: 79 / 68 / 36 / 11 / 3% on levels 1 to 5. After it, round 19 was made a little easier, as it ended 10% of the level 1 runs that reached it; that last step only had the quick check. Details under "Later". The balance table and the first point of "Still off" below are from before this.
+
 **Balance** (bot wins, averaged over all clankers)
 
 | Level | 1 | 2 | 3 | 4 | 5 |
@@ -168,3 +170,4 @@ Full regression after the last number change: ALL CHECKS PASSED.
 - Moved out of calm rounds: Towmaster (level 2: 8->9, level 4: 8->7), Foreman (level 4: 12->13), the elite of 12 to 11. Round 14 now has an elite.
 - Enemy HP x damage per round (1.0 before): 1: 1 x 1, 2: 1 x 1, 3: 1 x 1, 4: 0.85 x 0.8, 5: 0.95 x 0.9, 6: 1 x 1, 7: 0.92 x 0.8, 8: 0.85 x 0.75, 9: 0.9 x 0.73, 10: 0.93 x 0.8, 11: 0.88 x 0.73, 12: 0.85 x 0.75, 13: 1.05 x 1.0, 14: 1.25 x 1.3, 15: 1.45 x 1.55, 16: 1.05 x 0.95, 17: 2.2 x 2.1, 18: 2.6 x 2.4, 19: 3.1 x 2.8, 20: 1.6 x 2.0. The boss is scaled by round 20.
 - Curve 1 (252 games, levels 1, 2, 3, 5): 90 / 66 / 31 / 3 %. Curve 2: 88 / 61 / 44 / 11 %. Then rounds 17 to 20 a little harder, level 3 HP 2.15->2.25 and damage 2.5->2.65, level 5 3.45->3.55 and 3.85->3.95.
+- Curve 3 (315 games): 79 / 68 / 36 / 11 / 3 %. Full regression: ALL CHECKS PASSED. After it, only numbers changed: round 18 2.6 x 2.4 -> 2.55 x 2.35, round 19 3.1 x 2.8 -> 2.85 x 2.55. Not played again by the bots.

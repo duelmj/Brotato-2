@@ -43,7 +43,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 ## Next steps
 
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
-- The big balance pass is done (win rates and what is still off are in `OVERNIGHT.md`). Open: almost no run is lost after round 13, Soldier is far behind for the bot, and the win rates in the strategy guide are old.
+- The big balance pass is done (win rates and what is still off are in `OVERNIGHT.md`). Open: the owner still has to try the harder rounds 13 to 20 and the calm rounds, Soldier is far behind for the bot, and the win rates in the strategy guide are old.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
@@ -136,8 +136,9 @@ Reading the logs correctly:
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
 - Harvest is the share of the bolts left on the floor that you get when a round ends. It starts at 40% (`BaseHarvest`) and stops at 100%. Leftover mystery boxes and repair kits are always collected.
-- Level targets, as bot wins averaged over all clankers: 90, 60, 30, 10 and 5% on levels 1 to 5. Clankers and items should not all be equally good. Big Chungus should be really strong on level 1 and normal above it.
+- Level targets, a rough guide only, as bot wins averaged over all clankers: 90, 60, 30, 10 and 5% on levels 1 to 5. Clankers and items should not all be equally good. Big Chungus should be really strong on level 1 and normal above it.
 - Dodge is capped at 70.
+- Rounds get steadily harder up to round 20, except the calm rounds 4, 8, 12 and 16 (`bBreak`), which are easier and pay more bolts, so the player can breathe and save up. No elites, mini bosses, rush or falling junk in them, and nothing on screen marks or names them. The game should not be a sweaty grind the whole time.
 - Every item has a picture of its own (`Art/items.py`, `Picture` in the ini). Do not add an item that does nearly the same as another.
 - Speed goal on the owner's PC: 50 frames a second, never under 40. All maps ran at about 60 in round 13 on 2026-12-30.
 - The Golden Cock turns one robot chicken gold, which drops 1 bolt a second. It is only sold in the shop, only to chicken owners, once a run. It drops nothing in endless, like everything else.
