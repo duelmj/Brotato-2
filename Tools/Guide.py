@@ -81,7 +81,7 @@ def effects(runs):
 
 
 # These pay in bolts, luck or slow growth, which a short fight cannot show.
-SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt FridgeMagnet TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear".split())
+SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt FridgeMagnet TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest".split())
 def slow(i): return i in SLOW or "LuckStat=" in ITEMS[i]
 
 
@@ -110,7 +110,7 @@ def for_game(plays, plans, five, eff):
         if kind == "w": card(3, "Gun_NukeLauncher", "", "Grade S", "", "Very rare. Buy it if you ever see it.", 4, "NukeLauncher")
         for i in sorted((i for i in table if (kind, i) in eff and i != "NukeLauncher" and "bUpgrade=True" not in table[i] and not (kind == "i" and slow(i))), key=lambda i: -eff[kind, i][0]):
             g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", f"Clankers lasted {abs(eff[kind, i][0]):.0f}% {'longer' if eff[kind, i][0] >= 0 else 'shorter'}" + (" than with the average weapon" if kind == "w" else " with it"), TIER[g], i)
-    for i in sorted((i for i in ITEMS if ("i", i) in eff and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
+    for i in sorted((i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
         card(4, "", "", "Investment, not graded", "", NOTES["slow"].get(i, NOTES["slow_lucky"] if "LuckStat=" in ITEMS[i] else ""), 1, i)
     for s in SPECIALS:
         some = [r for r in plays if r["round"] >= 12 and "$" + s in r["kit"]]
@@ -219,7 +219,7 @@ def main():
     section("items", "Items, ranked", H(NOTES["items_lead"]))
     add('<p><input id="find" type="search" placeholder="Search items, such as armor or legendary" aria-label="Search items"></p>')
     about = ("<th>What it does</th><th>Rarity</th><th>Price</th>", lambda i: f'<td>{H(TEXT.get(i, ""))}</td><td>{RARITY[int(field(ITEMS[i], "Tier", "1")) - 1]}</td><td>{field(ITEMS[i], "Price")}</td>')
-    ranked = [i for i in ITEMS if ("i", i) in eff and "bUpgrade=True" not in ITEMS[i]]
+    ranked = [i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i]]
     tier_table("i", [i for i in ranked if not slow(i)], NOTES["item_cuts"], about)
     add(f'<h3>Investments, not ranked</h3><p>{H(NOTES["slow_lead"])}</p><div class="scroll"><table><tr><th></th><th>Name</th>{about[0]}<th>Advice</th></tr>')
     for i in sorted((i for i in ranked if slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):

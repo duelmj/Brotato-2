@@ -30,7 +30,7 @@
   ],
   [
    "Buy money items early or not at all.",
-   "Bolts per round, luck and experience pay back over many shops. After about round 12, buy strength."
+   "Bolts per round, luck and experience pay back over many shops. After about round 12, buy strength. The same goes for Harvest, your share of the bolts still on the floor when a round ends. It starts at 40% and stops at 100%, so do not buy past that."
   ],
   [
    "Speed is a spice, not a plan.",
@@ -64,7 +64,7 @@
   "Bulwark": "Slow and sturdy, and one of the hardest to win with. Match your sets and stack Armor. Do not go for money or gadgets: he falls behind.",
   "Zipper": "Fast, fragile and hard to win with. Money early for a strong late game worked best. Give him HP before anything else that is fun.",
   "Tallow": "Gadgets and helpers cover for his short reach. A tank Tallow deals too little damage, so do not overdo it.",
-  "Hoarder": "Rich and strong. Turn all that money into hand weapons or damage. Nearly every plan works.",
+  "Hoarder": "Rich and strong. Turn all that money into hand weapons or damage. Nearly every plan works. Starts with extra Harvest, so skip most Harvest items.",
   "Fuse": "Hand weapons first, with explosions as a bonus. He does badly when he spreads his money over everything.",
   "LoneGear": "Only two weapons, so make them the best you can. Two hand weapons of the same set did best.",
   "Magpie": "Pure damage. Life steal turns every hit into healing, so hitting harder keeps Magpie alive.",
@@ -241,9 +241,13 @@
    "None. These are the final numbers."
   ]
  ],
- "slow_lead": "These pay in bolts, luck or slow growth. The test fights are too short to show that, so they have advice instead of a grade.",
+ "slow_lead": "These pay in bolts, Harvest, luck or slow growth. The test fights are too short to show that, so they have advice instead of a grade.",
  "slow_lucky": "Early only, and only if your build wants this stat.",
  "slow": {
+  "Dustpan": "Early, if you often leave bolts behind.",
+  "NightCleaner": "Early. Two of them take you from 40% to 100% Harvest.",
+  "CombineHarvester": "Early for the bolts. The damage keeps it useful later.",
+  "LuckyHarvest": "Early. Useful for the Luck, and it brings more Harvest to the shop.",
   "PiggyTank": "Buy in the first five rounds.",
   "ScrapContract": "Early, if you have HP to spare.",
   "BentCoin": "Early. Luck finds better rarities.",
