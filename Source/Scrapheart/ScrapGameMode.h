@@ -120,6 +120,7 @@ public:
 	/** Seconds left in the round. */
 	float GetTimeLeft() const { return TimeLeft; }
 	bool IsBossRound() const;
+	bool IsBreakRound() const { return !IsEndless() && GetWave().bBreak; }
 	/** The final boss of the chosen difficulty. */
 	const struct FScrapEnemyDef* GetBoss() const;
 	/** A boss round is also won by outlasting the clock. */

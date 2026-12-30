@@ -152,7 +152,10 @@ TArray<FString> UScrapBalance::Validate() const
 	}
 	for (int32 R = 0; R < Rounds.Num(); ++R)
 	{
-		if (Rounds[R].Enemies.IsEmpty() || Rounds[R].Duration <= 0 || Rounds[R].SpawnInterval <= 0 || Rounds[R].SpecialDamage <= 0)
+		if (Rounds[R].bBreak && Rounds[R].Elites > 0) Problems.Add(FString::Printf(TEXT("Round %d is a break, so it should have no elites"), R + 1));
+		for (const FScrapLevelDef& L : DifficultyLevels)
+			if (Rounds[R].bBreak && L.MiniBosses.ContainsByPredicate([R](const FScrapMiniBoss& M) { return M.Round == R + 1; })) Problems.Add(FString::Printf(TEXT("Round %d is a break, so '%s' should have no mini boss in it"), R + 1, *L.Id.ToString()));
+		if (Rounds[R].EnemyHP <= 0.f || Rounds[R].EnemyDamage <= 0.f || Rounds[R].Enemies.IsEmpty() || Rounds[R].Duration <= 0 || Rounds[R].SpawnInterval <= 0 || Rounds[R].SpecialDamage <= 0)
 			Problems.Add(FString::Printf(TEXT("Round %d is incomplete"), R + 1));
 		if (!Rounds[R].Boss.IsNone() && FindEnemyIndex(Rounds[R].Boss) == INDEX_NONE) Problems.Add(FString::Printf(TEXT("Round %d has an unknown boss"), R + 1));
 		for (const FName& E : Rounds[R].Enemies)

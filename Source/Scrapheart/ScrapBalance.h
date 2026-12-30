@@ -95,6 +95,8 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") int32 LateFromRound = 10;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float LateHPGrowth = 0.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float LateDamageGrowth = 0.f;
+	/** Break rounds have fewer enemies, so each pays out more often. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BreakBoltChance = 1.f;
 	/** Later crowds are bigger, so each enemy pays out less often. */
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceLostPerRound = 0.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BoltChanceMin = 1.f;

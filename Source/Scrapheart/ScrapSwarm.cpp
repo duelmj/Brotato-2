@@ -117,8 +117,9 @@ void AScrapSwarm::SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool b
 	}
 	E.Speed = D.Speed * FMath::FRandRange(0.9f, 1.1f);
 	const FScrapDifficulty& Hard = Game->GetDifficulty();
-	E.MaxHP = E.HP = E.MaxHP * Hard.EnemyHP;
-	E.Damage *= Hard.EnemyDamage;
+	const FScrapRoundDef& Wave = Game->GetWave();
+	E.MaxHP = E.HP = E.MaxHP * Hard.EnemyHP * Wave.EnemyHP;
+	E.Damage *= Hard.EnemyDamage * Wave.EnemyDamage;
 	E.Speed *= Hard.EnemySpeed;
 	if (const float Over = Round - B.Rounds.Num(); Over > 0.f && !bBoss)
 	{
@@ -1159,7 +1160,7 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 		if (Run->Rng.FRand() * 100.f < Run->GetPerk(EScrapPerk::ChickenHeal)) Run->Heal(1.f);
 		if (!Game->IsEndless() && Run->Rng.FRand() * 100.f < Run->GetPerk(EScrapPerk::ChickenBolts)) HenBolts = 1;
 	}
-	const float PayChance = FMath::Max(B.BoltChanceMin, 1.f - B.BoltChanceLostPerRound * (Game->GetRound() - 1));
+	const float PayChance = FMath::Max(B.BoltChanceMin, 1.f - B.BoltChanceLostPerRound * (Game->GetRound() - 1)) * (Game->IsBreakRound() ? B.BreakBoltChance : 1.f);
 	int32 Left = Game->IsEndless() ? 0 : E.bElite ? B.EliteBolts : D.Brain == EScrapBrain::Runner ? D.Bolts + FMath::RoundToInt(B.BanditBoltsPerRound * Game->GetRound()) : D.bMiniBoss || Run->Rng.FRand() < PayChance ? D.Bolts : 0;
 	if (E.bHalf) Left = FMath::Min(Left, 1);
 	// Share big payouts between a few bolts, and fold into existing ones when the floor is full.

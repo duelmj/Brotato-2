@@ -138,7 +138,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	// Round and timer, top centre.
 	const bool bBoss = Game->IsBossRound();
 	const bool bHurry = Phase == EScrapPhase::Combat && !bEndless && Game->GetTimeLeft() <= 5.f;
-	P.Text(!bEndless ? FString::Printf(TEXT("ROUND %d OF %d%s"), Game->GetRound(), Game->GetRoundCount(), Game->GetLevelIndex() > 0 ? *(TEXT("   ") + Game->GetLevel().DisplayName.ToUpper()) : TEXT("")) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("NEVER ENDING") : TEXT("ENDLESS")), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
+	P.Text(!bEndless ? FString::Printf(TEXT("ROUND %d OF %d%s"), Game->GetRound(), Game->GetRoundCount(), Game->GetLevelIndex() > 0 ? *(TEXT("   ") + Game->GetLevel().DisplayName.ToUpper()) : TEXT("")) + (Game->IsBreakRound() ? TEXT("   BREAK ROUND") : TEXT("")) : FString(Game->GetMode() == EScrapMode::NeverEnding ? TEXT("NEVER ENDING") : TEXT("ENDLESS")), FVector2D(Mid.X, 26), 17, ScrapStyle::Cream, 0.5f);
 	P.Text(bEndless ? UScrapRun::FormatTime(Game->GetEndlessTime()) : FString::FromInt(FMath::CeilToInt(Game->GetTimeLeft())), FVector2D(Mid.X, 48), 46, bHurry ? ScrapStyle::Orange : ScrapStyle::Cream, 0.5f);
 	const bool bPad = PC->IsUsingPad(), bAuto = UScrapSave::Get().bAutoFire, bWatch = Game->IsWatching();
 	FString Hints;

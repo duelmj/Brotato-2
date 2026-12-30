@@ -837,11 +837,11 @@ void AScrapGameMode::Tick(float Dt)
 		SpawnTimer -= Dt;
 		if (SpawnTimer <= 0.f)
 		{
-			const bool bRush = !bEndless && !IsBossRound() && Round >= GetLevel().RushFromRound && TimeLeft < GetLevel().RushSeconds;
+			const bool bRush = !bEndless && !IsBossRound() && !IsBreakRound() && Round >= GetLevel().RushFromRound && TimeLeft < GetLevel().RushSeconds;
 			SpawnTimer += R.SpawnInterval / GetDifficulty().EnemyCount / (bRush ? GetLevel().RushScale : 1.f);
 			SpawnGroup();
 		}
-		if (const FScrapLevelDef& L = GetLevel(); L.ScrapfallSeconds > 0.f && Round >= L.ScrapfallFromRound && (ScrapfallIn -= Dt) <= 0.f)
+		if (const FScrapLevelDef& L = GetLevel(); L.ScrapfallSeconds > 0.f && !IsBreakRound() && Round >= L.ScrapfallFromRound && (ScrapfallIn -= Dt) <= 0.f)
 		{
 			ScrapfallIn = L.ScrapfallSeconds * FMath::FRandRange(0.8f, 1.2f);
 			Swarm->DropScrap((4.f + 0.5f * Round) * GetDifficulty().EnemyDamage);

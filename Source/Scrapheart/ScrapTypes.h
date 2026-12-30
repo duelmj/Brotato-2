@@ -522,6 +522,11 @@ struct FScrapRoundDef
 	UPROPERTY(EditAnywhere, Category = "Round") int32 GroupMax = 3;
 	UPROPERTY(EditAnywhere, Category = "Round") int32 MaxAlive = 40;
 	UPROPERTY(EditAnywhere, Category = "Round") TArray<FName> Enemies;
+	/** On top of the growth per round. The boss counts too. */
+	UPROPERTY(EditAnywhere, Category = "Round") float EnemyHP = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Round") float EnemyDamage = 1.f;
+	/** An easier round to catch your breath. */
+	UPROPERTY(EditAnywhere, Category = "Round") bool bBreak = false;
 	UPROPERTY(EditAnywhere, Category = "Round") int32 Elites = 0;
 	UPROPERTY(EditAnywhere, Category = "Round") FName Boss;
 	/** Damage that charges a special once. */
