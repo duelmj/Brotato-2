@@ -21,7 +21,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Where things stand (2026-12-30)
 
-- Everything finished is on `main` and there are no other working branches.
+- The branch `overnight` holds a night of work that is not on `main` yet: the owner wants to play it first. Its report is at the top of `OVERNIGHT.md`, and a playable copy is in `Dist/New`.
 - New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - New and not tried by the owner yet: Soldier. He only had a quick check that he works, as the owner asked, and is not in the strategy guide.
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
@@ -43,8 +43,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 ## Next steps
 
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
-- The owner wants a proper balance pass on the new clanker and items later. A light one on Big Chungus (12 bot games a level) gave 75% wins on level 1 and 17% on level 3, close to Magma Carter.
-- The owner will ask for a deep gameplay review to balance and tweak the clankers. Soldier's numbers are straight from Brotato and not balanced yet: in five bot games on level 1 he won one and fell in rounds 9 to 18 in the others.
+- The big balance pass is done (win rates and what is still off are in `OVERNIGHT.md`). Open: almost no run is lost after round 13, Soldier is far behind for the bot, and the win rates in the strategy guide are old.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
@@ -70,7 +69,7 @@ Set aside by the owner for later:
 
 **Testing and honesty**
 - Test when a change can affect the game. Changes to notes or other text outside the game need no game checks.
-- **Match the testing to the change.** Run all 13 checks before a new copy only when the change could really affect the game: new features, balance, combat, the shop, saving, or code that many screens share. If one fails, fix it and run them again.
+- **Match the testing to the change.** Run all checks before a new copy only when the change could really affect the game: new features, balance, combat, the shop, saving, or code that many screens share. If one fails, fix it and run them again.
 - For small, low-risk fixes, skip the full set. Build it, run one quick check of what changed, and package it. Say in the reply which of the two you did.
 - While working, run only the checks that a change affects. Look at the screenshots after changing a screen. Package once, at the end.
 - When you add or change something in the game, add a check for it where a bot can test it.
@@ -129,7 +128,7 @@ Reading the logs correctly:
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - After round 10 is won, before level ups, boxes and the shop, you choose one of three random specials for the rest of the run, with no reroll (`SpecialRound`, `EScrapPhase::Special`). The shop never sells them. Never Ending has no round 10, so the choice comes before its one shop. They charge up from damage each round; the owner looked at charging by time instead and said not for now.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
-- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 45, plus 4 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
+- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 50, plus 5 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Soldier works like Soldier in Brotato: his weapons only work while he stands still (`bStandToAttack`, `CanAttack`), and pushing against a wall counts as moving. They still reload while he walks, and are held low so you can see it. Specials, chickens and other gadgets are not affected. The bot holds its ground with him until something is about to touch him.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - A level up can be rerolled at the shop's prices, starting at the lowest on each visit. Free rerolls only work in the shop. It counts as a paid reroll for Loaded Dice and the achievement for winning without one.
@@ -151,7 +150,7 @@ Reading the logs correctly:
 Run from the project folder in PowerShell with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
 
 - `Tools/Build.ps1` builds the game.
-- `Tools/Test.ps1` runs all 13 checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
+- `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.

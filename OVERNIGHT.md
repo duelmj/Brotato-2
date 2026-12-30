@@ -1,3 +1,47 @@
+# Morning report
+
+**Where:** branch `overnight`, not pushed and not merged. A new playable copy is in `Dist/New/Windows`; the old one in `Dist/Windows` was not touched. All checks passed after the last change, and the new copy opens.
+
+**Done**
+- Everything on the list except item 6, which the owner skipped (ability recharge).
+- Asked for along the way: map row on the clanker screen, dodge cap 70, new level up screen, all stats at once on the mystery box screen, choosing 1 of 3 specials after round 10 (no longer in the shop), a picture of its own for every item, richer looks on all maps.
+- 11 near-identical items removed, 190 left. The list is under "Visuals" below.
+- Speed in one busy round 13: Hellforge 42 -> about 61 to 63 fps, Reactor and Yard 59.
+
+**Failed:** nothing was reverted.
+
+**Balance** (bot wins, averaged over all clankers)
+
+| Level | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Target | 90% | 60% | 30% | 10% | 5% |
+| The full 1,575 games | 89% | 64% | 31% | 20% | 11% |
+| After the last changes | 89% | 67% | 32% | 8% | 4% |
+
+The last row is smaller runs: 63 games a level for levels 1 to 3, 126 each for 4 and 5. The full 1,575 were not played again. Every old and new number is in the "Balance log" below.
+
+**Still off**
+- The danger is all in rounds 5 to 13. After round 13 hardly any run is lost, on any level: whoever gets that far usually wins. Not changed, because it needs a decision on how hard the end should be.
+- Soldier is last: 6 of 15 on level 1, 3 of 15 on level 2, and 1 win in 27 above that. He got a lot more than a slight buff. The bot may be bad at him, so play him before changing him again.
+- Big Chungus: 12 of 15 on level 1, 4 of 15 on level 2, 2 of 15 on level 3, none in 6 on each of levels 4 and 5. Good on level 1, still below normal above it.
+- Hand weapons beat guns for the bot, which likes to stand close. The weakest guns got a small boost.
+- Overflow Valve + Heart-Shaped Engine were weakened a little, but the pair was not tested again by itself.
+- The chicken items are hardly ever picked by the bot, so there is no verdict on them.
+- The win rates in the strategy guide are from before these changes.
+
+**Not tested:** a real controller, how anything sounds, how the red flash and the Kick Me Sign pulse feel in motion, and whether it is fun. Bots do not play like a person.
+
+**Decisions made:** a controller selects the whole shop card; M changes the map on the keyboard; Never Ending offers the special before its one shop; the achievement Nothing Special is now "win without using your special".
+
+**Playtest first**
+1. Soldier on level 1.
+2. A run past round 10: the special choice, then whether rounds 14 to 20 feel too easy.
+3. With the controller: X on a shop card, Y on the mystery box, X for the map.
+4. Sound settings, and the red flash when hit.
+5. Big Chungus on levels 1 and 2.
+
+---
+
 # Overnight work
 
 Branch: `overnight` (not pushed, not merged). Started 2026-12-30.
@@ -41,16 +85,16 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - [x] 14. Add audio settings: separate volume and on/off for music and sound effects, saved between sessions.
 
 ### Phase 5: balance (only after everything above)
-- [ ] Check past balance results first. Prioritize new, changed and lightly tested content, especially Soldier and the new ability charge. Only spot-check what is already well tested.
-- [ ] Run automated games as scripts that write results to a file, and read only the summary. Cover a range of characters, weapons, items and difficulties. Compare win rate, death round, damage and economy.
-- [ ] Test stacked items and combos. Overflow Valve + Heart-Shaped Engine is known to be too strong.
-- [ ] For fun: look for dead rounds, unavoidable deaths, useless items and one build always being best.
-- [ ] Small number changes only; log old value, new value and reason. No item redesigns, no change to overall difficulty targets.
-- [ ] The owner changed this while the work was going on: do MORE than 3 rounds of tuning, with a few deep runs, as the later rounds matter most. Do not go crazy or waste tokens. Past results still count, so skip what they cover. My limit: 5 or 6 rounds. List anything still off in the report.
+- [x] Check past balance results first. Prioritize new, changed and lightly tested content, especially Soldier and the new ability charge. Only spot-check what is already well tested.
+- [x] Run automated games as scripts that write results to a file, and read only the summary. Cover a range of characters, weapons, items and difficulties. Compare win rate, death round, damage and economy.
+- [x] Test stacked items and combos. Overflow Valve + Heart-Shaped Engine is known to be too strong.
+- [x] For fun: look for dead rounds, unavoidable deaths, useless items and one build always being best.
+- [x] Small number changes only; log old value, new value and reason. No item redesigns, no change to overall difficulty targets.
+- [x] The owner changed this while the work was going on: do MORE than 3 rounds of tuning, with a few deep runs, as the later rounds matter most. Do not go crazy or waste tokens. Past results still count, so skip what they cover. My limit: 5 or 6 rounds. List anything still off in the report.
 
 ### Finish
-- [ ] Full regression test.
-- [ ] Short morning report at the top of this file: done, failed, untested, decisions made, balance changes, what to playtest first.
+- [x] Full regression test.
+- [x] Short morning report at the top of this file: done, failed, untested, decisions made, balance changes, what to playtest first.
 
 ## Log
 
@@ -114,3 +158,5 @@ Round D: a check of tuning 3 (Saved/Playtest/chk1.json, plus Soldier and Big Chu
 Round D (315 + 120 games): 89 / 67 / 32 / 17 / 8 %. Over both runs Soldier won 6 of 15 on level 1, 3 of 15 on level 2, 1 of 15 on level 3; Big Chungus 12, 4 and 0 of 15.
 Tuning 4: Big Chungus explosion per 1% Damage 4->5 (0 of 30 on levels 3 to 5). Level 4: HP 2.95->3.1, damage 3.35->3.5. Level 5: 3.35->3.45, 3.75->3.85. Soldier left alone: he is already far above his Brotato numbers, and the bot is not a fair judge of when to stand still.
 Round E: levels 4 and 5 again (chk3.json) and Big Chungus on levels 1 to 3 (chk4.json), then the full regression (Saved/test_out.txt).
+Round E: level 4 8% and level 5 4% (126 games each). Big Chungus 12, 4 and 2 of 15 on levels 1 to 3. No more tuning.
+Full regression after the last number change: ALL CHECKS PASSED.
