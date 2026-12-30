@@ -6,21 +6,19 @@ This repository is public: keep personal details out of it.
 
 ## Where things stand (2026-12-29)
 
-- The game code on `main` on GitHub is from `a830fd9`: Bluetooth controller support, the Clankers and Strategy guide tabs in Help, pausing in the shop and level up screens, and one layout for every screen.
-- The local branch `guide-buttons` is ahead of `main` and **not pushed**. The owner said "Let me test first" when asked about adding it to `main`. It contains:
-  - Help: LB and RB switch tabs. Left and right switch the pages inside a tab (guide pages, rarities, maps).
+- Everything is on `main`, there are no other working branches, and nothing is waiting to be tested.
+- The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
+- `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
+- How menus work with a controller:
+  - Help: LB and RB switch tabs. Left and right switch the pages inside a tab.
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
-  - Going back from a screen lands on the button it was opened with.
-  - Sticks in menus: only the main direction counts, and lists scroll smoothly. Before this, a slanted push scrolled and flipped pages at the same time.
-  - Left and right stay in the row you are on, on every screen that uses `MoveSelection`. Before this, they jumped to a nearer button in another row.
-  - The clanker screen: a clanker has to be selected with A or a click before a run can start.
-- `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `guide-buttons`. All 13 checks passed on it.
+  - Left and right stay in the row you are on. Going back from a screen lands on the button it was opened with.
+  - Only the main direction of a stick counts, and lists scroll smoothly.
+  - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 
 ## Next steps
 
-1. The owner tried the real controller and approved the menus and the clanker screen. In first person, up and down on the right stick were the wrong way round. That is fixed, but the owner has not tried it yet. Get their verdict.
-2. If something is still off, find out the screen and the button, and look in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
-3. When the owner is happy, merge `guide-buttons` into `main`, push, and delete the branch. From then on, work directly on `main`.
+Nothing is planned. Ask the owner what is next.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
