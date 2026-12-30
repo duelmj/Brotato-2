@@ -78,6 +78,9 @@ Set aside by the owner for later:
 - Difficulty levels are only for the 20 round mode.
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
+- Harvest is the share of the bolts left on the floor that you get when a round ends. It starts at 40% (`BaseHarvest`) and stops at 100%. Leftover mystery boxes and repair kits are always collected.
+- Evil clankers drop mystery boxes at planned times, about 0.4 a round. Round 1 always has one, and a round without one is followed by a round with one.
+- Each weapon's damage and kills are counted per round and shown in the shop. Damage from burns, blasts and pools goes to the weapon that caused it.
 - Every full screen goes through `SScrapRoot::Frame`, so titles, tabs and bottom buttons never move. Use it for new screens.
 
 ## Tools
@@ -103,6 +106,8 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it.
 - The engine turns the right stick's up and down upside down before the game gets it, so `AScrapPlayer::LookStick` turns it back. The mouse is not affected.
 - In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
+- Give Blender's `Art/render.py` a full output path. A relative one writes to `C:\Saved`.
+- Do not chase the controller checks in the bot tests. They only send fake presses, and the owner tests the real controller. "The D-pad moves" sometimes fails when several copies run at once.
 - Large pushes can fail with HTTP 401. `git -c http.postBuffer=104857600 push` works.
 - Never push the local branch `backup-before-github`. It holds private details.
 - The PC has a Ryzen 7 6800U with built-in graphics and about 20 GB of memory: run at most 8 copies of the game at once.

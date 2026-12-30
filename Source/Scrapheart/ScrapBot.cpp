@@ -193,6 +193,15 @@ void AScrapBot::ReportRound()
 {
 	FString Guns;
 	for (const FScrapOwnedWeapon& W : Run->Weapons) Guns += FString::Printf(TEXT(" %s%d"), *W.Id.ToString(), W.Tier);
+	if (!Game->IsEndless() && !bTrial)
+	{
+		FString Shares;
+		for (const FScrapOwnedWeapon& W : Run->Weapons) Shares += FString::Printf(TEXT(" %s:%.0f/%d"), *W.Id.ToString(), W.RoundDamage, W.RoundKills);
+		UE_LOG(LogScrap, Display, TEXT("BOT HARVEST %d: %d of %d, boxes waiting %d, earned %d | other:%.0f/%d%s"), Game->GetRound(), Game->GetHarvested(), Game->GetHarvestLeft(), Run->PendingBoxes, Run->BoltsEarned - EarnedBefore, Run->OtherDamage, Run->OtherKills, *Shares);
+		const float Dealt = Run->DamageDealt - DealtBefore;
+		if (FMath::Abs(Run->GetRoundDamage() - Dealt) > 2.f + Dealt * 0.01f || Run->GetRoundKills() != Run->Kills - KillsBefore)
+			Check(false, FString::Printf(TEXT("damage and kills per weapon add up (%.0f of %.0f, %d of %d)"), Run->GetRoundDamage(), Dealt, Run->GetRoundKills(), Run->Kills - KillsBefore));
+	}
 	UE_LOG(LogScrap, Display, TEXT("BOT ROUND %d: %.0f s, lowest HP %.0f%%, took %.0f of %.0f, killed %d, earned %d, dealt %.0f, peak %d enemies, frame %.1f ms avg %.0f worst (game %.1f, draw %.1f, gpu %.1f) |%s"),
 		Game->GetRound(), PhaseTime, LowestHP * 100.f, DamageTaken, Run->GetMaxHP(), Run->Kills - KillsBefore, Run->BoltsEarned - EarnedBefore, Run->DamageDealt - DealtBefore,
 		MostEnemies, Frames ? FrameSum / Frames * 1000.0 : 0.0, WorstFrame * 1000.0,
@@ -702,7 +711,8 @@ void AScrapBot::TickTourShop()
 		break;
 	case 1:
 		Run->Bolts = 5000;
-		Run->Weapons = { { "RivetGun", 1 }, { "RivetGun", 1 }, { "SawSlinger", 2 } };
+		Check(Run->GetRoundDamage() > 0.f && Run->Weapons[0].bFought, TEXT("the shop knows what each weapon did"));
+		Run->Weapons = { { "RivetGun", 1, 812.f, 14, true }, { "RivetGun", 1, 655.f, 9, true }, { "SawSlinger", 2 } };
 		Check(Click(TEXT("Lock 1")) && Run->Offers[0].bLocked, TEXT("a card can be locked"));
 		break;
 	case 2:
@@ -975,7 +985,7 @@ bool AScrapBot::PlayPauseMenu()
 	{
 		if (!bTour) break;
 		const int32 Had = Run->Bolts;
-		Check(Click(TEXT("Get Rail Spike")) && Run->Weapons.Contains(FScrapOwnedWeapon{ "RailSpike", 4 }) && Run->Bolts == Had, TEXT("a weapon is given for free"));
+		Check(Click(TEXT("Get Rivet Gun")) && Run->Weapons.Contains(FScrapOwnedWeapon{ "RivetGun", 4 }) && Run->Bolts == Had, TEXT("a weapon is given for free"));
 		break;
 	}
 	case 79: if (bTour) Shot(TEXT("08_give")); break;

@@ -244,7 +244,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 			if (V.Size() > R - 7) V = V.GetSafeNormal() * (R - 7);
 			P.Box(Center + V - FVector2D(S, S) * 0.5f, FVector2D(S, S), Color);
 		};
-		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, D.bRepair ? ScrapStyle::Green : ScrapStyle::Gold, D.bRepair ? 8 : 4);
+		for (const FScrapDrop& D : Swarm.GetDrops()) Dot(D.Pos, D.bBox ? FLinearColor(0.8f, 0.3f, 1.f) : D.bRepair ? ScrapStyle::Green : ScrapStyle::Gold, D.bBox ? 10 : D.bRepair ? 8 : 4);
 		for (const FScrapEnemy& E : Swarm.GetEnemies()) if (!E.bHidden) Dot(E.Pos, Swarm.IsProp(E) ? FLinearColor(0.15f, 0.65f, 1.f) : B.Enemies[E.Type].Brain == EScrapBrain::Runner ? ScrapStyle::Gold : E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : ScrapStyle::Red, FMath::Clamp(Swarm.RadiusOf(E) * 0.14f, 5.f, 18.f));
 		P.Box(Center - FVector2D(4, 4), FVector2D(8, 8), ScrapStyle::Teal, 45.f);
 	}

@@ -166,7 +166,7 @@ void AScrapSwarm::DestroyAllEnemies()
 	for (int32 i = Enemies.Num() - 1; i >= 0; --i) KillEnemy(i, false);
 }
 
-void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, int32 Tier, float RangeScale)
+void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, int32 Tier, float RangeScale, int32 Slot)
 {
 	if (!Game.IsValid()) return;
 	++TimesFired;
@@ -213,6 +213,7 @@ void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeapo
 		S.PierceLeft = W.Pierce + FMath::Max(0, FMath::RoundToInt(Run->GetStat(EScrapStat::Pierce)));
 		S.Shape = W.Shape;
 		S.Color = W.Color;
+		S.Weapon = Slot;
 		Shots.Add(S);
 	}
 }
@@ -225,16 +226,17 @@ void AScrapSwarm::AddHitEffects(FScrapEnemy& E, float Burn, float Slow, float Da
 	{
 		Burn *= 1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f;
 		E.BurnTime = 3.f;
-		E.BurnPerSecond = FMath::Max(E.BurnPerSecond, Burn);
+		if (Burn >= E.BurnPerSecond) { E.BurnPerSecond = Burn; E.BurnWeapon = Shooter; }
 	}
 	if (Slow > 0.f) E.SlowTime = FMath::Max(E.SlowTime, Slow);
 }
 
-void AScrapSwarm::Strike(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, int32 Tier, float Reach)
+void AScrapSwarm::Strike(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& W, int32 Tier, float Reach, int32 Slot)
 {
 	if (!Game.IsValid()) return;
 	++TimesFired;
 	UScrapRun* Run = Game->GetRun();
+	TGuardValue<int32> Credit(Shooter, Slot);
 	const FVector Flat = Dir.GetSafeNormal2D();
 	const FVector Floor(Pos.X, Pos.Y, 0);
 	const float Power = UScrapRun::WeaponDamage(W, Tier) * Run->GetDamageMultiplier();
@@ -492,12 +494,34 @@ void AScrapSwarm::Pop(const FVector& Pos, const FString& Text, const FLinearColo
 	Pops.Add(P);
 }
 
+void AScrapSwarm::Harvest(float Part, int32& OutGot, int32& OutLeft)
+{
+	bVacuum = true;
+	OutGot = OutLeft = 0;
+	// Bolts already flying to you count as picked up.
+	TArray<int32> Free;
+	for (int32 i = 0; i < Drops.Num(); ++i)
+		if (!Drops[i].bRepair && !Drops[i].bBox && Drops[i].Pull <= 0.f) { Free.Add(i); OutLeft += Drops[i].Value; }
+	OutGot = FMath::RoundToInt(OutLeft * FMath::Clamp(Part, 0.f, 1.f));
+	int32 Owed = OutGot;
+	for (int32 n = Free.Num(); n > 0; --n)
+	{
+		const int32 Pick = FMath::RandHelper(n);
+		FScrapDrop& D = Drops[Free[Pick]];
+		Free.RemoveAtSwap(Pick);
+		D.bLost = Owed <= 0;
+		if (D.bLost) continue;
+		D.Value = FMath::Min(D.Value, Owed); // the last one may only count in part
+		Owed -= D.Value;
+	}
+}
+
 int32 AScrapSwarm::TakeLeftoverBolts()
 {
 	int32 Sum = 0;
 	for (const FScrapDrop& D : Drops)
 	{
-		Sum += D.bRepair || D.bBox ? 0 : D.Value;
+		Sum += D.bRepair || D.bBox || D.bLost ? 0 : D.Value;
 		if (D.bBox) { ++Game->GetRun()->PendingBoxes; Game->GetRun()->Count("Boxes"); }
 	}
 	Drops.Reset();
@@ -672,6 +696,7 @@ void AScrapSwarm::TickShots(float Dt)
 	for (int32 i = Shots.Num() - 1; i >= 0 && Shots.IsValidIndex(i); --i)
 	{
 		FScrapShot& S = Shots[i];
+		TGuardValue<int32> Credit(Shooter, S.Weapon);
 		if (S.Homing > 0.f)
 		{
 			const FScrapEnemy* Target = nullptr;
@@ -826,6 +851,7 @@ void AScrapSwarm::Explode(const FScrapBlast& Blast)
 		else if (Blast.Pool != EScrapPool::None) AddPool(Blast.Pos, Blast.Radius * 0.62f, Blast.Pool, Blast.Damage * Game->GetMap().PoolDamage, Blast.Source, Game->GetMap().PoolSeconds);
 		return;
 	}
+	TGuardValue<int32> Credit(Shooter, Blast.Weapon);
 	if (Blast.Pool != EScrapPool::None) AddPool(Blast.Pos, Blast.Radius * 0.7f, Blast.Pool, Blast.Damage * 0.12f, INDEX_NONE, Blast.PoolSeconds, true);
 	TGuardValue<bool> Hen(bByChicken, Blast.bChicken);
 	TArray<uint32> Caught;
@@ -913,6 +939,7 @@ void AScrapSwarm::DetonateBomb()
 		if (Index == INDEX_NONE) continue;
 		// Counts for the score, but does not charge the next bomb.
 		Run->DamageDealt += Enemies[Index].HP;
+		Run->NoteDamage(INDEX_NONE, Enemies[Index].HP, !IsProp(Enemies[Index]));
 		if (!IsProp(Enemies[Index])) CountKill(Enemies[Index].bElite);
 		KillEnemy(Index, true);
 	}
@@ -1012,6 +1039,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	Damage = FMath::Max(1.f, Damage);
 	Run->DamageDealt += FMath::Min(E.HP, Damage);
 	Run->Count("Damage", FMath::Min(E.HP, Damage));
+	Run->NoteDamage(Shooter, FMath::Min(E.HP, Damage), false);
 	Run->Best("BestHit", Damage);
 	if (bCrit)
 	{
@@ -1052,7 +1080,7 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 	}
 	if (E.HP <= 0.f)
 	{
-		if (!Def.IsProp()) CountKill(IsBig(E));
+		if (!Def.IsProp()) { Run->NoteDamage(Shooter, 0.f, true); CountKill(IsBig(E)); }
 		KillEnemy(Index, true);
 	}
 }
@@ -1149,6 +1177,16 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 		Kit.bRepair = true;
 		Drops.Add(Kit);
 	}
+	if (Game->TakeBoxDue())
+	{
+		FScrapDrop Box;
+		Box.Pos = Center;
+		Box.Vel = FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 460.f);
+		Box.bBox = true;
+		Drops.Add(Box);
+		Shockwave(E.Pos, 260.f, FLinearColor(0.8f, 0.3f, 1.f));
+		AScrapAudio::PlayAt(this, "Combine", Center, 0.8f, 0.8f);
+	}
 
 	const int32 Child = D.SpawnOnDeath.IsNone() ? INDEX_NONE : B.FindEnemyIndex(D.SpawnOnDeath);
 	for (int32 i = 0; i < D.SpawnOnDeathCount && Child != INDEX_NONE; ++i)
@@ -1181,6 +1219,7 @@ void AScrapSwarm::TickDrops(float Dt)
 		FScrapDrop& D = Drops[i];
 		D.Age += Dt;
 		const float Dist = FVector::Dist(D.Pos, Target);
+		if (D.bLost) { D.Pull = 0.f; continue; }
 		if (bAlive && D.Age > 0.25f && (D.Pull > 0.f || bVacuum || Dist < Radius))
 		{
 			D.Pull = FMath::Min(D.Pull + 3900.f * Dt, bVacuum ? 5200.f : 2200.f);

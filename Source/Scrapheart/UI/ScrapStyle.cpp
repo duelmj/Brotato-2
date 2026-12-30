@@ -17,6 +17,12 @@ const FSlateBrush* ScrapStyle::White()
 	return &Brush;
 }
 
+const FSlateBrush* ScrapStyle::Pill()
+{
+	static const FSlateRoundedBoxBrush Brush(FLinearColor::White, 6.f);
+	return &Brush;
+}
+
 const FSlateBrush* ScrapStyle::PanelBrush()
 {
 	static const FSlateRoundedBoxBrush Brush(FLinearColor(0.02f, 0.021f, 0.03f, 0.94f), 10.f, FLinearColor(0.1f, 0.095f, 0.09f), 1.5f);

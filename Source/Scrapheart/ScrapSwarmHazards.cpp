@@ -35,6 +35,7 @@ void AScrapSwarm::AddPool(const FVector& Pos, float Radius, EScrapPool Kind, flo
 	P.Source = Source;
 	P.Seconds = Seconds;
 	P.bMine = bMine;
+	P.Weapon = bMine ? Shooter : INDEX_NONE;
 	Puddles.Add(P);
 	++PoolsMade;
 }
@@ -44,7 +45,8 @@ void AScrapSwarm::TickPools(float Dt)
 	const FVector Me = Player->GetActorLocation();
 	const float Feet = Me.Z - Player->GetHalfHeight();
 	PoolHitIn -= Dt;
-	TArray<TPair<uint32, float>> Caught;
+	struct FCaught { uint32 Key; float Value; int32 Weapon; };
+	TArray<FCaught> Caught;
 	for (FScrapPuddle& P : Puddles)
 	{
 		if (P.Kind == EScrapPool::Oil) continue;
@@ -52,7 +54,7 @@ void AScrapSwarm::TickPools(float Dt)
 		{
 			if ((P.Tick -= Dt) > 0.f) continue;
 			P.Tick = 0.35f;
-			for (const FScrapEnemy& E : Enemies) if (DefOf(E).Hover <= 0.f && FVector::Dist2D(E.Pos, P.Pos) < P.Radius + RadiusOf(E) * 0.5f) Caught.Emplace(E.Uid, P.Damage);
+			for (const FScrapEnemy& E : Enemies) if (DefOf(E).Hover <= 0.f && FVector::Dist2D(E.Pos, P.Pos) < P.Radius + RadiusOf(E) * 0.5f) Caught.Add({ E.Uid, P.Damage, P.Weapon });
 			continue;
 		}
 		// It takes a moment to get going, and its edge is safe.
@@ -61,8 +63,9 @@ void AScrapSwarm::TickPools(float Dt)
 		HazardHit(P.Damage, P.Pos, P.Source);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;
 	}
-	for (const TPair<uint32, float>& C : Caught)
+	for (const FCaught& C : Caught)
 	{
+		TGuardValue<int32> Credit(Shooter, C.Weapon);
 		const int32 Index = FindByUid(C.Key);
 		if (Index != INDEX_NONE) HurtEnemy(Index, C.Value, false, FVector::ZeroVector, FLinearColor(1.f, 0.45f, 0.08f), true);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;

@@ -90,6 +90,8 @@ private:
 	void CaptureKey(const FKey& Key);
 	TSharedRef<SWidget> BuildLevelUp();
 	TSharedRef<SWidget> BuildLoot();
+	TSharedRef<SWidget> MakeLock(int32 Index, bool bLocked);
+	static constexpr float CardWide = 272.f, CardTall = 400.f;
 	void TakeLoot(bool bKeep);
 	void PickLevelUp(int32 Index);
 	TSharedRef<SWidget> BuildShop();

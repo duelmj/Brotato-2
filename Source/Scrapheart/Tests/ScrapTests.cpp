@@ -156,7 +156,7 @@ bool FScrapCharacterTest::RunTest(const FString&)
 		TestEqual("Starts with their weapon", Run->Weapons[0].Id, C.StartingWeapon);
 		TestEqual("Starts with their bolts", Run->Bolts, C.StartingBolts);
 		TestTrue("Starts healthy", Run->HP == Run->GetMaxHP() && Run->HP >= 8.f);
-		for (const FScrapStatMod& M : C.Mods) TestEqual("Has their stats", Run->GetOwnStat(M.Stat), M.Amount + (M.Stat == EScrapStat::MaxHP ? B.BaseMaxHP : 0.f));
+		for (const FScrapStatMod& M : C.Mods) TestEqual("Has their stats", Run->GetOwnStat(M.Stat), M.Amount + (M.Stat == EScrapStat::MaxHP ? B.BaseMaxHP : M.Stat == EScrapStat::Harvest ? B.BaseHarvest : 0.f));
 	}
 	Run->StartRun(1, "Nobody");
 	TestEqual("An unknown character falls back to the first", Run->CharacterId, B.Characters[0].Id);
@@ -171,6 +171,27 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	const int32 Before = Run->Bolts;
 	TestEqual("Salvage pays each round", Run->EndRound(), 7);
 	TestEqual("Salvage reaches your bolts", Run->Bolts, Before + 7);
+
+	Run->StartRun(1);
+	TestEqual("Everyone harvests a share of what is left", Run->GetHarvestPart(), B.BaseHarvest / 100.f, 0.001f);
+	Run->AddStat(EScrapStat::Harvest, 500.f);
+	TestEqual("But never more than all of it", Run->GetHarvestPart(), 1.f);
+	Run->AddStat(EScrapStat::Harvest, -900.f);
+	TestEqual("Or less than nothing", Run->GetHarvestPart(), 0.f);
+
+	// Each weapon keeps its own score for the round.
+	Run->StartRun(1);
+	Run->Weapons = { { "RivetGun", 1 }, { "RivetGun", 1 }, { "SawSlinger", 1 } };
+	Run->BeginRound(2);
+	Run->NoteDamage(0, 30.f, false);
+	Run->NoteDamage(0, 10.f, true);
+	Run->NoteDamage(1, 5.f, true);
+	Run->NoteDamage(INDEX_NONE, 7.f, true);
+	TestTrue("Damage and kills go to the weapon that did it", Run->Weapons[0].RoundDamage == 40.f && Run->Weapons[0].RoundKills == 1 && Run->Weapons[2].RoundDamage == 0.f && Run->OtherDamage == 7.f);
+	TestTrue("Combining adds them up", Run->TryCombine(0) && Run->Weapons[0].RoundDamage == 45.f && Run->Weapons[0].RoundKills == 2 && Run->Weapons[0].bFought);
+	TestTrue("Nothing gets lost", Run->GetRoundDamage() == 52.f && Run->GetRoundKills() == 3);
+	Run->BeginRound(3);
+	TestTrue("And the next round starts from zero", Run->GetRoundDamage() == 0.f && Run->GetRoundKills() == 0);
 	return true;
 }
 
@@ -848,6 +869,8 @@ bool FScrapArtTest::RunTest(const FString&)
 	auto Picture = [this](const FString& Name) { TestNotNull(TEXT("Picture ") + Name, LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/Pictures/T_%s.T_%s"), *Name, *Name))); };
 	const UScrapBalance& B = UScrapBalance::Get();
 	Picture(TEXT("Title"));
+	Picture(TEXT("Lock_Chain"));
+	Picture(TEXT("Lock_Open"));
 	for (const FScrapEnemyDef& E : B.Enemies) Picture(TEXT("Enemy_") + E.Id.ToString());
 	for (const FScrapSpecialDef& S : B.Specials) Picture(S.Picture);
 	for (const FScrapWeaponDef& W : B.Weapons) Picture(TEXT("Gun_") + W.Id.ToString());

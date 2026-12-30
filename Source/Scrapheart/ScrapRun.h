@@ -28,6 +28,8 @@ public:
 	int32 GetSetCount(FName Set) const;
 	/** What the sets in use give right now, one line each. */
 	FString DescribeSets() const;
+	/** The bonus for holding this many of a set, one line each. */
+	FString DescribeSetBonus(const FScrapSetDef& Set, int32 Held) const;
 	static FString SetNames(const FScrapWeaponDef& Weapon);
 	/** Damage scale for sentries, mines and blades. */
 	float GetGadgetMultiplier() const;
@@ -39,6 +41,8 @@ public:
 	float GetMaxHP() const;
 	float GetMoveSpeed() const;
 	float GetPickupRadius() const;
+	/** Share of the bolts left on the floor that you still get, 0 to 1. */
+	float GetHarvestPart() const { return FMath::Clamp(GetStat(EScrapStat::Harvest), 0.f, 100.f) / 100.f; }
 	float GetDamageMultiplier() const;
 	float GetCooldownMultiplier() const;
 	float GetRangeMultiplier() const;
@@ -72,6 +76,7 @@ public:
 	bool TakeLoot(bool bKeep);
 	int32 GetRecycleValue() const;
 	int32 PendingBoxes = 0;
+	int32 DryRounds = 1; // rounds in a row without a box from an evil clanker. Starts at 1, so the first round has one
 	FName LootItem;
 	/** Common, Uncommon, Rare or Legendary. */
 	static const TCHAR* RarityName(int32 Tier);
@@ -135,6 +140,12 @@ public:
 	TArray<FScrapLevelChoice> LevelChoices;
 	int32 BoltsEarned = 0;
 	float DamageDealt = 0.f;
+	/** Credits damage to a weapon, or to everything else when Weapon is INDEX_NONE. */
+	void NoteDamage(int32 Weapon, float Damage, bool bKill);
+	float OtherDamage = 0.f; // this round, by turrets, chickens, explosions and so on
+	int32 OtherKills = 0;
+	float GetRoundDamage() const { float Sum = OtherDamage; for (const FScrapOwnedWeapon& W : Weapons) Sum += W.RoundDamage; return Sum; }
+	int32 GetRoundKills() const { int32 Sum = OtherKills; for (const FScrapOwnedWeapon& W : Weapons) Sum += W.RoundKills; return Sum; }
 	TArray<FScrapOwnedWeapon> Weapons;
 	TMap<FName, int32> Items;
 	TArray<FScrapOffer> Offers;

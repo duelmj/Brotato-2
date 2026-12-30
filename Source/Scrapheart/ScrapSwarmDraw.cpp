@@ -781,7 +781,7 @@ void AScrapSwarm::DrawEverything()
 	{
 		const FTransform Base(FRotator(0, D.Age * 160.f, 0), D.Pos + FVector(0, 0, FMath::Sin(D.Age * 4.f) * 4.f + 4.f), FVector(D.Value > 1 ? 1.35f : 1.f));
 		FScrapPaint P;
-		P.Glow = 1.f;
+		P.Glow = D.bLost ? 0.f : 1.f;
 		if (D.bBox)
 		{
 			DrawModel(EScrapModel::MysteryBox, Base, P);
@@ -790,7 +790,7 @@ void AScrapSwarm::DrawEverything()
 		}
 		DrawModel(D.bRepair ? EScrapModel::RepairKit : EScrapModel::BoltDrop, FTransform(FRotator(D.bRepair ? 0.f : 18.f, 0, 0)) * Base, P, D.bRepair);
 		if (D.bRepair) DrawLight(EScrapSprite::Glow, D.Pos + FVector(0, 0, 22), 150, Mend, 0.4f + 0.12f * FMath::Sin(D.Age * 5.f));
-		else DrawLight(EScrapSprite::Glow, D.Pos, 66, FLinearColor(1.f, 0.5f, 0.06f), 0.28f);
+		else if (!D.bLost) DrawLight(EScrapSprite::Glow, D.Pos, 66, FLinearColor(1.f, 0.5f, 0.06f), 0.28f);
 	}
 	for (const FScrapDebris& D : Debris)
 	{

@@ -39,6 +39,7 @@ struct FScrapEnemy
 	float BurnTime = 0.f;
 	float BurnPerSecond = 0.f;
 	float BurnTick = 0.f;
+	int32 BurnWeapon = INDEX_NONE; // the weapon that lit it
 	float BeepIn = 0.f;
 	float HasteTime = 0.f; // hurried along by a Foreman
 	float SlowTime = 0.f; // chilled or tripped by a weapon
@@ -69,6 +70,7 @@ struct FScrapShot
 	float Slow = 0.f;
 	float Speed = 0.f; // kept, so a bounce can turn it
 	float GroundFire = 0.f; // seconds its explosion keeps burning
+	int32 Weapon = INDEX_NONE; // the slot it was fired from. None for gadgets
 	bool bCrit = false;
 	EScrapGunShape Shape = EScrapGunShape::Rifle;
 	FLinearColor Color = FLinearColor::White;
@@ -113,6 +115,7 @@ struct FScrapBlast
 	float PoolSeconds = 0.f; // yours only
 	bool bNuke = false;
 	bool bChicken = false; // an egg
+	int32 Weapon = INDEX_NONE;
 	int32 Source = INDEX_NONE;
 };
 
@@ -139,6 +142,7 @@ struct FScrapDrop
 	float Pull = 0.f;
 	bool bRepair = false;
 	bool bBox = false; // a mystery box, opened after the round
+	bool bLost = false; // not harvested, so it stays behind when the round ends
 };
 
 struct FScrapDebris
@@ -198,6 +202,7 @@ struct FScrapPuddle
 	float Damage = 0.f;
 	int32 Source = INDEX_NONE;
 	bool bMine = false; // hurts enemies, never you
+	int32 Weapon = INDEX_NONE;
 	float Tick = 0.f;
 };
 
@@ -258,9 +263,9 @@ public:
 	void WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite = false);
 	void SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool bElite);
 	void DestroyAllEnemies();
-	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale);
+	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale, int32 Slot = INDEX_NONE);
 	/** One blow with a hand weapon. Hits everything in reach at once. */
-	void Strike(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float Reach);
+	void Strike(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float Reach, int32 Slot = INDEX_NONE);
 	/** 1 normally, less while the player stands in oil. */
 	float GetPlayerSlow() const;
 	const TArray<FScrapSentry>& GetSentries() const { return Sentries; }
@@ -293,8 +298,8 @@ public:
 	/** Hurts one enemy back once it is safe to do so. */
 	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
 
-	/** Pulls every bolt to the player, wherever it lies. */
-	void SetVacuum(bool bOn) { bVacuum = bOn; }
+	/** The round is over: brings in every box and kit, and this share of the bolts nobody picked up. Out come the bolts found and the ones that were left. */
+	void Harvest(float Part, int32& OutGot, int32& OutLeft);
 	int32 TakeLeftoverBolts();
 
 	const FScrapEnemy* FindNearest(const FVector& From, float Range) const;
@@ -431,6 +436,7 @@ private:
 	TArray<FScrapChicken> Chickens;
 	TArray<FScrapEgg> Eggs;
 	bool bByChicken = false; // a chicken is dealing the damage right now
+	int32 Shooter = INDEX_NONE; // the weapon slot dealing the damage right now
 	float AirstrikeIn = 2.f;
 	float MineIn = 0.f;
 	float OrbitTurn = 0.f;

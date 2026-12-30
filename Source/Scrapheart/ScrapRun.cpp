@@ -20,6 +20,7 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	RerollBonus = 0.f;
 	Weapons = { { C.StartingWeapon, 1 } };
 	Stats[static_cast<int32>(EScrapStat::MaxHP)] = B.BaseMaxHP;
+	Stats[static_cast<int32>(EScrapStat::Harvest)] = B.BaseHarvest;
 	for (const FScrapStatMod& M : C.Mods) Stats[static_cast<int32>(M.Stat)] += M.Amount;
 	Bolts = C.StartingBolts;
 	Kills = 0;
@@ -27,6 +28,7 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	XP = 0.f;
 	LevelChoices.Reset();
 	PendingBoxes = 0;
+	DryRounds = 1;
 	LootItem = NAME_None;
 	BoltsEarned = 0;
 	DamageDealt = 0.f;
@@ -100,6 +102,23 @@ int32 UScrapRun::GetSetCount(FName Set) const
 	for (const FScrapOwnedWeapon& W : Weapons)
 		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Count += D->Sets.Contains(Set);
 	return Count;
+}
+
+FString UScrapRun::DescribeSetBonus(const FScrapSetDef& Set, int32 Held) const
+{
+	return Held < 2 ? FString() : DescribeMods(Set.Mods, FMath::Min(Held - 1, 5) * GetCharacter().SetScale);
+}
+
+void UScrapRun::NoteDamage(int32 Weapon, float Damage, bool bKill)
+{
+	if (Weapons.IsValidIndex(Weapon))
+	{
+		Weapons[Weapon].RoundDamage += Damage;
+		Weapons[Weapon].RoundKills += bKill;
+		return;
+	}
+	OtherDamage += Damage;
+	OtherKills += bKill;
 }
 
 FString UScrapRun::DescribeSets() const
@@ -200,7 +219,8 @@ void UScrapRun::RollLevelChoices(bool bEndless)
 {
 	TArray<FScrapStatMod> Pool = UScrapBalance::Get().LevelUps;
 	// Bolts are worthless once there are no more shops.
-	if (bEndless) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Salvage || M.Stat == EScrapStat::Magnet; });
+	if (bEndless) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Salvage || M.Stat == EScrapStat::Harvest || M.Stat == EScrapStat::Magnet; });
+	else if (GetStat(EScrapStat::Harvest) >= 100.f) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Harvest; }); // more would do nothing
 	LevelChoices.Reset();
 	while (LevelChoices.Num() < 3 && !Pool.IsEmpty())
 	{
@@ -235,6 +255,9 @@ void UScrapRun::BeginRound(int32 Round)
 {
 	FightRound = Round;
 	RoundHits = 0;
+	for (FScrapOwnedWeapon& W : Weapons) { W.RoundDamage = 0.f; W.RoundKills = 0; W.bFought = true; }
+	OtherDamage = 0.f;
+	OtherKills = 0;
 	Bubbles = FMath::RoundToInt(GetPerk(EScrapPerk::Bubble));
 	if (bHurtNext) HP = 1.f;
 	bHurtNext = false;
@@ -434,6 +457,7 @@ const FScrapItemDef* UScrapRun::PickItem(bool bUpgrade, int32 Tier, bool bSkipSh
 		if (I.bNeedsChicken && GetPerk(EScrapPerk::Chicken) < 1.f) continue;
 		if (!I.Map.IsNone() && I.Map != MapId) continue;
 		if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
+		if (bUpgrade && I.Mods.Num() == 1 && I.Mods[0].Stat == EScrapStat::Harvest && GetStat(EScrapStat::Harvest) >= 100.f) continue; // more would do nothing
 		Pool.Add(&I);
 		Total += CardWeight(I);
 	}
@@ -652,7 +676,11 @@ bool UScrapRun::TryCombine(int32 Index)
 {
 	if (!CanCombine(Index)) return false;
 	const int32 Partner = FindPartner(Weapons[Index], Index);
-	++Weapons[Index].Tier;
+	FScrapOwnedWeapon& Kept = Weapons[Index];
+	++Kept.Tier;
+	Kept.RoundDamage += Weapons[Partner].RoundDamage;
+	Kept.RoundKills += Weapons[Partner].RoundKills;
+	Kept.bFought |= Weapons[Partner].bFought;
 	Count("Combines");
 	Weapons.RemoveAt(Partner);
 	return true;
@@ -691,6 +719,7 @@ FString UScrapRun::StatName(EScrapStat Stat)
 	case EScrapStat::Magnet: return TEXT("% Pickup Range");
 	case EScrapStat::Luck: return TEXT("% Luck");
 	case EScrapStat::Salvage: return TEXT("Bolts per round");
+	case EScrapStat::Harvest: return TEXT("% Harvest");
 	case EScrapStat::Thorns: return TEXT("Thorns damage");
 	case EScrapStat::Volatile: return TEXT("% Enemies explode");
 	case EScrapStat::Pierce: return TEXT("Piercing");

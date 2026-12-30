@@ -16,7 +16,7 @@ os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 total = 0
 for name, (fn, ground, ao) in MODELS.items():
-    if (only and name not in only) or name.startswith(("Stat_", "Item_")):
+    if (only and name not in only) or name.startswith(("Stat_", "Item_", "Lock_")):
         continue
     t = time.time()
     m = Model(name, ground, ao)

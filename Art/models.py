@@ -2540,3 +2540,55 @@ def Badge_Meltdown(m): badge(m, Mat((0.75, 0.80, 0.88), metal=0.6, wear=1.2), 12
 def Badge_Total(m):
     badge(m, Mat((0.10, 0.08, 0.13), metal=0.6, wear=1.4), 16, Mat((0.75, 0.15, 1.0), glow=0.6, wear=1))
     m.star((-3, 0, 0), 47, 5, GOLD, "x", points=16, inner=0.78)
+
+
+# ------------------------------------------------------------------ harvest, and the lock on a shop card
+
+@picture
+def Stat_Harvest(m):  # a sickle with a row of bolts to cut
+    blade = [(30 * cos(a) - 2, 30 * sin(a) + 10) for a in [math.radians(-38 + 21 * i) for i in range(11)]]
+    inner = [(22 * cos(a) - 5, 22 * sin(a) + 5) for a in [math.radians(162 - 19 * i) for i in range(11)]]
+    m.poly((4, 0, 0), blade + inner, 5, PALE, bevel=1)
+    m.pipe([(4, 20, -8), (4, 14, -22), (4, 6, -40)], 5.5, WOOD)
+    m.cyl((4, 20, -9), 7, 7, BRASS, (22, 0, 0), seg=10)
+    gold = Mat((0.95, 0.50, 0.06), metal=0.5, wear=1.25)
+    for i, (y, z) in enumerate(((-30, -30), (-13, -33), (-22, -17))):
+        m.cyl((-4 + 4 * i, y, z), 11, 9, gold, (8, 60, 14 * i), seg=6, bevel=1.5)
+
+
+def chain_link(m, at, slope, flat, long=17.0, wide=9.5, r=1.9):
+    half, bend = (long - wide) / 2, wide / 2 - r / 2
+    pts = [(0, half + bend * cos(math.radians(a)), bend * math.sin(math.radians(a))) for a in range(-90, 91, 45)]
+    pts += [(0, -y, -z) for _, y, z in pts]
+    m.push(at, (slope, 0, 0))
+    m.push(rot=(0, 0 if flat else 78, 0))
+    m.pipe(pts + pts[:2], r, PALE if flat else STEEL, seg=7)
+    m.pop()
+    m.pop()
+
+
+def chain(m, a, b, x=0.0):
+    a, b = Vector((x, *a)), Vector((x, *b))
+    step = 11.2
+    n = int((b - a).length / step) + 1
+    for i in range(n):
+        chain_link(m, a.lerp(b, i / (n - 1)), math.degrees(math.atan2(b.z - a.z, b.y - a.y)), i % 2 == 0)
+
+
+@picture
+def Lock_Chain(m):  # drawn over the lock button of a locked card. The word goes on the padlock
+    for s in SIDES:
+        chain(m, (s * 100, 15), (s * 14, -11), -9)
+        chain(m, (s * 100, -15), (s * 14, 11), 0)
+    m.pipe([(8, 14, 4), (8, 14, 16), (8, 10, 22), (8, 0, 25), (8, -10, 22), (8, -14, 16), (8, -14, 4)], 3.6, PALE, seg=10)
+    m.box((12, 0, -5), (18, 88, 29), BRASS, bevel=5)
+    m.box((20, 0, -5), (5, 80, 21), Mat((0.13, 0.07, 0.025), metal=0.4, wear=1.3), bevel=2)
+    m.bolts([(22, y, z) for y in (-41, 41) for z in (-15, 5)], 1.8, PALE, "x")
+
+
+@picture
+def Lock_Open(m):
+    m.box((0, 0, -14), (18, 46, 38), BRASS, bevel=5)
+    m.pipe([(0, 14, 0), (0, 14, 22), (0, 9, 32), (0, 0, 35), (0, -9, 32), (0, -14, 22), (0, -14, 14)], 4.2, PALE, seg=10)
+    m.cyl((9, 0, -11), 5.5, 3, DARK, "x", seg=14)
+    m.box((9, 0, -20), (3, 5, 14), DARK, bevel=0.5)

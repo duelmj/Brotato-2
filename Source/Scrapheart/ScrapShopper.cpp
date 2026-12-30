@@ -108,7 +108,7 @@ namespace
 float AScrapBot::WorthOfStat(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft)
 {
 	const bool bSafety = Stat == EScrapStat::MaxHP || Stat == EScrapStat::Armor || Stat == EScrapStat::Dodge || Stat == EScrapStat::EnemyDamage || Stat == EScrapStat::Regen || Stat == EScrapStat::LifeSteal;
-	const bool bMoney = Stat == EScrapStat::Salvage || Stat == EScrapStat::Luck || Stat == EScrapStat::Magnet;
+	const bool bMoney = Stat == EScrapStat::Salvage || Stat == EScrapStat::Harvest || Stat == EScrapStat::Luck || Stat == EScrapStat::Magnet;
 	return PlainWorth(Run, Stat, Amount, RoundsLeft) * (bSafety ? Care : bMoney ? (RoundsLeft > 8 ? Saver : 1.f) : 1.f) * Taste(Style, Stat, bSafety, bMoney, RoundsLeft);
 }
 
@@ -144,6 +144,7 @@ float AScrapBot::PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount,
 	case EScrapStat::Thorns: return ShopTune[12] * Amount / (1.f + 0.1f * Run.ShopRound);
 	case EScrapStat::ExtraLives: return ShopTune[13] * Amount;
 	case EScrapStat::Salvage: return Amount * Later * Bolt;
+	case EScrapStat::Harvest: return (FMath::Clamp(Then, 0.f, 100.f) - FMath::Clamp(Now, 0.f, 100.f)) * 0.2f * Later * Bolt; // about 20 bolts are left behind each round
 	case EScrapStat::Magnet: return 0.05f * Amount / (1.f + FMath::Max(0.f, Now) / 80.f);
 	case EScrapStat::Luck: return 0.012f * Amount * FMath::Min(RoundsLeft, 12) / (1.f + FMath::Max(0.f, Now) / 120.f);
 	default: return 0.f;

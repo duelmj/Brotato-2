@@ -24,6 +24,8 @@ namespace ScrapStyle
 	FSlateFontInfo Font(int32 Size, bool bBold = true);
 	const FSlateBrush* White();
 	const FSlateBrush* PanelBrush();
+	/** A white rounded label, to be tinted. */
+	const FSlateBrush* Pill();
 	/** A dark card with an outline in the given tier colour. */
 	const FSlateBrush* CardBrush(int32 Tier, bool bHighlight = false);
 	const FSlateBrush* RadarDisc();

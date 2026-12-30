@@ -19,6 +19,7 @@ enum class EScrapStat : uint8
 	Magnet,      // % pickup radius
 	Luck,        // % better shop tiers
 	Salvage,     // bolts at the end of each round
+	Harvest,     // % of the bolts still on the floor that you get when a round ends
 	Thorns,      // damage to whatever hits you
 	Volatile,    // % chance a scrapped enemy explodes
 	Pierce,      // extra enemies each shot passes through
@@ -524,5 +525,9 @@ struct FScrapOwnedWeapon
 {
 	FName Id;
 	int32 Tier = 1;
+	/** What it did in the round just played. */
+	float RoundDamage = 0.f;
+	int32 RoundKills = 0;
+	bool bFought = false; // false for one bought since
 	bool operator==(const FScrapOwnedWeapon& Other) const { return Id == Other.Id && Tier == Other.Tier; }
 };

@@ -375,6 +375,11 @@ else:  # after the font, names such as Gun_HighNoon make only those pictures
             clear()
             place(name)
             shoot(os.path.join(folder, f"T_{name}.png"), 160, 160, yaw=24, pitch=14)
+        elif name.startswith("Lock_") and (not only or name in only):
+            clear()
+            place(name)
+            if name == "Lock_Chain": shoot(os.path.join(folder, f"T_{name}.png"), 832, 184, yaw=0, pitch=0, margin=1.0)
+            else: shoot(os.path.join(folder, f"T_{name}.png"), 160, 160, yaw=16, pitch=8)
     if only:
         sys.exit(0)
     # The title: thick metal letters with the scrap heart behind them.

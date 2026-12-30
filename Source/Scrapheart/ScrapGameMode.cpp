@@ -161,6 +161,9 @@ void AScrapGameMode::StartEndless()
 	BanditTimes.Reset();
 	DataCenterTimes.Reset();
 	DataCenterIn = 6.f;
+	BoxTimes.Reset();
+	BoxesDue = 0;
+	BoxIn = UScrapBalance::Get().EnemyBoxEndlessSeconds * 0.5f;
 	ElitesLeft = 0;
 	PlanMap();
 	Swarm->Clear();
@@ -266,6 +269,28 @@ void AScrapGameMode::PlanDataCenters()
 	const int32 Count = FMath::Min(14, FMath::FloorToInt(Expected) + (FMath::FRand() < FMath::Frac(Expected) ? 1 : 0));
 	// Spread over the round, leaving time to reach the last one.
 	for (int32 i = 0; i < Count; ++i) DataCenterTimes.Add(TimeLeft * 0.8f * (i + FMath::FRand()) / Count);
+}
+
+/** Boxes come at a time, not by a chance for each kill, so bigger crowds do not pay out more of them. */
+void AScrapGameMode::PlanBoxes()
+{
+	BoxTimes.Reset();
+	BoxesDue = 0;
+	if (Round >= GetRoundCount()) return; // nobody opens boxes after the last round
+	const float Luck = 1.f + FMath::Clamp(Run->GetStat(EScrapStat::Luck), -50.f, 200.f) / 200.f;
+	const float Expected = UScrapBalance::Get().EnemyBoxesPerRound * Luck * (1.f + Run->GetPerk(EScrapPerk::Boxes) / 100.f);
+	int32 Count = FMath::Min(3, FMath::FloorToInt(Expected) + (FMath::FRand() < FMath::Frac(Expected) ? 1 : 0));
+	if (Run->DryRounds > 0) Count = FMath::Max(1, Count);
+	++Run->DryRounds;
+	for (int32 i = 0; i < Count; ++i) BoxTimes.Add(TimeLeft * (0.2f + 0.6f * (i + FMath::FRand()) / Count));
+}
+
+bool AScrapGameMode::TakeBoxDue()
+{
+	if (BoxesDue <= 0 || Phase != EScrapPhase::Combat) return false;
+	--BoxesDue;
+	Run->DryRounds = 0;
+	return true;
 }
 
 void AScrapGameMode::SpawnDataCenter()
@@ -484,6 +509,8 @@ void AScrapGameMode::StartRound(int32 NewRound)
 	ScrapfallIn = L.ScrapfallSeconds;
 	PlanBandits();
 	PlanDataCenters();
+	PlanBoxes();
+	Harvested = HarvestLeft = 0;
 	Run->PendingBoxes = 0; // a level played again does not keep its boxes
 	bBossSent = bBossKilled = false;
 	PlanMap();
@@ -740,7 +767,9 @@ void AScrapGameMode::EndRound()
 {
 	Phase = EScrapPhase::RoundClear; // so clearing the arena cannot count as killing the boss
 	Swarm->DestroyAllEnemies();
-	Swarm->SetVacuum(true);
+	HarvestedPart = Run->GetHarvestPart();
+	Swarm->Harvest(HarvestedPart, Harvested, HarvestLeft);
+	if (AScrapPlayer* P = GetScrapPlayer(); P && Harvested > 0) Swarm->Pop(P->GetActorLocation() + FVector(0, 0, 150), FString::Printf(TEXT("HARVEST +%d"), Harvested), FLinearColor(1.f, 0.75f, 0.1f), 1.8f);
 	SetPhase(EScrapPhase::RoundClear);
 }
 
@@ -795,6 +824,11 @@ void AScrapGameMode::Tick(float Dt)
 				DataCenterIn = UScrapBalance::Get().DataCenterEndlessSeconds / (1.f + Run->GetPerk(EScrapPerk::DataCenters) / 100.f) * FMath::FRandRange(0.8f, 1.2f);
 				SpawnDataCenter();
 			}
+			if ((BoxIn -= Dt) <= 0.f)
+			{
+				BoxIn = UScrapBalance::Get().EnemyBoxEndlessSeconds / (1.f + Run->GetPerk(EScrapPerk::Boxes) / 100.f) * FMath::FRandRange(0.8f, 1.2f);
+				BoxesDue = 1;
+			}
 			if (Run->PendingLevels > 0 || Run->PendingBoxes > 0) NextStep();
 			return;
 		}
@@ -812,6 +846,12 @@ void AScrapGameMode::Tick(float Dt)
 			if (PhaseTime < DataCenterTimes[i]) continue;
 			DataCenterTimes.RemoveAt(i);
 			SpawnDataCenter();
+		}
+		for (int32 i = BoxTimes.Num() - 1; i >= 0; --i)
+		{
+			if (PhaseTime < BoxTimes[i]) continue;
+			BoxTimes.RemoveAt(i);
+			++BoxesDue;
 		}
 		// Elites are spread through the middle of the round.
 		if (ElitesLeft > 0 && PhaseTime > R.Duration * 0.7f * (ElitesTotal - ElitesLeft + 1) / (ElitesTotal + 1))

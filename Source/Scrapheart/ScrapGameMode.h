@@ -117,6 +117,13 @@ public:
 	bool WasBossKilled() const { return bBossKilled; }
 	bool IsNewBest() const { return bNewBest; }
 	int32 GetSalvagePaid() const { return SalvagePaid; }
+	/** Bolts still on the floor when the last round ended, and how many of them Harvest brought in. */
+	int32 GetHarvestLeft() const { return HarvestLeft; }
+	int32 GetHarvested() const { return Harvested; }
+	/** The share used at the end of the round, before any level ups since. */
+	float GetHarvestedPart() const { return HarvestedPart; }
+	/** True once when the next evil clanker to be scrapped has to drop a mystery box. */
+	bool TakeBoxDue();
 	float GetPhaseTime() const { return PhaseTime; }
 	UScrapRun* GetRun() const { return Run; }
 	AScrapSwarm* GetSwarm() const { return Swarm; }
@@ -179,6 +186,12 @@ private:
 	int32 ElitesTotal = 0;
 	int32 ElitesLeft = 0;
 	int32 SalvagePaid = 0;
+	int32 HarvestLeft = 0, Harvested = 0;
+	float HarvestedPart = 0.f;
+	void PlanBoxes();
+	TArray<float> BoxTimes; // seconds into the round
+	float BoxIn = 0.f; // the same for endless
+	int32 BoxesDue = 0;
 	bool bBossSent = false;
 	bool bBossKilled = false;
 	bool bNewBest = false;

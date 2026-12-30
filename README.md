@@ -18,12 +18,14 @@ Hellforge and Reactor Nine each have their own 21 evil clankers and five final b
 
 - Play each run in first person or overhead
 - 5 specials that charge as you deal damage
-- 19 clankers, 33 weapons with 4 tiers each, 193 items in four rarities and 12 upgrades
+- 19 clankers, 33 weapons with 4 tiers each, 197 items in four rarities and 13 upgrades
 - Guns and hand weapons in nine sets: hold several from one set and you get its bonus while you do
 - Octave can carry 12 weapons, but each one costs some damage and speed
 - On every map: 17 kinds of evil clanker, mini bosses and five final bosses, one for each difficulty. In The Scrapyard they are The Compactor, The Carousel, The Dredger, Reactor Rex and The Landlord. Six kinds only join from difficulty 2 on
 - Robot chickens that fight by your side. Cooper brings one along, and others can find one in the shop. Upgrades add exploding eggs, fire, laser eyes and more
-- Mini data centers to break for bolts, repair kits and mystery boxes. Keep the free item in a box, or recycle it for bolts
+- Mini data centers to break for bolts, repair kits and mystery boxes. Evil clankers drop kits and boxes too. Keep the free item in a box, or recycle it for bolts
+- Harvest: when a round ends you get this share of the bolts you did not pick up, and the rest is lost. Boxes and kits always come to you
+- The shop shows how much damage and how many kills each weapon had in the last round
 - Clankers that change the rules: Acres plays in a bigger yard, Sardine in a smaller one, enemies go easier on Leo, Magma Carter leaves burning footprints, and Sievert hits harder in a crowd
 - Bolt Bandits: rare thieves that run away with a sack of bolts. Catch one for a big payout
 - Items that build sentries, drop mines, circle you with blades, pay interest and more

@@ -42,6 +42,7 @@ void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float
 	B.Delay = Delay;
 	B.bHostile = bHostile;
 	B.Source = Acting;
+	B.Weapon = bHostile ? INDEX_NONE : Shooter;
 	if (bHostile && Acting != INDEX_NONE && UScrapBalance::Get().Enemies[Acting].Trick == EScrapTrick::BlastPool)
 	{
 		// The big ones throw so many that only some may stay.
@@ -168,6 +169,7 @@ void AScrapSwarm::TickEnemies(float Dt)
 		const float Damage = E.BurnPerSecond * E.BurnTick;
 		E.BurnTick = 0.f;
 		if (E.BurnTime <= 0.f) E.BurnPerSecond = 0.f;
+		TGuardValue<int32> Credit(Shooter, E.BurnWeapon);
 		Burst(EnemyCenter(E), FLinearColor(1.f, 0.35f, 0.04f), 1, 160.f, 3.f);
 		HurtEnemy(i, Damage, false, FVector::ZeroVector, FLinearColor(1.f, 0.35f, 0.04f), true);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;

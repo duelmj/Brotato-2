@@ -35,6 +35,8 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Player") float BaseMoveSpeed = 620.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float JumpSpeed = 520.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float PickupRadius = 260.f;
+	/** Harvest every clanker starts with, in percent. */
+	UPROPERTY(config, EditAnywhere, Category = "Player") float BaseHarvest = 40.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float InvulnerableSeconds = 0.45f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float ArmorHalfPoint = 15.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 60.f;
@@ -83,6 +85,10 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") int32 EliteBolts = 14;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float BossEnrageSeconds = 110.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float RepairKitChance = 0.02f;
+	/** Mystery boxes dropped by evil clankers in a round, on average. A round with none is always followed by one with. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyBoxesPerRound = 0.4f;
+	/** Seconds between them once the clock counts up. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyBoxEndlessSeconds = 75.f;
 	/** Compounding growth per round, on top of each enemy's own per-round numbers. */
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyHPGrowth = 0.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyDamageGrowth = 0.f;
