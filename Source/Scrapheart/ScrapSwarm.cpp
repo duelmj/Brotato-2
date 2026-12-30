@@ -708,7 +708,7 @@ void AScrapSwarm::TickShots(float Dt)
 			for (const FScrapEnemy& E : Enemies)
 			{
 				const float Sq = FVector::DistSquared(S.Pos, EnemyCenter(E));
-				if (Sq < Best && !S.AlreadyHit.Contains(E.Uid)) { Best = Sq; Target = &E; }
+				if (Sq < Best && !E.bHidden && !S.AlreadyHit.Contains(E.Uid)) { Best = Sq; Target = &E; }
 			}
 			if (Target)
 			{
@@ -759,7 +759,7 @@ void AScrapSwarm::TickShots(float Dt)
 				for (const FScrapEnemy& E : Enemies)
 				{
 					const float Sq = FVector::DistSquared(Here, EnemyCenter(E));
-					if (Sq < Best && !S.AlreadyHit.Contains(E.Uid)) { Best = Sq; Next = &E; }
+					if (Sq < Best && !E.bHidden && !S.AlreadyHit.Contains(E.Uid)) { Best = Sq; Next = &E; }
 				}
 				if (Next)
 				{
@@ -814,7 +814,7 @@ void AScrapSwarm::Chain(const FScrapShot& Shot, uint32 FirstUid)
 		for (int32 i = 0; i < Enemies.Num(); ++i)
 		{
 			const float Sq = FVector::DistSquared(From, EnemyCenter(Enemies[i]));
-			if (Sq < BestSq && !Done.Contains(Enemies[i].Uid)) { BestSq = Sq; Best = i; }
+			if (Sq < BestSq && !Enemies[i].bHidden && !Done.Contains(Enemies[i].Uid)) { BestSq = Sq; Best = i; }
 		}
 		if (Best == INDEX_NONE) return;
 		const FVector To = EnemyCenter(Enemies[Best]);

@@ -9,6 +9,8 @@
 #include "ScrapArena.h"
 #include "ScrapModels.h"
 #include "ScrapSwarm.h"
+#include "Scrapheart.h"
+#include "Misc/App.h"
 
 EScrapPool AScrapSwarm::MapPool() const
 {
@@ -270,10 +272,25 @@ bool AScrapSwarm::DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, con
 	}
 }
 
+void AScrapSwarm::LoadModels()
+{
+	if (!FApp::CanEverRender()) return;
+	const double Start = FPlatformTime::Seconds();
+	TArray<TObjectPtr<UObject>> Now;
+	for (int32 i = 0; i < static_cast<int32>(EScrapModel::Count); ++i) Now.Add(ScrapModels::LoadFor(Theme, ScrapModels::Name(static_cast<EScrapModel>(i))));
+	for (const TCHAR* Name : { TEXT("M_ScrapInstanced"), TEXT("M_ScrapLight"), TEXT("M_ScrapMark"), TEXT("M_ScrapModel") })
+		Now.Add(LoadObject<UObject>(nullptr, *FString::Printf(TEXT("/Game/Materials/%s.%s"), Name, Name)));
+	for (const TCHAR* Name : { TEXT("Cube"), TEXT("Sphere"), TEXT("Cylinder"), TEXT("Cone"), TEXT("Plane") })
+		Now.Add(LoadObject<UObject>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Name, Name)));
+	Loaded = MoveTemp(Now);
+	UE_LOG(LogScrap, Display, TEXT("Loaded %d models in %.0f ms"), Loaded.Num(), (FPlatformTime::Seconds() - Start) * 1000.0);
+}
+
 void AScrapSwarm::SetTheme(const FString& Prefix)
 {
-	if (Theme == Prefix) return;
+	if (Theme == Prefix && !Loaded.IsEmpty()) return;
 	Theme = Prefix;
+	LoadModels();
 	const int32 First = static_cast<int32>(EScrapShape::Count) * 2;
 	for (int32 i = 0; i < static_cast<int32>(EScrapModel::Count) * 2; ++i)
 		if (Instances.IsValidIndex(First + i) && Instances[First + i])

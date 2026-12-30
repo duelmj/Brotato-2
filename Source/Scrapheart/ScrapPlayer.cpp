@@ -214,7 +214,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 		for (const FScrapEnemy& E : Swarm->GetEnemies())
 		{
 			const FVector To = Swarm->EnemyCenter(E) - Eye;
-			if ((To.GetSafeNormal() | ViewDir) > 0.7f) NearestAhead = FMath::Min(NearestAhead, To.Size() - Swarm->RadiusOf(E));
+			if (!E.bHidden && (To.GetSafeNormal() | ViewDir) > 0.7f) NearestAhead = FMath::Min(NearestAhead, To.Size() - Swarm->RadiusOf(E));
 		}
 	}
 	if (bFirstPerson)

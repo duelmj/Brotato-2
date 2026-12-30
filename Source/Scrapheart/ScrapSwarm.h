@@ -410,6 +410,9 @@ private:
 	static constexpr float ScorchSeconds = 9.f;
 
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Instances;
+	/** Every model of this map, loaded before the fight so that nothing stutters when it first appears. */
+	UPROPERTY() TArray<TObjectPtr<UObject>> Loaded;
+	void LoadModels();
 	TArray<FBatch> Batches;
 
 	TArray<FScrapEnemy> Enemies;

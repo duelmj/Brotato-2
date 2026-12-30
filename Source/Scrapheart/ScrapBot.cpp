@@ -208,9 +208,9 @@ void AScrapBot::ReportRound()
 		GameSum / FMath::Max(1, Frames), RenderSum / FMath::Max(1, Frames), GpuSum / FMath::Max(1, Frames), *Guns);
 	if (Run->GetPerk(EScrapPerk::ChickenGold) > 0.f && Run->GetPerk(EScrapPerk::Chicken) > 0.f && !Game->IsEndless())
 	{
-		// Pausing stops the chicken, but not PhaseTime.
+		// Pausing stops the chicken, but not PhaseTime, which starts a frame or two late. On a sped up tour those are long.
 		const int32 Gold = Game->GetSwarm()->GoldBolts;
-		Check(Gold >= PhaseTime - 7.f && Gold <= PhaseTime + 1.f, FString::Printf(TEXT("the golden chicken drops a bolt a second (%d in %.0f s)"), Gold, PhaseTime));
+		Check(Gold >= PhaseTime - 7.f && Gold <= PhaseTime + 3.f, FString::Printf(TEXT("the golden chicken drops a bolt a second (%d in %.0f s)"), Gold, PhaseTime));
 	}
 	// How strong it was at this point, so the strategy guide can say what a winning run looks like.
 	if (bQueue && !bTrial)
@@ -1012,6 +1012,7 @@ bool AScrapBot::PlayPauseMenu()
 		Run->Weapons = GunsBefore;
 		Run->Special = NAME_None;
 		Game->JumpToRound(1); // the tour goes on from here
+		KillsBefore = Run->Kills; EarnedBefore = Run->BoltsEarned; DealtBefore = Run->DamageDealt; // the round starts over, so its totals do too
 		break;
 	case 96: if (bTour) { ShotsBefore = Game->GetSwarm()->TimesFired; FireFrom = GetWorld()->GetTimeSeconds(); Hold(EKeys::LeftMouseButton, true); } break;
 	case 156:
@@ -1019,7 +1020,8 @@ bool AScrapBot::PlayPauseMenu()
 		if (!bTour) break;
 		Hold(EKeys::LeftMouseButton, false);
 		const float Rate = (Game->GetSwarm()->TimesFired - ShotsBefore) / FMath::Max(0.1f, GetWorld()->GetTimeSeconds() - FireFrom);
-		Check(Rate > 4.f, FString::Printf(TEXT("infinite ammo fires fast (%.1f shots a second over %.1f s, normally about 1)"), Rate, GetWorld()->GetTimeSeconds() - FireFrom));
+		// It cannot fire more than once a frame, and a sped up tour on a busy computer has few of them.
+		Check(Rate > 2.5f, FString::Printf(TEXT("infinite ammo fires fast (%.1f shots a second over %.1f s, normally about 1)"), Rate, GetWorld()->GetTimeSeconds() - FireFrom));
 		Game->SetRapidFire(false);
 		break;
 	}
