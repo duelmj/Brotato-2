@@ -388,11 +388,13 @@ void AScrapSwarm::TickGadgets(float Dt)
 		AddBlast(E.Pos * FVector(1, 1, 0) + E.Vel * 0.6f, 230.f, GadgetDamage(22.f, 9.f), 0.6f, false, &From);
 	}
 
-	// Hot feet. Jumping leaves a gap.
-	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > 66.f && Me.Z - Player->GetHalfHeight() < 25.f)
+	// Hot feet. Jumping leaves a gap. The steps are spaced exactly, so the circles nearly touch at any frame rate.
+	constexpr float StepLength = 84.f;
+	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > StepLength && Me.Z - Player->GetHalfHeight() < 25.f)
 	{
-		LastStep = Me;
-		AddPool(Me, 48.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+		const FVector Way = (Me - LastStep) * FVector(1, 1, 0);
+		LastStep = Way.Size() < StepLength * 2.f ? LastStep + Way.GetSafeNormal() * StepLength : Me;
+		AddPool(LastStep, 31.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
 		Puddles.Last().bStep = true;
 	}
 
