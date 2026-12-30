@@ -6,6 +6,7 @@
 #   screens  opens every card and the longest screens, and measures whether all text fits
 #   lose  stands still, no graphics
 #   boss  goes into round 20 unarmed and outlasts the clock
+#   ten   survives round 10, chooses a special and plays on
 #   endless wins round 20 with help, then plays on until it dies
 #   never plays the Never Ending mode until it dies
 #   hell, nuke  a normal run on Hellforge and one on Reactor Nine
@@ -23,6 +24,7 @@ $runs = [ordered]@{
 	screens = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotScreens -ExecCmds="DisableAllScreenMessages"'
 	lose  = "$headless -ScrapBot -ScrapBotDie"
 	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
+	ten   = "$headless -ScrapBot -ScrapBotRound=10 -ScrapBotSurvive"
 	endless = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotEndless"
 	never = "$headless -ScrapBot -ScrapBotNever"
 	hell  = "$headless -ScrapBot -ScrapBotMap=Hellforge"

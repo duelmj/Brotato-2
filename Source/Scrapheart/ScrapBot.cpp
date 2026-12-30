@@ -347,6 +347,10 @@ void AScrapBot::Tick(float Dt)
 		TickLoot();
 		break;
 
+	case EScrapPhase::Special:
+		TickSpecialPick();
+		break;
+
 	case EScrapPhase::Shop:
 		if (bTour) TickTourShop(); else TickPlainShop();
 		break;
@@ -479,13 +483,15 @@ void AScrapBot::TickScreens()
 	TArray<FScrapOffer> All;
 	for (const FScrapWeaponDef& W : B.Weapons) { FScrapOffer O; O.Kind = EScrapOfferKind::Weapon; O.Id = W.Id; O.Tier = UScrapRun::MaxTier; O.Price = 1234; All.Add(O); }
 	for (const FScrapItemDef& I : B.Items) { FScrapOffer O; O.Id = I.Id; O.Tier = I.bUpgrade ? UScrapRun::MaxTier : I.Tier; O.Price = 1234; All.Add(O); }
-	for (const FScrapSpecialDef& S : B.Specials) { FScrapOffer O; O.Kind = EScrapOfferKind::Special; O.Id = S.Id; O.Price = 1234; All.Add(O); }
 	const int32 Pages = FMath::DivideAndRoundUp(All.Num(), 5), Bosses = B.Maps.Num() * B.DifficultyLevels.Num();
 	const int32 AtShop = Clankers + 2, AtLoot = AtShop + Pages, AtBoss = AtLoot + B.Items.Num(), AtEnd = AtBoss + Bosses;
 	auto Look = [&](const FString& Where, const FString& Picture)
 	{
 		bool bNew = false;
 		for (const FString& M : UI->FindMisfits()) if (!Misfits.Contains(M)) { Misfits.Add(M); bNew = true; UE_LOG(LogScrap, Display, TEXT("BOT note: %s: %s"), *Where, *M); }
+		// Here every stat has to be in sight without scrolling.
+		if (Where.StartsWith(TEXT("box_")) || Where.StartsWith(TEXT("levelup_")))
+			if (!UI->AreStatsWhole() && !Misfits.Contains(TEXT("stats"))) { Misfits.Add(TEXT("stats")); UE_LOG(LogScrap, Display, TEXT("BOT note: %s: not all stats are in sight"), *Where); }
 		if (bNew || !Picture.IsEmpty()) Shot(TEXT("fit_") + (Picture.IsEmpty() ? Where : Picture));
 	};
 	auto Shelf = [&](int32 Page)
@@ -549,7 +555,36 @@ void AScrapBot::TickScreens()
 	case 5: Look(TEXT("gameover"), TEXT("gameover")); Game->ShowForTest(19, EScrapPhase::Shop); break;
 	case 6: UI->OpenPage(EScrapPage::Items); break;
 	case 7: Look(TEXT("owned"), TEXT("owned")); UI->ClosePage(); PC->SetPauseMenu(true); break;
-	case 8: Look(TEXT("pause"), TEXT("pause")); PC->SetPauseMenu(false); Game->StartRunAt(3, "Pip"); break;
+	case 8:
+	{
+		// Level ups with every stat there is, three at a time, in every rarity.
+		if (LevelUpAt == 0) { Look(TEXT("pause"), TEXT("pause")); PC->SetPauseMenu(false); }
+		else if (LevelUpAt < 50) Look(FString::Printf(TEXT("levelup_%d"), LevelUpAt), LevelUpAt == 2 ? TEXT("levelup") : FString());
+		const int32 Stats = static_cast<int32>(EScrapStat::Count);
+		if (LevelUpAt * 3 >= Stats)
+		{
+			const int32 Kinds = B.Specials.Num();
+			if (LevelUpAt == 200) { Look(TEXT("special_b"), TEXT("special")); LevelUpAt = 201; --ScreenAt; break; }
+			if (LevelUpAt == 201) { Game->StartRunAt(3, "Pip"); break; }
+			Run->SpecialChoices.Reset();
+			for (int32 i = 0; i < 3; ++i) Run->SpecialChoices.Add(B.Specials[(i + (LevelUpAt < 50 ? 0 : 2)) % Kinds].Id);
+			if (LevelUpAt < 50) { Game->ShowForTest(10, EScrapPhase::Special); LevelUpAt = 50; } else { Look(TEXT("special_a"), FString()); UI->Rebuild(); LevelUpAt = 200; }
+			--ScreenAt;
+			break;
+		}
+		Run->PendingLevels = 3;
+		Run->LevelChoices.Reset();
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FScrapLevelChoice& C = Run->LevelChoices.AddDefaulted_GetRef();
+			C.Mod.Stat = static_cast<EScrapStat>((LevelUpAt * 3 + i) % Stats);
+			C.Mod.Amount = 12.f;
+			C.Tier = 1 + (LevelUpAt + i) % 4;
+		}
+		if (++LevelUpAt == 1) Game->ShowForTest(19, EScrapPhase::LevelUp); else UI->Rebuild();
+		--ScreenAt;
+		break;
+	}
 	// The red edges: a hit at full health, a hit when nearly scrapped, and the glow that stays.
 	case 9: Run->HP = Run->GetMaxHP(); Player->HurtFlash = 1.f; Shot(TEXT("hurt_1_healthy")); break;
 	case 10: Run->HP = Run->GetMaxHP() * 0.15f; Player->HurtFlash = 1.f; Shot(TEXT("hurt_2_low")); break;
@@ -581,7 +616,7 @@ void AScrapBot::TickMenus()
 		if (bNever)
 		{
 			Game->StartRun(Character);
-			Check(Game->GetPhase() == EScrapPhase::Shop && Run->Bolts >= UScrapBalance::Get().NeverEndingBolts, TEXT("never ending starts in the shop with money"));
+			Check(Game->GetPhase() == EScrapPhase::Special && Run->Bolts >= UScrapBalance::Get().NeverEndingBolts, TEXT("never ending starts with a special to choose, and money for the shop"));
 			return;
 		}
 		if (bQueue) { if (!NextInQueue()) Finish(TEXT("QUEUE EMPTY")); return; }
@@ -831,6 +866,34 @@ void AScrapBot::TickLevelUp()
 }
 
 /** Keeps the first box, recycles the second, and so on. */
+/** A careful player knows which special helps most. Others just take one. */
+int32 AScrapBot::WantsWhichSpecial() const
+{
+	static const EScrapSpecial Best[] = { EScrapSpecial::Shield, EScrapSpecial::Bomb, EScrapSpecial::Stun, EScrapSpecial::Overclock, EScrapSpecial::Speed };
+	if (Has(Patient))
+		for (const EScrapSpecial Kind : Best)
+			for (int32 i = 0; i < Run->SpecialChoices.Num(); ++i)
+				if (const FScrapSpecialDef* S = UScrapBalance::Get().FindSpecial(Run->SpecialChoices[i]); S && S->Kind == Kind) return i;
+	return 0;
+}
+
+void AScrapBot::TickSpecialPick()
+{
+	if (StepTime < (bTour ? 1.5f : 0.05f)) return;
+	StepTime = 0.f;
+	if (Step == 0)
+	{
+		Step = 1;
+		const TArray<FName>& C = Run->SpecialChoices;
+		Check(Run->Special.IsNone() && C.Num() == 3 && TSet<FName>(C).Num() == 3 && (Game->GetRound() == UScrapBalance::Get().SpecialRound || Game->GetMode() == EScrapMode::NeverEnding), TEXT("three different specials to choose from after round 10"));
+	}
+	const int32 Pick = WantsWhichSpecial();
+	const FName Want = Run->SpecialChoices[Pick];
+	if (Pick == 0 && !Has(Patient)) Tap(EKeys::Gamepad_FaceButton_Bottom); else Tap(Pick == 0 ? EKeys::One : Pick == 1 ? EKeys::Two : EKeys::Three);
+	if (Game->GetPhase() == EScrapPhase::Special) return; // the screen ignores input for a moment
+	Check(Run->Special == Want, TEXT("the special you choose is yours"));
+}
+
 void AScrapBot::TickLoot()
 {
 	if (!PC->IsPaused()) Check(false, TEXT("the game stays paused while a box is open"));

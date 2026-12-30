@@ -212,30 +212,20 @@ bool FScrapSpecialTest::RunTest(const FString&)
 	UScrapRun* Run = NewRun(11);
 	TestFalse("A run starts without a special", Run->IsSpecialReady() || Run->UseSpecial() || Run->ChargeSpecial(1e9f));
 
-	const int32 From = B.ShopSpecialMinRound;
+	TSet<FName> Seen;
 	for (int32 i = 0; i < 300; ++i)
 	{
-		Run->OpenShop(1 + i % (From - 1));
-		TestFalse("No specials in early shops", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }));
+		Run->OpenShop(1 + i % 19);
+		TestFalse("The shop never sells specials", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }));
+		Run->RollSpecials();
+		TestTrue("Three different ones to choose from", Run->SpecialChoices.Num() == 3 && TSet<FName>(Run->SpecialChoices).Num() == 3);
+		Seen.Append(Run->SpecialChoices);
 	}
-
-	// Keep shopping until one turns up.
-	int32 Slot = INDEX_NONE;
-	for (int32 i = 0; i < 200 && Slot == INDEX_NONE; ++i)
-	{
-		Run->OpenShop(From);
-		Slot = Run->Offers.IndexOfByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; });
-	}
-	if (!TestTrue("The shop sells specials", Slot != INDEX_NONE)) return false;
-	Run->Bolts = 1000;
-	const int32 Price = Run->Offers[Slot].Price;
-	TestEqual("A special can be bought", Run->TryBuy(Slot), EScrapBuyResult::Bought);
-	TestEqual("It charges its price", Run->Bolts, 1000 - Price);
-	for (int32 i = 0; i < 200; ++i)
-	{
-		Run->OpenShop(From);
-		TestFalse("Only one special a run", Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }));
-	}
+	TestEqual("Every special turns up", Seen.Num(), B.Specials.Num());
+	const FName Second = Run->SpecialChoices[1];
+	TestFalse("There is no fourth", Run->PickSpecial(3));
+	TestTrue("The one you choose is yours", Run->PickSpecial(1) && Run->Special == Second);
+	TestFalse("And only one", Run->PickSpecial(0));
 
 	for (const FScrapSpecialDef& S : B.Specials)
 	{
@@ -468,7 +458,7 @@ bool FScrapSoldierTest::RunTest(const FString&)
 	UScrapRun* Run = NewObject<UScrapRun>();
 	Run->StartRun(1, "Soldier");
 	TestEqual("50% more damage", Run->GetStat(EScrapStat::Damage), 50.f);
-	TestEqual("50% more attack speed", Run->GetStat(EScrapStat::AttackSpeed), 50.f);
+	TestEqual("60% more attack speed", Run->GetStat(EScrapStat::AttackSpeed), 60.f);
 	TestEqual("10% more speed", Run->GetStat(EScrapStat::Speed), 10.f);
 	TestEqual("Three times the pickup range", Run->GetPickupRadius(), UScrapBalance::Get().PickupRadius * 3.f, 0.1f);
 	TestFalse("Cannot attack on the move", Run->CanAttack());

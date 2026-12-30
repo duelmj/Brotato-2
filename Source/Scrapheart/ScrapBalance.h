@@ -61,9 +61,8 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 EarlyShopWeapons = 2;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopUpgradeChance = 0.35f;
 	/** Chance for each card to offer a special, until one is owned. */
-	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopSpecialChance = 0.12f;
-	/** Specials are sold in shops from this round on. */
-	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 ShopSpecialMinRound = 10;
+	/** After this round you pick one of three random specials. */
+	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 SpecialRound = 10;
 	/** How often a lucky item turns up compared with a normal one. */
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float LuckyItemWeight = 0.35f;
 	/** Seconds between shots with the rapid fire cheat. */

@@ -59,7 +59,7 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	const AScrapPlayer* Player = PC ? Cast<AScrapPlayer>(PC->GetPawn()) : nullptr;
 	if (!Game || !Player || !Game->GetRun() || !Game->GetSwarm()) return Layer;
 	const EScrapPhase Phase = Game->GetPhase();
-	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot) return Layer;
+	if (Phase == EScrapPhase::MainMenu || Phase == EScrapPhase::Shop || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot || Phase == EScrapPhase::Special) return Layer;
 
 	const UScrapRun& Run = *Game->GetRun();
 	const AScrapSwarm& Swarm = *Game->GetSwarm();

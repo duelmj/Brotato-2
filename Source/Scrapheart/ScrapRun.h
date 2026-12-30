@@ -118,6 +118,9 @@ public:
 	bool ChargeSpecial(float Damage);
 	/** Spends the charge and starts the effect. False when it is not ready. */
 	bool UseSpecial();
+	/** Three different ones, at random. There is no reroll. */
+	void RollSpecials();
+	bool PickSpecial(int32 Index);
 	void TickSpecial(float DeltaSeconds) { SpecialLeft = FMath::Max(0.f, SpecialLeft - DeltaSeconds); }
 	bool IsSpecialActive(EScrapSpecial Kind) const;
 
@@ -172,6 +175,9 @@ public:
 	TMap<FName, int32> Items;
 	TArray<FScrapOffer> Offers;
 	FName Special;
+	/** What the pick after round 10 offers. */
+	TArray<FName> SpecialChoices;
+	int32 SpecialUses = 0; // in this run
 	float SpecialLeft = 0.f; // seconds the effect still lasts
 	FRandomStream Rng;
 	bool bStandingStill = false; // kept up to date by the player

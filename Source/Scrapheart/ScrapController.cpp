@@ -201,7 +201,7 @@ void AScrapController::SetPauseMenu(bool bOpen)
 	if (AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>()) Game->Journal.Note(bOpen ? TEXT("pause") : TEXT("resume"));
 	// Level ups and mystery boxes stop the world by themselves.
 	const EScrapPhase Phase = GetWorld()->GetAuthGameMode<AScrapGameMode>()->GetPhase();
-	SetPause(bOpen || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot);
+	SetPause(bOpen || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot || Phase == EScrapPhase::Special);
 	AScrapAudio::Play(this, "Click", nullptr, 1.f, bOpen ? 0.8f : 1.1f);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();
@@ -212,7 +212,7 @@ void AScrapController::OnPhaseChanged()
 	bPauseMenu = false;
 	// Picking a level up stops the world, which matters when it happens in the middle of a fight.
 	const AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
-	const bool bStop = Game && (Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot);
+	const bool bStop = Game && (Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot || Game->GetPhase() == EScrapPhase::Special);
 	if (IsPaused() != bStop) SetPause(bStop);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();

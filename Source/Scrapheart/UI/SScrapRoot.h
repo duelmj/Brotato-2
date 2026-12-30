@@ -16,6 +16,9 @@ enum class EScrapPage : uint8 { None, Characters, Settings, HowToPlay, Cheats, H
 class SScrapRoot : public SCompoundWidget
 {
 public:
+	bool IsRowVisible(const FString& Name) const;
+	/** All stats are in sight without scrolling. */
+	bool AreStatsWhole() const { return StatList && StatList->GetScrollOffsetOfEnd() < 1.f; }
 	SLATE_BEGIN_ARGS(SScrapRoot) {}
 		SLATE_ARGUMENT(TWeakObjectPtr<AScrapController>, Controller)
 	SLATE_END_ARGS()
@@ -97,6 +100,9 @@ private:
 	/** Takes the next key for the button being changed. */
 	void CaptureKey(const FKey& Key);
 	TSharedRef<SWidget> BuildLevelUp();
+	TSharedRef<SWidget> BuildSpecialPick();
+	void PickSpecial(int32 Index);
+	TArray<FName> SpecialsShown;
 	TSharedRef<SWidget> BuildLoot();
 	TSharedRef<SWidget> MakeLock(int32 Index, bool bLocked);
 	static constexpr float CardWide = 272.f, CardTall = 400.f;
@@ -105,12 +111,13 @@ private:
 	TSharedRef<SWidget> BuildShop();
 	TSharedRef<SWidget> BuildCard(int32 Index);
 	/** Every stat in a list that scrolls. Pointing at one, or going to it with a controller, explains it. */
-	TSharedRef<SWidget> BuildStats(float Wide, float Tall);
+	/** In one column it scrolls. In more, all stats show at once. */
+	TSharedRef<SWidget> BuildStats(float Wide, float Tall, int32 Columns = 1);
+	bool bStatGrid = false;
 	/** Shows what the stat under the mouse or the selection does, next to the list. */
 	void UpdateTip(const FGeometry& Geometry);
 	static bool IsStatRow(const FString& Name) { return Name.StartsWith(TEXT("Stat ")); }
 	/** Lists scroll, so a row can be out of sight. */
-	bool IsRowVisible(const FString& Name) const;
 	TSharedPtr<SScrollBox> StatList;
 	TSharedPtr<SBox> Tip;
 	FString TipFor;

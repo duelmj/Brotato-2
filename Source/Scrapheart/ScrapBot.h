@@ -50,6 +50,7 @@ public:
 protected:
 	/** Whether now is the moment for a charged special. */
 	bool WantsSpecial(float Dt);
+	int32 WantsWhichSpecial() const;
 	/** Whether what was in the mystery box is worth more to it than the bolts. */
 	bool WantsLoot() const;
 	/** Just before a shockwave arrives. */
@@ -71,7 +72,7 @@ protected:
 	/** Opens every card and the longest screens, and measures whether all text fits. */
 	void TickScreens();
 	bool bScreens = false;
-	int32 ScreenWait = 0, ScreenAt = 0;
+	int32 ScreenWait = 0, ScreenAt = 0, LevelUpAt = 0;
 	TSet<FString> Misfits;
 	bool bWatch = false;
 	int32 WatchStep = 0;
@@ -80,6 +81,7 @@ protected:
 	void TickPlainShop();
 	void TickLevelUp();
 	void TickLoot();
+	void TickSpecialPick();
 	int32 BoxesOpened = 0;
 	void Play(float Dt);
 	bool PlayPauseMenu();

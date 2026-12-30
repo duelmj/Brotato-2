@@ -37,6 +37,8 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	bSetsOld = true;
 	Offers.Reset();
 	Special = NAME_None;
+	SpecialChoices.Reset();
+	SpecialUses = 0;
 	for (const FName& Id : C.StartingItems) { FScrapOffer Gift; Gift.Id = Id; Grant(Gift); }
 	HP = GetMaxHP();
 	BeginRound(1);
@@ -326,8 +328,34 @@ bool UScrapRun::UseSpecial()
 	if (!S || !IsSpecialReady()) return false;
 	Charge = 0.f;
 	Count("Specials");
+	++SpecialUses;
 	Tell(TEXT("special"), FString::Printf(TEXT("\"id\":\"%s\",\"hp\":%.0f"), *Special.ToString(), HP));
 	SpecialLeft = S->Duration;
+	return true;
+}
+
+void UScrapRun::RollSpecials()
+{
+	TArray<FName> Left;
+	for (const FScrapSpecialDef& S : UScrapBalance::Get().Specials) Left.Add(S.Id);
+	SpecialChoices.Reset();
+	while (SpecialChoices.Num() < 3 && !Left.IsEmpty())
+	{
+		const int32 At = Rng.RandHelper(Left.Num());
+		SpecialChoices.Add(Left[At]);
+		Left.RemoveAt(At);
+	}
+}
+
+bool UScrapRun::PickSpecial(int32 Index)
+{
+	if (!SpecialChoices.IsValidIndex(Index)) return false;
+	FString Choices;
+	for (const FName C : SpecialChoices) Choices += FString::Printf(TEXT("%s\"%s\""), Choices.IsEmpty() ? TEXT("") : TEXT(","), *C.ToString());
+	Tell(TEXT("special_pick"), FString::Printf(TEXT("\"pick\":%d,\"choices\":[%s]"), Index, *Choices));
+	Special = SpecialChoices[Index];
+	Charge = SpecialLeft = 0.f;
+	SpecialChoices.Reset();
 	return true;
 }
 
@@ -571,23 +599,13 @@ bool UScrapRun::TakeLoot(bool bKeep)
 void UScrapRun::RollOffers()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([this](const FScrapOffer& O) { return O.bLocked && !O.bSold && (O.Kind != EScrapOfferKind::Special || Special.IsNone()); });
+	TArray<FScrapOffer> Kept = Offers.FilterByPredicate([this](const FScrapOffer& O) { return O.bLocked && !O.bSold; });
 	Offers = MoveTemp(Kept);
 	const FScrapMapDef& Map = B.FindMap(MapId);
 
 	for (int32 Guard = 0; Offers.Num() < B.ShopSlots && Guard < 100; ++Guard)
 	{
 		FScrapOffer Offer;
-		// One special a run, and never two on the same shelf.
-		if (Special.IsNone() && ShopRound >= B.ShopSpecialMinRound && !B.Specials.IsEmpty() && !Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Special; }) && Rng.FRand() < B.ShopSpecialChance)
-		{
-			const FScrapSpecialDef& S = B.Specials[Rng.RandHelper(B.Specials.Num())];
-			Offer.Kind = EScrapOfferKind::Special;
-			Offer.Id = S.Id;
-			Offer.Price = ScalePrice(S.Price);
-			Offers.Add(Offer);
-			continue;
-		}
 		Offer.Tier = RollTier();
 		// The first shops always have something to fight with.
 		const int32 Guns = Offers.FilterByPredicate([](const FScrapOffer& O) { return O.Kind == EScrapOfferKind::Weapon; }).Num();
@@ -661,7 +679,6 @@ bool UScrapRun::CanBuy(int32 OfferIndex) const
 {
 	if (!Offers.IsValidIndex(OfferIndex) || Offers[OfferIndex].bSold || Bolts < Offers[OfferIndex].Price) return false;
 	const FScrapOffer& O = Offers[OfferIndex];
-	if (O.Kind == EScrapOfferKind::Special) return Special.IsNone();
 	if (O.Kind != EScrapOfferKind::Weapon || Weapons.Num() < GetMaxWeapons()) return true;
 	const FScrapWeaponDef* W = UScrapBalance::Get().FindWeapon(O.Id);
 	const FScrapOwnedWeapon New{ O.Id, W ? FMath::Max(O.Tier, W->MinTier) : O.Tier };
@@ -680,7 +697,7 @@ EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 	Bolts -= Offer.Price;
 	Count("BoltsSpent", Offer.Price);
 	const bool bGun = Offer.Kind == EScrapOfferKind::Weapon, bCard = Offer.Kind == EScrapOfferKind::Item;
-	Count(bGun ? "WeaponsBought" : bCard ? "ItemsBought" : Offer.Kind == EScrapOfferKind::Special ? "SpecialsBought" : "UpgradesBought");
+	Count(bGun ? "WeaponsBought" : bCard ? "ItemsBought" : "UpgradesBought");
 	if (bGun || bCard) Count(FName((bGun ? TEXT("Gun:") : TEXT("Item:")) + Offer.Id.ToString()));
 	if (Result == EScrapBuyResult::Combined) Count("Combines");
 	Offer.bSold = true;

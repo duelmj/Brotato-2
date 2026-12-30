@@ -54,6 +54,7 @@ public:
 	void HitPlayer(float Damage, const FVector& From, uint32 AttackerUid = 0, int32 Source = INDEX_NONE);
 	void OnBossKilled();
 	void UseSpecial();
+	void PickSpecial(int32 Index);
 	/** The multipliers for this run: its view and its level together. */
 	FScrapDifficulty GetDifficulty() const;
 	/** The level this run is played on. Never Ending always uses the first. */
@@ -158,6 +159,7 @@ private:
 	void EndRound();
 	void StartEndless();
 	void UpdateEndlessWave();
+	void StartSpecialPick();
 	void StartLevelUps();
 	void OpenRoundShop();
 	/** Saves an endless run that is being abandoned. */

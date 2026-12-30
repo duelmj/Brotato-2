@@ -30,7 +30,7 @@ enum class EScrapStat : uint8
 };
 
 UENUM()
-enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory, LevelUp, Loot };
+enum class EScrapPhase : uint8 { MainMenu, Combat, RoundClear, Shop, GameOver, Victory, LevelUp, Loot, Special };
 
 /** Added to the save file, so only add new ones at the end. */
 UENUM()

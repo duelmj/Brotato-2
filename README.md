@@ -17,7 +17,7 @@ Hellforge and Reactor Nine each have their own 21 evil clankers and five final b
 ## What is in it
 
 - Play each run in first person or overhead
-- 5 specials that charge as you deal damage
+- 5 specials that charge as you deal damage. After round 10 you choose one of three random ones
 - 21 clankers, 33 weapons with 4 tiers each, 202 items in four rarities and 14 upgrades
 - Guns and hand weapons in nine sets: hold several from one set and you get its bonus while you do
 - Octave can carry 12 weapons, but each one costs some damage and speed

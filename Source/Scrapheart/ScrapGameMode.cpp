@@ -120,9 +120,8 @@ void AScrapGameMode::StartRun(FName Character)
 	Swarm->Clear();
 	Run->Bolts += B.NeverEndingBolts;
 	HonestBolts = Run->Bolts;
-	Run->OpenShop(B.NeverEndingShopRound);
 	if (AScrapPlayer* P = GetScrapPlayer()) P->ResetForRound();
-	SetPhase(EScrapPhase::Shop);
+	StartSpecialPick(); // there is no round 10 here, so it comes before the shop
 }
 
 float AScrapGameMode::GetThreat() const
@@ -185,8 +184,23 @@ void AScrapGameMode::ContinueToEndless()
 	NextStep();
 }
 
+void AScrapGameMode::StartSpecialPick()
+{
+	Run->RollSpecials();
+	SetPhase(EScrapPhase::Special);
+}
+
+void AScrapGameMode::PickSpecial(int32 Index)
+{
+	if (Phase != EScrapPhase::Special || !Run->PickSpecial(Index)) return;
+	AScrapAudio::Play(this, "Buy");
+	if (Mode == EScrapMode::NeverEnding) OpenRoundShop(); else NextStep();
+}
+
 void AScrapGameMode::NextStep()
 {
+	// The special comes first, right after round 10 is won.
+	if (!bEndless && Run->Special.IsNone() && Round >= UScrapBalance::Get().SpecialRound && Round < GetRoundCount()) { StartSpecialPick(); return; }
 	if (Run->PendingLevels > 0) { StartLevelUps(); return; }
 	if (Run->PendingBoxes > 0 && StartLoot()) return;
 	if (bEndless)
@@ -328,7 +342,7 @@ void AScrapGameMode::PickLevelUp(int32 Index)
 
 void AScrapGameMode::OpenRoundShop()
 {
-	Run->OpenShop(Round);
+	Run->OpenShop(Mode == EScrapMode::NeverEnding ? UScrapBalance::Get().NeverEndingShopRound : Round);
 	SetPhase(EScrapPhase::Shop);
 }
 
@@ -346,6 +360,7 @@ void AScrapGameMode::StartRunAt(int32 FirstRound, FName Character)
 	{
 		Run->EarnBolts(28 + R * 13);
 		Run->EndRound();
+		if (R == UScrapBalance::Get().SpecialRound) { Run->RollSpecials(); Run->PickSpecial(0); }
 		Run->OpenShop(R);
 		AScrapBot::SpendWisely(*Run);
 	}
@@ -461,7 +476,7 @@ void AScrapGameMode::NoteWin()
 	if (!bBossKilled) Run->Count("BossOutlasted");
 	else if (Run->RoundHits == 0) Run->Count("BossClean");
 	if (Run->Weapons.Num() <= 2) Run->Count("WinFewWeapons");
-	if (Run->Special.IsNone()) Run->Count("WinNoSpecial");
+	if (Run->SpecialUses == 0) Run->Count("WinNoSpecial");
 	if (Run->RunRerolls == 0) Run->Count("WinNoRerolls");
 	Run->Count(bRunFirstPerson ? "WinFirstPerson" : "WinOverhead");
 	bool bMelee = !Run->Weapons.IsEmpty();

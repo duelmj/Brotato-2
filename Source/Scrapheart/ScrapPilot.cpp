@@ -70,6 +70,12 @@ void AScrapPilot::Tick(float Dt)
 		break;
 	}
 
+	case EScrapPhase::Special:
+		if (Quiet < 2.2f) break;
+		Quiet = 0.f;
+		Game->PickSpecial(WantsWhichSpecial());
+		break;
+
 	case EScrapPhase::Loot:
 	{
 		if (Quiet < 1.8f) break;
