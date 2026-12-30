@@ -1041,7 +1041,9 @@ FVector AScrapBot::ChooseDirection() const
 		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id); D && D->IsMelee()) { ++Hands; Reach += D->Range; }
 	const bool bBrawl = Hands * 2 > Run->Weapons.Num();
 	Reach = Hands > 0 ? Reach / Hands * 0.8f : 0.f;
-	const FScrapEnemy* Prey = bBrawl ? Swarm.FindNearest(Me, 4000.f) : nullptr;
+	// Whoever explodes when hurt walks right into the crowd, and backs off to heal when it gets low.
+	const bool bBull = Run->GetHurtBlast() > 0.f && Run->HP > Run->GetMaxHP() * 0.5f;
+	const FScrapEnemy* Prey = bBrawl || bBull ? Swarm.FindNearest(Me, 4000.f) : nullptr;
 	const float Speed = Run->GetMoveSpeed(), Body = Player->GetRadius();
 	const float Wall = Game->GetArenaHalf();
 
@@ -1074,7 +1076,7 @@ FVector AScrapBot::ChooseDirection() const
 			const float Weight = 1.2f - T;
 			for (const FScrapEnemy& E : Swarm.GetEnemies())
 			{
-				if (Swarm.IsProp(E)) continue;
+				if (bBull || Swarm.IsProp(E)) continue;
 				const float Gap = FVector::Dist2D(At, E.Pos + E.Vel * T) - Swarm.RadiusOf(E) - Body;
 				if (bBrawl) Cost += Weight * (Gap < 20.f ? 25.f : Gap < 170.f ? 60.f / (Gap + 20.f) : 0.f);
 				else if (Gap < 420.f) Cost += Weight * (Gap < 20.f ? 25.f : 160.f / (Gap + 20.f));
@@ -1098,7 +1100,7 @@ FVector AScrapBot::ChooseDirection() const
 			const FVector Far = Me + Dir * Speed * 1.4f;
 			for (const FScrapEnemy& E : Swarm.GetEnemies())
 			{
-				if (Swarm.IsProp(E)) continue;
+				if (bBull || Swarm.IsProp(E)) continue;
 				const float Gap = FVector::Dist2D(Far, E.Pos + E.Vel * 0.7f) - Swarm.RadiusOf(E);
 				if (Gap < (bBrawl ? 260.f : 620.f)) Cost += bBrawl ? 0.25f : 0.9f * (1.f - Gap / 620.f);
 			}

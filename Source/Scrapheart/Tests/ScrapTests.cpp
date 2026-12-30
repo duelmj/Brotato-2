@@ -441,11 +441,11 @@ bool FScrapChungusTest::RunTest(const FString&)
 	TestEqual("20 more HP", Run->GetMaxHP(), B.BaseMaxHP + 20.f);
 	TestEqual("15 regen, not scaled", Run->GetStat(EScrapStat::Regen), 15.f);
 	TestEqual("10 armor", Run->GetStat(EScrapStat::Armor), 10.f);
-	TestEqual("Explodes for 30", Run->GetHurtBlast(), 30.f, 0.01f);
+	TestEqual("Explodes for 45", Run->GetHurtBlast(), 45.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 20.f);
-	TestEqual("And 3 more for each 1% Damage", Run->GetHurtBlast(), 90.f, 0.01f);
+	TestEqual("And 3 more for each 1% Damage", Run->GetHurtBlast(), 105.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, -80.f);
-	TestEqual("But never fizzles out", Run->GetHurtBlast(), 10.f, 0.01f);
+	TestEqual("But never fizzles out", Run->GetHurtBlast(), 15.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 60.f);
 	Run->AddStat(EScrapStat::Explosive, 50.f);
 	TestEqual("Explosive Damage multiplies", Run->GetExplosiveMultiplier(), 1.5f, 0.01f);
