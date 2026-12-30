@@ -38,7 +38,7 @@ void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float
 	FScrapBlast B;
 	B.Pos = FVector(Pos.X, Pos.Y, bHostile ? 0.0 : Pos.Z);
 	B.Radius = Radius;
-	B.Damage = Damage;
+	B.Damage = bHostile ? Damage : Damage * Game->GetRun()->GetExplosiveMultiplier();
 	B.Delay = Delay;
 	B.bHostile = bHostile;
 	B.Source = Acting;

@@ -1275,8 +1275,9 @@ void AScrapSwarm::TickDrops(float Dt)
 
 void AScrapSwarm::Retaliate(const FVector& Pos)
 {
-	const float Power = Game->GetRun()->GetPerk(EScrapPerk::Retaliate);
-	if (Power > 0.f) AddBlast(FVector(Pos.X, Pos.Y, 0), 300.f, GadgetDamage(30.f, 12.f) * Power, 0.05f, false);
+	const UScrapRun* Run = Game->GetRun();
+	const float Damage = Run->GetHurtBlast() + GadgetDamage(30.f, 12.f) * Run->GetPerk(EScrapPerk::Retaliate);
+	if (Damage > 0.f) AddBlast(FVector(Pos.X, Pos.Y, 0), 300.f, Damage, 0.05f, false);
 }
 
 void AScrapSwarm::Zap(const FVector& From, float Range, float Damage, const FLinearColor& Color)

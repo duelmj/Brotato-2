@@ -1099,6 +1099,13 @@ def Stat_Volatile(m):
 
 
 @picture
+def Stat_Explosive(m):
+    m.star((0, 0, 0), 62, 8, Mat((0.75, 0.08, 0.02), wear=1), "x", points=10, inner=0.55)
+    m.star((8, 0, 0), 42, 8, HOT, "x", points=10, inner=0.55)
+    m.ball((14, 0, 0), 17, DARK, seg=16, rings=10)
+
+
+@picture
 def Stat_Pierce(m):
     m.box((0, 0, 0), (10, 10, 58), STEEL, rot=(0, 0, 0), bevel=2)
     m.push(rot=(-50, 0, 0))

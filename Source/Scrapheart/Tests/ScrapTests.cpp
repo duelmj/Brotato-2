@@ -441,6 +441,16 @@ bool FScrapChungusTest::RunTest(const FString&)
 	TestEqual("20 more HP", Run->GetMaxHP(), B.BaseMaxHP + 20.f);
 	TestEqual("15 regen, not scaled", Run->GetStat(EScrapStat::Regen), 15.f);
 	TestEqual("10 armor", Run->GetStat(EScrapStat::Armor), 10.f);
+	TestEqual("Explodes for 30", Run->GetHurtBlast(), 30.f, 0.01f);
+	Run->AddStat(EScrapStat::Damage, 20.f);
+	TestEqual("And 3 more for each 1% Damage", Run->GetHurtBlast(), 90.f, 0.01f);
+	Run->AddStat(EScrapStat::Damage, -80.f);
+	TestEqual("But never fizzles out", Run->GetHurtBlast(), 10.f, 0.01f);
+	Run->AddStat(EScrapStat::Damage, 60.f);
+	Run->AddStat(EScrapStat::Explosive, 50.f);
+	TestEqual("Explosive Damage multiplies", Run->GetExplosiveMultiplier(), 1.5f, 0.01f);
+	Run->AddStat(EScrapStat::Explosive, -50.f);
+	TestEqual("And does nothing at 0", Run->GetExplosiveMultiplier(), 1.f, 0.01f);
 	FScrapOffer Gun;
 	Gun.Kind = EScrapOfferKind::Weapon; Gun.Id = "RivetGun";
 	TestTrue("Refuses weapons, even from the cheats", Run->Grant(Gun) != EScrapBuyResult::Bought && Run->Grant(Gun, true) != EScrapBuyResult::Bought && Run->Weapons.IsEmpty());
@@ -469,6 +479,7 @@ bool FScrapChungusTest::RunTest(const FString&)
 	// The golden chicken: only in the shop, and only for those who own a chicken.
 	auto Offered = [&]() { int32 N = 0; for (int32 i = 0; i < 3000; ++i) { Run->OpenShop(19); N += Run->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Id == "GoldenCock"; }); } return N; };
 	Run->StartRun(2, "Pip");
+	TestEqual("Nobody else explodes", Run->GetHurtBlast(), 0.f);
 	TestEqual("No chicken, no golden chicken", Offered(), 0);
 	FScrapOffer Hen;
 	Hen.Id = "RoboChicken";
@@ -534,6 +545,17 @@ bool FScrapPerkTest::RunTest(const FString&)
 	TestTrue("And only then", !Run->IsShelfEmpty() && Run->GetRerollCost() > 0);
 	Get(Run, EScrapPerk::FreeReroll);
 	TestTrue("A free reroll works once", Run->TryReroll() && !Run->TryReroll());
+	{
+		UScrapRun* Free = NewRun(9);
+		FScrapOffer Freebie; Freebie.Id = "Freebie";
+		TestTrue("Takes the Freebie", Free->Grant(Freebie) == EScrapBuyResult::Bought);
+		for (int32 Round = 1; Round <= 3; ++Round)
+		{
+			Free->OpenShop(Round);
+			Free->Bolts = 0;
+			TestTrue("Freebie: one free reroll every round, then they cost again", Free->GetRerollCost() == 0 && Free->TryReroll() && Free->GetRerollCost() > 0 && !Free->TryReroll());
+		}
+	}
 
 	Run->StartRun(1);
 	const float Plain = Run->GetDamageMultiplier();

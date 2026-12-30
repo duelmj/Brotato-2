@@ -141,6 +141,14 @@ float AScrapBot::PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount,
 	case EScrapStat::Range: return ShopTune[9] * (0.4f + 0.6f * Guns) * Log(1.f + Then / 100.f, 1.f + Now / 100.f);
 	case EScrapStat::Pierce: return ShopTune[10] * Guns * Amount / (1.f + 0.5f * FMath::Max(0.f, Now));
 	case EScrapStat::Volatile: return ShopTune[11] * Amount / (1.f + FMath::Max(0.f, Now) / 50.f);
+	case EScrapStat::Explosive:
+	{
+		// Only as good as the share of the damage that comes from explosions.
+		float Share = Run.GetHurtBlast() > 0.f ? 1.f : FMath::Min(0.3f, Run.GetStat(EScrapStat::Volatile) * 0.006f);
+		for (const FScrapOwnedWeapon& W : Run.Weapons)
+			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Share += D->ExplosionRadius > 0.f ? 0.7f / Run.Weapons.Num() : 0.f;
+		return ShopTune[0] * FMath::Min(1.f, Share) * Log(FMath::Max(0.1f, 1.f + Then / 100.f), FMath::Max(0.1f, 1.f + Now / 100.f));
+	}
 	case EScrapStat::Thorns: return ShopTune[12] * Amount / (1.f + 0.1f * Run.ShopRound);
 	case EScrapStat::ExtraLives: return ShopTune[13] * Amount;
 	case EScrapStat::Salvage: return Amount * Later * Bolt;

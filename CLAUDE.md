@@ -7,7 +7,7 @@ This repository is public: keep personal details out of it.
 ## Where things stand (2026-12-29)
 
 - Everything is on `main` and there are no other working branches.
-- New and not yet tried by the owner: Big Chungus, the Golden Cock item, and Magma Carter's smaller maroon footprints. Checked with the logic checks, the tour and short bot games, not all 13. They are not in the strategy guide yet.
+- New and not yet tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox), the Golden Cock and Freebie. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
@@ -20,7 +20,7 @@ This repository is public: keep personal details out of it.
 
 ## Next steps
 
-- Big Chungus cannot hurt anything at first, so he earns no bolts and cannot buy anything unless he gets a damage source. In a bot run he had 0 kills and 0 bolts through round 6. Ask the owner how he should fight.
+- Ask the owner whether the Big Chungus explosion feels right.
 - The owner wants a proper balance pass on the new clanker and item later.
 
 Set aside by the owner for later:
@@ -78,7 +78,8 @@ Set aside by the owner for later:
 - Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - Specials appear in the shop from round 10, one per run, and charge up from damage each round.
-- Big Chungus holds no weapons and is never offered any. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
+- Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
+- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes whenever he loses health (`HurtBlast`: 30, plus 3 for every 1% Damage). HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - Difficulty levels are only for the 20 round mode.
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.

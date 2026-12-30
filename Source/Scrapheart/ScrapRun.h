@@ -44,6 +44,8 @@ public:
 	/** Share of the bolts left on the floor that you still get, 0 to 1. */
 	float GetHarvestPart() const { return FMath::Clamp(GetStat(EScrapStat::Harvest), 0.f, 100.f) / 100.f; }
 	float GetDamageMultiplier() const;
+	/** Every explosion of yours is multiplied by this once more, so it compounds with Damage. */
+	float GetExplosiveMultiplier() const { return FMath::Max(0.1f, 1.f + GetStat(EScrapStat::Explosive) / 100.f); }
 	float GetCooldownMultiplier() const;
 	float GetRangeMultiplier() const;
 	float GetDamageTakenMultiplier() const;
@@ -54,6 +56,8 @@ public:
 	/** True when this much of a stat is a good thing. */
 	static bool IsGood(EScrapStat Stat, float Amount) { return Stat == EScrapStat::EnemyDamage ? Amount < 0.f : Amount > 0.f; }
 	int32 GetMaxWeapons() const;
+	/** Damage of the explosion some clankers answer a hit with, or 0. */
+	float GetHurtBlast() const;
 
 	// Health
 	EScrapHitResult TakeHit(float RawDamage, float Now, float* OutDamage = nullptr);

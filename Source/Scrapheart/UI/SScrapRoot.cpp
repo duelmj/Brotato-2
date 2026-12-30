@@ -238,6 +238,7 @@ namespace
 		if (Chosen.ArenaScale != 1.f) Effects += FString::Printf(TEXT("\nThe arena is %.0f%% %s"), 100.f * FMath::Abs(Chosen.ArenaScale - 1.f), Chosen.ArenaScale > 1.f ? TEXT("bigger") : TEXT("smaller"));
 		if (Chosen.ChickenFavor > 1.f) Effects += TEXT("\nThe shop has more\nfor its chicken");
 		if (Chosen.bNoWeapons) Effects += TEXT("\nCannot hold any weapons");
+		if (Chosen.HurtBlast > 0.f) Effects += FString::Printf(TEXT("\nExplodes when hurt for %.0f damage,\nplus %.0f for every 1%% Damage"), Chosen.HurtBlast, Chosen.HurtBlastPerDamage);
 		if (Chosen.RegenScale != 1.f) Effects += FString::Printf(TEXT("\nGains %.0f%% more HP regen\nfrom items and level ups"), 100.f * (Chosen.RegenScale - 1.f));
 		if (Chosen.bMeleeOnly) Effects += TEXT("\nThe shop only offers it\nhand weapons");
 		for (const FScrapPerkMod& P : Chosen.Perks) Effects += TEXT("\n") + UScrapRun::DescribePerk(P.Perk, P.Amount);
@@ -1737,7 +1738,7 @@ TSharedRef<SWidget> SScrapRoot::BuildStats(bool bTwoColumns) const
 			[
 				SNew(SHorizontalBox)
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(24).HAlign(HAlign_Left)[ Picture(TEXT("Stat_") + StaticEnum<EScrapStat>()->GetNameStringByValue(i), 18) ] ]
-				+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left)[ Label(UScrapRun::StatName(Stat), 13, Soft, false) ]
+				+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left)[ Label(bTwoColumns && Stat == EScrapStat::Explosive ? FString(TEXT("% Explosive Dmg")) : UScrapRun::StatName(Stat), 13, Soft, false) ]
 				+ SHorizontalBox::Slot().AutoWidth()[ Label(Stat == EScrapStat::Regen ? FString::Printf(TEXT("%g"), FMath::RoundToFloat(Run.GetStat(Stat) * 10.f) / 10.f) : FString::FromInt(Value), 13, Color) ]
 			];
 		}
@@ -1847,12 +1848,12 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 
 	FString Last;
 	if (bFought) Last = FString::Printf(TEXT("Last round:  %s damage,  %d kills"), *Amount(Total), Run.GetRoundKills());
-	if (bFought && Run.OtherDamage >= 1.f) Last += FString::Printf(TEXT("   (%s from items)"), *Amount(Run.OtherDamage));
+	if (bFought && !bUnarmed && Run.OtherDamage >= 1.f) Last += FString::Printf(TEXT("   (%s from items)"), *Amount(Run.OtherDamage));
 	return Panel(SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(3, 0, 3, 3)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left).VAlign(VAlign_Center)[ Label(bUnarmed ? FString(TEXT("Fights without weapons")) : FString::Printf(TEXT("Weapons  %d / %d"), Run.Weapons.Num(), Slots), 15) ]
+			+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left).VAlign(VAlign_Center)[ Label(bUnarmed ? FString::Printf(TEXT("Explodes when hurt:  %.0f damage"), Run.GetHurtBlast() * Run.GetExplosiveMultiplier()) : FString::Printf(TEXT("Weapons  %d / %d"), Run.Weapons.Num(), Slots), 15) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Last, 12, Soft, false) ]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[ Grid ]

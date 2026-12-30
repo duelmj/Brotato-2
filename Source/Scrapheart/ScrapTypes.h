@@ -22,6 +22,7 @@ enum class EScrapStat : uint8
 	Harvest,     // % of the bolts still on the floor that you get when a round ends
 	Thorns,      // damage to whatever hits you
 	Volatile,    // % chance a scrapped enemy explodes
+	Explosive,   // % on all your explosions, on top of Damage
 	Pierce,      // extra enemies each shot passes through
 	ExtraLives,
 	EnemyDamage, // % on everything that hurts you. Lower is better
@@ -398,6 +399,9 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") bool bNoWeapons = false;
 	/** Multiplies every gain in HP regen from items and level ups. */
 	UPROPERTY(EditAnywhere, Category = "Character") float RegenScale = 1.f;
+	/** Explodes for this much whenever it loses health, plus HurtBlastPerDamage for every 1% Damage. Only enemies feel it. */
+	UPROPERTY(EditAnywhere, Category = "Character") float HurtBlast = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Character") float HurtBlastPerDamage = 3.f;
 	/** Its model is the whole body instead of parts on the normal one. Its feet are called Foot_ and its Id. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bOwnBody = false;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;

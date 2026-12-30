@@ -313,6 +313,13 @@ float UScrapRun::GetDamageTakenMultiplier() const
 	return Armor >= 0.f ? Half / (Half + Armor) : 2.f - Half / (Half - Armor);
 }
 
+float UScrapRun::GetHurtBlast() const
+{
+	const FScrapCharacterDef& C = GetCharacter();
+	// Never so weak that it stops working, as it may be the only thing that hurts.
+	return C.HurtBlast <= 0.f ? 0.f : FMath::Max(C.HurtBlast / 3.f, C.HurtBlast + C.HurtBlastPerDamage * (GetDamageMultiplier() - 1.f) * 100.f);
+}
+
 int32 UScrapRun::GetMaxWeapons() const
 {
 	if (GetCharacter().bNoWeapons) return 0;
@@ -728,6 +735,7 @@ FString UScrapRun::StatName(EScrapStat Stat)
 	case EScrapStat::Harvest: return TEXT("% Harvest");
 	case EScrapStat::Thorns: return TEXT("Thorns damage");
 	case EScrapStat::Volatile: return TEXT("% Enemies explode");
+	case EScrapStat::Explosive: return TEXT("% Explosive Damage");
 	case EScrapStat::Pierce: return TEXT("Piercing");
 	case EScrapStat::ExtraLives: return TEXT("Extra life");
 	case EScrapStat::EnemyDamage: return TEXT("% Enemy Damage");
