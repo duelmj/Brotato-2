@@ -21,7 +21,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Where things stand (2026-12-30)
 
-- The branch `overnight` holds a night of work that is not on `main` yet: the owner wants to play it first. Its report is at the top of `OVERNIGHT.md`, and a playable copy is in `Dist/New`.
+- The overnight work is on `main` since 2026-12-30: new shop, level up, mystery box and special screens, new item pictures, and rounds that get steadily harder with calm rounds in between. The owner has not played it yet. Its report is at the top of `OVERNIGHT.md`.
 - New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - New and not tried by the owner yet: Soldier. He only had a quick check that he works, as the owner asked, and is not in the strategy guide.
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.

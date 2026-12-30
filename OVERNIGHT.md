@@ -1,6 +1,6 @@
 # Morning report
 
-**Where:** branch `overnight`, not pushed and not merged. A new playable copy is in `Dist/New/Windows`; the old one in `Dist/Windows` was not touched. All checks passed after the last change, and the new copy opens.
+**Where:** on `main` since 2026-12-30, and the playable copy is `Dist/Windows`. All checks passed before the last small easing of rounds 18 and 19; after that only the logic check was run.
 
 **Done**
 - Everything on the list except item 6, which the owner skipped (ability recharge).
@@ -46,7 +46,7 @@ The last row is smaller runs: 63 games a level for levels 1 to 3, 126 each for 4
 
 # Overnight work
 
-Branch: `overnight` (not pushed, not merged). Started 2026-12-30.
+Branch: `overnight`, merged into `main`. Started 2026-12-30.
 To resume: read this file, then `git log --oneline main..overnight`, and go on with the first unticked item.
 
 ## Rules (from the owner's prompt)
