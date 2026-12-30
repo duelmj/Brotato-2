@@ -59,6 +59,7 @@ void UScrapSave::ResetSettings()
 	bCameraShake = true;
 	EffectsVolume = 0.8f;
 	MusicVolume = 0.6f;
+	bEffects = bMusic = true;
 }
 
 // Only the loaded save may be written, so tests can use throwaway ones.

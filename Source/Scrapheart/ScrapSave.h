@@ -93,6 +93,11 @@ public:
 	UPROPERTY() bool bCameraShake = true;
 	UPROPERTY() float EffectsVolume = 0.8f;
 	UPROPERTY() float MusicVolume = 0.6f;
+	/** Off keeps the volume for when it is switched back on. */
+	UPROPERTY() bool bEffects = true;
+	UPROPERTY() bool bMusic = true;
+	float GetEffectsLevel() const { return bEffects ? EffectsVolume : 0.f; }
+	float GetMusicLevel() const { return bMusic ? MusicVolume : 0.f; }
 	UPROPERTY() FName LastCharacter;
 	UPROPERTY() TMap<FName, int32> BestRound;
 	UPROPERTY() TMap<FName, int32> Wins;

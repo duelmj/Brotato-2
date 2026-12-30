@@ -103,14 +103,14 @@ void AScrapAudio::Play(const UObject* World, FName Name, const FVector* At, floa
 	++Me->Counts.FindOrAdd(Name);
 
 	USoundBase* Sound = Me->Sounds.FindRef(Name);
-	const float Loud = Rule->Volume * Volume * UScrapSave::Get().EffectsVolume;
+	const float Loud = Rule->Volume * Volume * UScrapSave::Get().GetEffectsLevel();
 	if (!Sound || Loud <= 0.001f) return;
 	Pitch *= FMath::FRandRange(1.f - Rule->Wobble, 1.f + Rule->Wobble);
 	if (At) UGameplayStatics::PlaySoundAtLocation(Me, Sound, *At, FRotator::ZeroRotator, Loud, Pitch, 0.f, Me->Falloff);
 	else UGameplayStatics::PlaySound2D(Me, Sound, Loud, Pitch, 0.f, nullptr, nullptr, true);
 }
 
-float AScrapAudio::MusicLevel() const { return MusicBase * UScrapSave::Get().MusicVolume * Quiet; }
+float AScrapAudio::MusicLevel() const { return MusicBase * UScrapSave::Get().GetMusicLevel() * Quiet; }
 
 void AScrapAudio::ApplyVolume()
 {

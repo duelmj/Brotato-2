@@ -637,20 +637,27 @@ void AScrapBot::TickMenus()
 		Check(Click(TEXT("Music -")) && Save.MusicVolume < Loud, TEXT("music gets quieter"));
 		break;
 	}
-	case 7: Check(Click(TEXT("Damage numbers")) && !Save.bDamageNumbers, TEXT("damage numbers turn off")); break;
-	case 8: Check(Click(TEXT("Picture detail -")) && Save.RenderHeight == 900, TEXT("picture detail goes down")); break;
-	case 9:
+	case 7:
+	{
+		const float Kept = Save.MusicVolume;
+		Check(Click(TEXT("Music switch")) && !Save.bMusic && Save.MusicVolume == Kept && Save.GetMusicLevel() == 0.f && Save.GetEffectsLevel() > 0.f, TEXT("music switches off by itself and keeps its volume"));
+		break;
+	}
+	case 8: Check(Click(TEXT("Sound effects switch")) && !Save.bEffects && Save.GetEffectsLevel() == 0.f, TEXT("sound effects switch off")); break;
+	case 9: Check(Click(TEXT("Damage numbers")) && !Save.bDamageNumbers, TEXT("damage numbers turn off")); break;
+	case 10: Check(Click(TEXT("Picture detail -")) && Save.RenderHeight == 900, TEXT("picture detail goes down")); break;
+	case 11:
 	{
 		const UScrapSave* OnDisk = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(UScrapSave::SlotName(), 0));
-		Check(OnDisk && !OnDisk->bDamageNumbers && OnDisk->MouseSensitivity == Save.MouseSensitivity, TEXT("settings are saved to disk"));
+		Check(OnDisk && !OnDisk->bDamageNumbers && !OnDisk->bMusic && !OnDisk->bEffects && OnDisk->MouseSensitivity == Save.MouseSensitivity, TEXT("settings are saved to disk"));
 		Shot(TEXT("03_settings"));
 		break;
 	}
-	case 10: Check(Click(TEXT("Reset to normal")) && Save.bDamageNumbers && Save.MusicVolume == 0.6f && Save.RenderHeight == UScrapBalance::Get().TargetRenderHeight, TEXT("settings reset")); break;
-	case 11: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes")); break;
+	case 12: Check(Click(TEXT("Reset to normal")) && Save.bDamageNumbers && Save.bMusic && Save.bEffects && Save.MusicVolume == 0.6f && Save.RenderHeight == UScrapBalance::Get().TargetRenderHeight, TEXT("settings reset")); break;
+	case 13: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes")); break;
 	// The same menus with a controller.
-	case 12: Tap(EKeys::Gamepad_DPad_Down); break; // the first push only shows the selection
-	case 13:
+	case 14: Tap(EKeys::Gamepad_DPad_Down); break; // the first push only shows the selection
+	case 15:
 		Check(PC->IsUsingPad() && UI->GetSelected() == TEXT("Settings"), TEXT("a controller starts on the button used last"));
 		Tap(EKeys::Gamepad_DPad_Down);
 		Tap(EKeys::Gamepad_DPad_Down);
@@ -658,41 +665,41 @@ void AScrapBot::TickMenus()
 		Tap(EKeys::Gamepad_DPad_Down);
 		Check(UI->GetSelected() == TEXT("Achievements"), TEXT("the d-pad moves down"));
 		break;
-	case 14: Shot(TEXT("06_controller_menu")); break;
-	case 15:
+	case 16: Shot(TEXT("06_controller_menu")); break;
+	case 17:
 		Tap(EKeys::Gamepad_FaceButton_Bottom);
 		Check(UI->GetPage() == EScrapPage::Achievements, TEXT("A presses the button"));
 		break;
-	case 16: Shot(TEXT("07_controller_achievements")); break;
-	case 17:
+	case 18: Shot(TEXT("07_controller_achievements")); break;
+	case 19:
 		Tap(EKeys::Gamepad_FaceButton_Right);
 		Check(UI->GetPage() == EScrapPage::None, TEXT("B goes back"));
 		break;
-	case 18: Check(Click(TEXT("Achievements")) && UI->GetPage() == EScrapPage::Achievements, TEXT("Achievements opens")); break;
-	case 19: Check(Click(TEXT("Tab Records")), TEXT("the records tab opens")); break;
-	case 20: Check(Click(TEXT("Record Never ending")), TEXT("each mode has its own records")); break;
-	case 21: Check(Click(TEXT("Close")) && UI->GetPage() == EScrapPage::None, TEXT("Achievements closes")); break;
-	case 22: Check(Click(TEXT("Settings")), TEXT("Settings opens again")); break;
-	case 23: Check(Click(TEXT("Change controls")) && UI->GetPage() == EScrapPage::Keys, TEXT("Controls opens")); break;
-	case 24: Check(Click(TEXT("Jump 1")), TEXT("a control can be clicked")); break;
-	case 25: Tap(EKeys::J); Check(ScrapKeys::Get("Jump", 0) == EKeys::J, TEXT("a new key is taken")); break;
-	case 26: Click(TEXT("Fire 1")); break;
-	case 27: Tap(EKeys::Q); Check(ScrapKeys::Get("Fire", 0) == EKeys::Q && ScrapKeys::Get("Special", 0) == EKeys::LeftMouseButton, TEXT("a key in use swaps over")); break;
+	case 20: Check(Click(TEXT("Achievements")) && UI->GetPage() == EScrapPage::Achievements, TEXT("Achievements opens")); break;
+	case 21: Check(Click(TEXT("Tab Records")), TEXT("the records tab opens")); break;
+	case 22: Check(Click(TEXT("Record Never ending")), TEXT("each mode has its own records")); break;
+	case 23: Check(Click(TEXT("Close")) && UI->GetPage() == EScrapPage::None, TEXT("Achievements closes")); break;
+	case 24: Check(Click(TEXT("Settings")), TEXT("Settings opens again")); break;
+	case 25: Check(Click(TEXT("Change controls")) && UI->GetPage() == EScrapPage::Keys, TEXT("Controls opens")); break;
+	case 26: Check(Click(TEXT("Jump 1")), TEXT("a control can be clicked")); break;
+	case 27: Tap(EKeys::J); Check(ScrapKeys::Get("Jump", 0) == EKeys::J, TEXT("a new key is taken")); break;
 	case 28: Click(TEXT("Fire 1")); break;
-	case 29: Click(TEXT("Done")); Check(UI->GetPage() == EScrapPage::Keys && ScrapKeys::Get("Fire", 0) == EKeys::LeftMouseButton && ScrapKeys::Get("Special", 0) == EKeys::Q, TEXT("a mouse button is taken, not clicked")); break;
-	case 30: Click(TEXT("Jump 3")); break;
-	case 31:
+	case 29: Tap(EKeys::Q); Check(ScrapKeys::Get("Fire", 0) == EKeys::Q && ScrapKeys::Get("Special", 0) == EKeys::LeftMouseButton, TEXT("a key in use swaps over")); break;
+	case 30: Click(TEXT("Fire 1")); break;
+	case 31: Click(TEXT("Done")); Check(UI->GetPage() == EScrapPage::Keys && ScrapKeys::Get("Fire", 0) == EKeys::LeftMouseButton && ScrapKeys::Get("Special", 0) == EKeys::Q, TEXT("a mouse button is taken, not clicked")); break;
+	case 32: Click(TEXT("Jump 3")); break;
+	case 33:
 	{
 		Tap(EKeys::Gamepad_FaceButton_Left);
 		const UScrapSave* OnDisk = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(UScrapSave::SlotName(), 0));
 		Check(ScrapKeys::Get("Jump", 2) == EKeys::Gamepad_FaceButton_Left && ScrapKeys::Get("AutoFire", 2) == EKeys::Gamepad_FaceButton_Bottom && OnDisk && OnDisk->Keys.Num() == Save.Keys.Num() && Save.Keys.Num() > 0, TEXT("controller buttons swap and are saved"));
 		break;
 	}
-	case 32: Shot(TEXT("13_controls")); break;
-	case 33: Check(Click(TEXT("Reset controls")) && ScrapKeys::Get("Jump", 0) == EKeys::SpaceBar && ScrapKeys::Get("Jump", 2) == EKeys::Gamepad_FaceButton_Bottom, TEXT("controls reset")); break;
-	case 34: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::Settings, TEXT("Controls goes back to Settings")); break;
-	case 35: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes again")); break;
-	case 36:
+	case 34: Shot(TEXT("13_controls")); break;
+	case 35: Check(Click(TEXT("Reset controls")) && ScrapKeys::Get("Jump", 0) == EKeys::SpaceBar && ScrapKeys::Get("Jump", 2) == EKeys::Gamepad_FaceButton_Bottom, TEXT("controls reset")); break;
+	case 36: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::Settings, TEXT("Controls goes back to Settings")); break;
+	case 37: Check(Click(TEXT("Done")) && UI->GetPage() == EScrapPage::None, TEXT("Settings closes again")); break;
+	case 38:
 		if (MapsSeen == 0) { ++MapsSeen; --Step; Check(Click(TEXT("Play")) && UI->GetPage() == EScrapPage::Maps, TEXT("Play opens the maps")); break; }
 		if (const TArray<FScrapMapDef>& Maps = UScrapBalance::Get().Maps; MapsSeen < 99 && MapsSeen <= Maps.Num() * 2)
 		{
@@ -707,14 +714,14 @@ void AScrapBot::TickMenus()
 		Check(Click(TEXT("Choose map")) && UI->GetPage() == EScrapPage::Characters, TEXT("choosing a map opens character select"));
 		break;
 	// Nothing starts a run until a clanker is chosen.
-	case 37:
+	case 39:
 		Check(UI->GetChosen().IsNone() && !UI->FindButton(TEXT("Start run")), TEXT("Start run waits for a clanker"));
 		Tap(EKeys::Enter);
 		Tap(EKeys::Gamepad_Special_Right);
 		Check(Game->GetPhase() == EScrapPhase::MainMenu && UI->GetPage() == EScrapPage::Characters, TEXT("Enter and Menu do not start without a clanker"));
 		Shot(TEXT("04_unselected"));
 		break;
-	case 38:
+	case 40:
 		Tap(EKeys::Gamepad_FaceButton_Bottom);
 		Check(Game->GetPhase() == EScrapPhase::MainMenu && UI->GetChosen() == "Pip" && UI->FindButton(TEXT("Start run")), TEXT("A selects a clanker and does not start"));
 		{
@@ -728,16 +735,16 @@ void AScrapBot::TickMenus()
 			Check(Save.PickedMap == Was, TEXT("and goes round all three"));
 		}
 		break;
-	case 39:
+	case 41:
 		Tap(EKeys::Gamepad_DPad_Right);
 		Check(UI->GetSelected() == TEXT("Bulwark") && UI->GetChosen() == "Pip", TEXT("moving on does not change the selected clanker"));
 		Shot(TEXT("04_selected_pad"));
 		break;
-	case 40: Check(Click(TEXT("Hoarder")) && UI->GetChosen() == "Hoarder" && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("a character can be clicked")); break;
-	case 41: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
-	case 42: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
-	case 43: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
-	case 44: 
+	case 42: Check(Click(TEXT("Hoarder")) && UI->GetChosen() == "Hoarder" && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("a character can be clicked")); break;
+	case 43: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
+	case 44: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
+	case 45: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
+	case 46: 
 	{
 		const TSharedPtr<SWidget> Start = UI->FindButton(TEXT("Start run"));
 		const FGeometry& Whole = UI->GetCachedGeometry();
@@ -746,20 +753,20 @@ void AScrapBot::TickMenus()
 		Shot(TEXT("04_characters"));
 		break;
 	}
-	case 45: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
-	case 46: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
-	case 47:
+	case 47: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
+	case 48: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
+	case 49:
 		Shot(TEXT("04_difficulty"));
 		Check(Click(TEXT("Map ") + UScrapBalance::Get().Maps[(FMath::Max(0, StartMap) + 1) % 3].DisplayName) && Game->GetMapIndex() == (FMath::Max(0, StartMap) + 1) % 3 && UI->GetPage() == EScrapPage::Characters, TEXT("a map can be clicked on the clanker screen"));
 		break;
-	case 48:
+	case 50:
 		Check(Click(TEXT("Map ") + UScrapBalance::Get().Maps[FMath::Max(0, StartMap)].DisplayName) && Game->GetMapIndex() == FMath::Max(0, StartMap), TEXT("and changed back"));
 		Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
-	case 49: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
+	case 51: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
 	// Left and right with a controller follow the rows on the screen, also across a wide gap.
-	case 50: Click(TEXT("First person")); break;
-	case 51: Tap(EKeys::Gamepad_DPad_Right); break; // this push only shows where you are
-	case 52:
+	case 52: Click(TEXT("First person")); break;
+	case 53: Tap(EKeys::Gamepad_DPad_Right); break; // this push only shows where you are
+	case 54:
 	{
 		auto Goes = [&](const FKey& Key, const TCHAR* To) { Tap(Key); Check(UI->GetSelected() == To, FString::Printf(TEXT("%s goes to %s (%s)"), *Key.ToString(), To, *UI->GetSelected())); };
 		Goes(EKeys::Gamepad_DPad_Right, TEXT("Overhead"));
@@ -771,8 +778,8 @@ void AScrapBot::TickMenus()
 		Goes(EKeys::Gamepad_DPad_Left, TEXT("Back"));
 		break;
 	}
-	case 53: Tap(EKeys::One); break; // back to the keyboard
-	case 54:
+	case 55: Tap(EKeys::One); break; // back to the keyboard
+	case 56:
 		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();

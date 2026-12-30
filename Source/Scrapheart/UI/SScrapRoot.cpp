@@ -1626,12 +1626,22 @@ TSharedRef<SWidget> SScrapRoot::BuildSettings()
 		Save.RenderHeight = Heights[FMath::Clamp(Now + By, 0, static_cast<int32>(UE_ARRAY_COUNT(Heights)) - 1)];
 	};
 
-	auto Percent = [&](const FString& Name, float& Value)
+	// A switch and a volume. Turning the volume up or down also switches it on, as that is what was meant.
+	auto Sound = [&](const FString& Name, bool& bOn, float& Value)
 	{
-		Row(Name, Value <= 0.01f ? TEXT("Off") : FString::Printf(TEXT("%.0f%%"), Value * 100.f), [&Value]() { Value = FMath::Max(0.f, Value - 0.1f); }, [&Value]() { Value = FMath::Min(1.f, Value + 0.1f); });
+		auto Step = [&bOn, &Value](float By) { bOn = true; Value = FMath::Clamp(FMath::RoundToFloat((Value + By) * 10.f) / 10.f, 0.f, 1.f); };
+		Rows->AddSlot().AutoHeight().Padding(0, 1.5f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).HAlign(HAlign_Left)[ Label(Name, 16, ScrapStyle::Cream, false) ]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 12, 0)[ MakeButton(bOn ? TEXT("On") : TEXT("Off"), bOn, [&bOn, Changed]() { bOn = !bOn; Changed(); }, true, 16, 80, Name + TEXT(" switch")) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ MakeButton(TEXT("\u2013"), false, [Step, Changed]() { Step(-0.1f); Changed(); }, true, 16, 52, Name + TEXT(" -")) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(150).HAlign(HAlign_Center)[ Label(FString::Printf(TEXT("%.0f%%"), Value * 100.f), 16, bOn ? ScrapStyle::Cream : ScrapStyle::Muted) ] ]
+			+ SHorizontalBox::Slot().AutoWidth()[ MakeButton(TEXT("+"), false, [Step, Changed]() { Step(0.1f); Changed(); }, true, 16, 52, Name + TEXT(" +")) ]
+		];
 	};
-	Percent(TEXT("Sound effects"), Save.EffectsVolume);
-	Percent(TEXT("Music"), Save.MusicVolume);
+	Sound(TEXT("Sound effects"), Save.bEffects, Save.EffectsVolume);
+	Sound(TEXT("Music"), Save.bMusic, Save.MusicVolume);
 	Row(TEXT("Mouse sensitivity"), FString::Printf(TEXT("%.1f"), Save.MouseSensitivity), [&Save]() { Save.MouseSensitivity = FMath::Max(0.1f, Save.MouseSensitivity - 0.1f); }, [&Save]() { Save.MouseSensitivity = FMath::Min(5.f, Save.MouseSensitivity + 0.1f); });
 	Row(TEXT("Controller look speed"), FString::Printf(TEXT("%.1f"), Save.StickSpeed), [&Save]() { Save.StickSpeed = FMath::Max(0.3f, Save.StickSpeed - 0.1f); }, [&Save]() { Save.StickSpeed = FMath::Min(3.f, Save.StickSpeed + 0.1f); });
 	Row(TEXT("Field of view"), FString::Printf(TEXT("%.0f"), Save.FieldOfView), [&Save]() { Save.FieldOfView = FMath::Max(70.f, Save.FieldOfView - 5.f); }, [&Save]() { Save.FieldOfView = FMath::Min(120.f, Save.FieldOfView + 5.f); });

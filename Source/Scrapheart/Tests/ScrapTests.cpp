@@ -548,7 +548,15 @@ bool FScrapChungusTest::RunTest(const FString&)
 	for (int32 i = 0; i < 3000; ++i) { Run->PendingBoxes = 1; Run->RollLoot(19); TestTrue("Never in a mystery box", Run->LootItem != "GoldenCock"); }
 	FScrapOffer Gold;
 	Gold.Id = "GoldenCock";
-	Run->Grant(Gold);
+	Run->OpenShop(19);
+	Gold.Price = 0;
+	Run->Offers[0] = Gold;
+	Run->Tally.Reset();
+	TestEqual("It can be bought", Run->TryBuy(0), EScrapBuyResult::Bought);
+	UScrapSave* Proud = NewObject<UScrapSave>();
+	TestFalse("No achievement before that", Proud->CheckAchievements().Contains("GoldenCock"));
+	Proud->AddTally(Run->Tally);
+	TestTrue("Buying it is an achievement", Proud->CheckAchievements().Contains("GoldenCock"));
 	TestEqual("It drops one bolt a second", Run->GetPerk(EScrapPerk::ChickenGold), 1.f);
 	TestEqual("One is the limit", Offered(), 0);
 	return true;
@@ -974,6 +982,7 @@ bool FScrapAwardTest::RunTest(const FString&)
 		const FString Key = A.Key.ToString();
 		bool bKnown = false;
 		for (const TCHAR* C : Counted) bKnown |= Key == C;
+		if (Key.StartsWith(TEXT("Item:"))) bKnown = B.FindItem(FName(Key.RightChop(5))) != nullptr;
 		if (Key.StartsWith(TEXT("Kill:"))) bKnown = B.FindEnemyIndex(FName(Key.RightChop(5))) != INDEX_NONE;
 		if (Key.StartsWith(TEXT("WinsAt:"))) bKnown = B.DifficultyLevels.ContainsByPredicate([&Key](const FScrapLevelDef& L) { return L.Id.ToString() == Key.RightChop(7); });
 		if (Key.StartsWith(TEXT("WinsOn:"))) bKnown = B.Maps.ContainsByPredicate([&Key](const FScrapMapDef& M) { return M.Id.ToString() == Key.RightChop(7); });

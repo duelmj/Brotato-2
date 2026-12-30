@@ -37,8 +37,8 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - [x] 12. Make all character and item text fit its container. Check the longest names and descriptions.
 
 ### Phase 4: extras
-- [ ] 13. Add the achievement "My Cock Is Best", unlocked by buying the Golden Cock. (The owner confirmed: exactly My Cock Is Best, no comma in the name.)
-- [ ] 14. Add audio settings: separate volume and on/off for music and sound effects, saved between sessions.
+- [x] 13. Add the achievement "My Cock Is Best", unlocked by buying the Golden Cock. (The owner confirmed: exactly My Cock Is Best, no comma in the name.)
+- [x] 14. Add audio settings: separate volume and on/off for music and sound effects, saved between sessions.
 
 ### Phase 5: balance (only after everything above)
 - [ ] Check past balance results first. Prioritize new, changed and lightly tested content, especially Soldier and the new ability charge. Only spot-check what is already well tested.
@@ -63,3 +63,4 @@ To resume: read this file, then `git log --oneline main..overnight`, and go on w
 - Cooper: text that shrinks to fit kept the line spacing of its full size and ran into the weapon. Fixed in `SFit`, so it is fixed everywhere.
 - The last screen has the big table after a win and also after a loss. Upgrades are left out, as before.
 - Red damage: a hit at full health flashes a third as strong as one near zero; below 30% health a faint, steady glow stays. Checked in pictures, not in motion.
+- Sound: On/Off next to each volume. Switching off keeps the volume; pressing - or + switches it back on. Checked that it is saved to disk; I cannot hear it.
