@@ -251,6 +251,8 @@ void SScrapRoot::Rebuild()
 	Screen->SetVisibility(bHandsOff ? EVisibility::HitTestInvisible : EVisibility::SelfHitTestInvisible);
 	const bool bMenuBehind = Phase == EScrapPhase::MainMenu || Controller->IsPauseMenuOpen();
 	if (!bMenuBehind && !(Phase == EScrapPhase::GameOver && Page == EScrapPage::ContinueWarning)) Page = EScrapPage::None;
+	// Every visit from the main menu starts without a clanker chosen.
+	if (Phase == EScrapPhase::MainMenu && Page == EScrapPage::None) Chosen = NAME_None;
 	// A different screen starts with its main button selected.
 	if (const int32 Now = static_cast<int32>(Phase) * 1000 + static_cast<int32>(Page) * 10 + (Controller->IsPauseMenuOpen() ? 1 : 0); Now != LastScreen)
 	{
@@ -350,9 +352,11 @@ void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 	CentreOf(Selected, LastCentre);
 	AScrapAudio::Play(Controller.Get(), "Hover");
 	if (Page != EScrapPage::Characters) return;
-	// Resting on a robot picks it.
+	// Resting on a robot shows its details. Anywhere else, the chosen one is shown again.
+	FName Show = Chosen.IsNone() ? Picked : Chosen;
 	for (const FScrapCharacterDef& C : UScrapBalance::Get().Characters)
-		if (C.DisplayName == Selected && C.Id != Picked) { Picked = C.Id; Rebuild(); return; }
+		if (C.DisplayName == Selected) Show = C.Id;
+	if (Show != Picked) { Picked = Show; Rebuild(); }
 }
 
 void SScrapRoot::PressSelected()
@@ -445,7 +449,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	}
 	else if (Key == EKeys::Gamepad_Special_Right)
 	{
-		if (Page == EScrapPage::Characters) Game->StartRun(Picked);
+		if (Page == EScrapPage::Characters) StartChosen();
 		else if (Page != EScrapPage::None) ClosePage();
 		else if (Controller->IsPauseMenuOpen()) Controller->SetPauseMenu(false);
 		else if (bBetween) Controller->SetPauseMenu(true);
@@ -607,7 +611,7 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 	}
 	if (Page == EScrapPage::Characters)
 	{
-		if (bConfirm) { Game->StartRun(Picked); return FReply::Handled(); }
+		if (bConfirm) { StartChosen(); return FReply::Handled(); }
 		if (Key == EKeys::Left || Key == EKeys::A) { PickCharacter(-1); return FReply::Handled(); }
 		if (Key == EKeys::Right || Key == EKeys::D) { PickCharacter(1); return FReply::Handled(); }
 		if (Key == EKeys::M) { SetMode(UScrapSave::Get().Mode == EScrapMode::Rounds ? EScrapMode::NeverEnding : EScrapMode::Rounds); return FReply::Handled(); }
@@ -1174,9 +1178,22 @@ void SScrapRoot::PickCharacter(int32 Offset)
 {
 	const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
 	const int32 Now = All.IndexOfByPredicate([this](const FScrapCharacterDef& C) { return C.Id == Picked; });
-	Picked = All[(FMath::Max(0, Now) + Offset + All.Num()) % All.Num()].Id;
+	// The first press chooses the one already on the screen.
+	if (Chosen.IsNone()) Offset = 0;
 	AScrapAudio::Play(Controller.Get(), "Click");
+	ChooseCharacter(All[(FMath::Max(0, Now) + Offset + All.Num()) % All.Num()].Id);
+}
+
+void SScrapRoot::ChooseCharacter(FName Id)
+{
+	Picked = Chosen = Id;
 	Rebuild();
+}
+
+void SScrapRoot::StartChosen()
+{
+	if (Chosen.IsNone()) { AScrapAudio::Play(Controller.Get(), "Deny"); return; }
+	if (AScrapGameMode* Game = GetGame()) Game->StartRun(Chosen);
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildCharacters()
@@ -1184,7 +1201,8 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 	const UScrapBalance& B = UScrapBalance::Get();
 	const UScrapSave& Save = UScrapSave::Get();
 	if (!B.FindCharacter(Picked)) Picked = B.FindCharacter(Save.LastCharacter) ? Save.LastCharacter : B.Characters[0].Id;
-	const FScrapCharacterDef& Chosen = *B.FindCharacter(Picked);
+	const FScrapCharacterDef& Shown = *B.FindCharacter(Picked);
+	const FScrapCharacterDef* Mine = B.FindCharacter(Chosen);
 	GetGame()->PreviewCharacter(Picked);
 
 	const bool bRounds = Save.Mode == EScrapMode::Rounds;
@@ -1212,29 +1230,29 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 		[
 			SNew(SBox).WidthOverride(1140.f / Columns - 10.f).HeightOverride(156)
 			[
-				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(Wins > 0 ? 4 : 1, Id == Picked)).Padding(4)
+				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(Wins > 0 ? 4 : 1, Id == Chosen)).Padding(4)
 				[
 					SAssignNew(Button, SButton).ButtonStyle(FCoreStyle::Get(), "NoBorder").IsFocusable(false).HAlign(HAlign_Center).VAlign(VAlign_Center)
 					.OnHovered_Lambda([PC = Controller]() { AScrapAudio::Play(PC.Get(), "Hover"); })
-					.OnClicked_Lambda([this, Id]() { AScrapAudio::Play(Controller.Get(), "Click"); Picked = Id; Rebuild(); return FReply::Handled(); })
+					.OnClicked_Lambda([this, Id, Name = C.DisplayName]() { AScrapAudio::Play(Controller.Get(), "Click"); Selected = Name; ChooseCharacter(Id); return FReply::Handled(); })
 					[
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 						[ Picture(TEXT("Char_") + Id.ToString(), 66) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)[ Label(C.DisplayName, C.DisplayName.Len() > 10 ? 15 : 17) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-						[ Label(Record, 13, Wins > 0 ? ScrapStyle::Gold : Soft, false) ]
+						[ Id == Chosen ? Label(TEXT("SELECTED"), 13, ScrapStyle::Orange) : Label(Record, 13, Wins > 0 ? ScrapStyle::Gold : Soft, false) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ BadgeRow(Id, 20) ]
 					]
 				]
 			]
 		];
 		Buttons.Add(C.DisplayName, Button);
-		Presses.Add(C.DisplayName, [this]() { if (AScrapGameMode* G = GetGame()) G->StartRun(Picked); });
+		Presses.Add(C.DisplayName, [this, Id]() { AScrapAudio::Play(Controller.Get(), "Click"); ChooseCharacter(Id); });
 	}
 
-	const FScrapWeaponDef* W = B.FindWeapon(Chosen.StartingWeapon);
-	const FString Effects = ClankerEffects(Chosen);
+	const FScrapWeaponDef* W = B.FindWeapon(Shown.StartingWeapon);
+	const FString Effects = ClankerEffects(Shown);
 
 	const int32 Pilot = GetGame()->NextPilot;
 	const TSharedRef<SWidget> Top = SNew(SHorizontalBox)
@@ -1252,11 +1270,11 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 				SNew(SBox).HeightOverride(488)
 				[
 					Panel(SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Chosen.DisplayName, 30, ScrapStyle::Gold) ]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ SNew(SBox).HeightOverride(62)[ Fit(Label(Chosen.Description, 15, Soft, false, 330.f), VAlign_Top) ] ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(Shown.DisplayName, 30, ScrapStyle::Gold) ]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ SNew(SBox).HeightOverride(62)[ Fit(Label(Shown.Description, 15, Soft, false, 330.f), VAlign_Top) ] ]
 						+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(Label(Effects, 17), VAlign_Center) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 4, 0, 0)[ Label(FString::Printf(TEXT("Starts with the %s"), W ? *W->DisplayName : TEXT("?")), 16, ScrapStyle::Teal) ]
-						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ Picture(TEXT("Gun_") + Chosen.StartingWeapon.ToString(), 80) ], 370, 20)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ Picture(TEXT("Gun_") + Shown.StartingWeapon.ToString(), 80) ], 370, 20)
 				]
 			]
 		]
@@ -1274,10 +1292,11 @@ TSharedRef<SWidget> SScrapRoot::BuildCharacters()
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ MakeButton(TEXT("Expert bot"), Pilot == 2, [this]() { SetPilot(2); }, true, 18, 160) ]
 		]
 		;
-	return Frame(TEXT("CHOOSE YOUR CLANKER"), Top, Middle, FString(),
+	return Frame(TEXT("CHOOSE YOUR CLANKER"), Top, Middle,
+			Mine ? TEXT("Selected:  ") + Mine->DisplayName : Hint(TEXT("Click a clanker to select it"), TEXT("Press A on a clanker to select it")),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(TEXT("Back"), false, [this]() { ClosePage(); }, true, 20, 220) ]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("%s  (%s)"), Pilot > 0 ? TEXT("Watch the bot") : TEXT("Start run"), *Hint(TEXT("Enter"), TEXT("Menu"))), true, [this]() { if (AScrapGameMode* G = GetGame()) G->StartRun(Picked); }, true, 22, 340, TEXT("Start run")) ],
+			+ SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[ MakeButton(FString::Printf(TEXT("%s  (%s)"), Pilot > 0 ? TEXT("Watch the bot") : TEXT("Start run"), *Hint(TEXT("Enter"), TEXT("Menu"))), Mine != nullptr, [this]() { StartChosen(); }, Mine != nullptr, 22, 340, TEXT("Start run")) ],
 		0.82f);
 }
 

@@ -13,11 +13,12 @@ This repository is public: keep personal details out of it.
   - Going back from a screen lands on the button it was opened with.
   - Sticks in menus: only the main direction counts, and lists scroll smoothly. Before this, a slanted push scrolled and flipped pages at the same time.
   - Left and right stay in the row you are on, on every screen that uses `MoveSelection`. Before this, they jumped to a nearer button in another row.
+  - The clanker screen: a clanker has to be selected with A or a click before a run can start.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `guide-buttons`. All 13 checks passed on it.
 
 ## Next steps
 
-1. The owner tried the real controller: everything worked except left and right on the clanker screen. That is fixed and packaged, but the owner has not tried the fix yet. Get their verdict on that screen, the shop and the level up screen.
+1. The owner tried the real controller and everything works. The last request, selecting a clanker before Start run works, is packaged but not yet tried by the owner. Get their verdict.
 2. If something is still off, find out the screen and the button, and look in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 3. When the owner is happy, merge `guide-buttons` into `main`, push, and delete the branch. From then on, work directly on `main`.
 
@@ -74,6 +75,7 @@ Set aside by the owner for later:
 - Specials appear in the shop from round 10, one per run, and charge up from damage each round.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - Difficulty levels are only for the 20 round mode.
+- On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
 - Every full screen goes through `SScrapRoot::Frame`, so titles, tabs and bottom buttons never move. Use it for new screens.
 

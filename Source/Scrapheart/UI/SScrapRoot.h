@@ -46,6 +46,7 @@ public:
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
 	/** The button a controller would press. */
 	const FString& GetSelected() const { return Selected; }
+	FName GetChosen() const { return Chosen; }
 
 private:
 	AScrapGameMode* GetGame() const;
@@ -105,6 +106,9 @@ private:
 	void Reroll();
 	void CombineFirst();
 	void PickCharacter(int32 Offset);
+	void ChooseCharacter(FName Id);
+	/** Does nothing until a clanker is chosen. */
+	void StartChosen();
 	/** True when the key was a controller button and has been dealt with. */
 	bool OnPadKey(const FKey& Key, bool bRepeat);
 	void MoveSelection(const FVector2D& Way, bool bWrap);
@@ -128,7 +132,8 @@ private:
 	bool OnWatchKey(const FKey& Key);
 	void SetPilot(int32 Which);
 	EScrapPage Page = EScrapPage::None;
-	FName Picked;
+	FName Picked; // the clanker whose details are on the screen
+	FName Chosen; // the one selected for the run, none at first
 	int32 HelpTab = 0;
 	int32 GuideTab = 0;
 	void TurnHelpPage(int32 By);

@@ -462,6 +462,9 @@ void AScrapBot::TickMenus()
 		Tap(EKeys::Enter);
 		Check(UI->GetPage() == EScrapPage::Characters, TEXT("Enter opens character select"));
 		Tap(EKeys::Enter);
+		Check(Game->GetPhase() == EScrapPhase::MainMenu, TEXT("Enter waits for a clanker"));
+		Tap(EKeys::Right); // chooses the one on the screen
+		Tap(EKeys::Enter);
 		Check(Game->GetPhase() == EScrapPhase::Combat, TEXT("Enter starts a run"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
 		return;
@@ -574,11 +577,28 @@ void AScrapBot::TickMenus()
 		if (MapsSeen < 99) { MapsSeen = 99; --Step; Tap(StartMap == 1 ? EKeys::Two : StartMap == 2 ? EKeys::Three : EKeys::One); break; }
 		Check(Click(TEXT("Choose map")) && UI->GetPage() == EScrapPage::Characters, TEXT("choosing a map opens character select"));
 		break;
-	case 37: Check(Click(TEXT("Hoarder")), TEXT("a character can be clicked")); break;
-	case 38: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
-	case 39: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
-	case 40: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
-	case 41: 
+	// Nothing starts a run until a clanker is chosen.
+	case 37:
+		Check(UI->GetChosen().IsNone() && !UI->FindButton(TEXT("Start run")), TEXT("Start run waits for a clanker"));
+		Tap(EKeys::Enter);
+		Tap(EKeys::Gamepad_Special_Right);
+		Check(Game->GetPhase() == EScrapPhase::MainMenu && UI->GetPage() == EScrapPage::Characters, TEXT("Enter and Menu do not start without a clanker"));
+		Shot(TEXT("04_unselected"));
+		break;
+	case 38:
+		Tap(EKeys::Gamepad_FaceButton_Bottom);
+		Check(Game->GetPhase() == EScrapPhase::MainMenu && UI->GetChosen() == "Pip" && UI->FindButton(TEXT("Start run")), TEXT("A selects a clanker and does not start"));
+		break;
+	case 39:
+		Tap(EKeys::Gamepad_DPad_Right);
+		Check(UI->GetSelected() == TEXT("Bulwark") && UI->GetChosen() == "Pip", TEXT("moving on does not change the selected clanker"));
+		Shot(TEXT("04_selected_pad"));
+		break;
+	case 40: Check(Click(TEXT("Hoarder")) && UI->GetChosen() == "Hoarder" && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("a character can be clicked")); break;
+	case 41: Check(Click(TEXT("Overhead")) && !Save.bStartFirstPerson, TEXT("overhead can be chosen")); break;
+	case 42: Check(Click(TEXT("First person")) && Save.bStartFirstPerson, TEXT("first person can be chosen")); break;
+	case 43: Check(Click(TEXT("Never ending")) && Save.Mode == EScrapMode::NeverEnding, TEXT("never ending can be chosen")); break;
+	case 44: 
 	{
 		const TSharedPtr<SWidget> Start = UI->FindButton(TEXT("Start run"));
 		const FGeometry& Whole = UI->GetCachedGeometry();
@@ -587,15 +607,15 @@ void AScrapBot::TickMenus()
 		Shot(TEXT("04_characters"));
 		break;
 	}
-	case 42: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
-	case 43: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
-	case 44: Shot(TEXT("04_difficulty")); break;
-	case 45: Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
-	case 46: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
+	case 45: Check(Click(TEXT("20 rounds")) && Save.Mode == EScrapMode::Rounds, TEXT("20 rounds can be chosen")); break;
+	case 46: Check(Click(TEXT("Difficulty 3")) && UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 2, TEXT("a difficulty can be clicked")); break;
+	case 47: Shot(TEXT("04_difficulty")); break;
+	case 48: Tap(EKeys::Gamepad_RightShoulder); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 3, TEXT("RB raises the difficulty")); break;
+	case 49: Tap(EKeys::One); Check(UScrapBalance::Get().FindLevelIndex(Save.PickedDifficulty) == 0, TEXT("number keys pick a difficulty")); break;
 	// Left and right with a controller follow the rows on the screen, also across a wide gap.
-	case 47: Click(TEXT("First person")); break;
-	case 48: Tap(EKeys::Gamepad_DPad_Right); break; // this push only shows where you are
-	case 49:
+	case 50: Click(TEXT("First person")); break;
+	case 51: Tap(EKeys::Gamepad_DPad_Right); break; // this push only shows where you are
+	case 52:
 	{
 		auto Goes = [&](const FKey& Key, const TCHAR* To) { Tap(Key); Check(UI->GetSelected() == To, FString::Printf(TEXT("%s goes to %s (%s)"), *Key.ToString(), To, *UI->GetSelected())); };
 		Goes(EKeys::Gamepad_DPad_Right, TEXT("Overhead"));
@@ -607,8 +627,8 @@ void AScrapBot::TickMenus()
 		Goes(EKeys::Gamepad_DPad_Left, TEXT("Back"));
 		break;
 	}
-	case 50: Tap(EKeys::One); break; // back to the keyboard
-	case 51:
+	case 53: Tap(EKeys::One); break; // back to the keyboard
+	case 54:
 		Check(Player->IsFirstPerson(), TEXT("first person is the default"));
 		Check(Click(TEXT("Start run")) && Game->GetPhase() == EScrapPhase::Combat && Run->CharacterId == "Hoarder", TEXT("Start run plays the chosen character"));
 		if (Game->GetPhase() != EScrapPhase::Combat) Game->StartRun();
@@ -1084,6 +1104,7 @@ void AScrapBot::TickWatch(EScrapPhase Phase)
 		if (PhaseTime < 6.f) return;
 		Tap(EKeys::Enter);
 		Tap(EKeys::Enter);
+		Tap(EKeys::Right); // chooses the clanker on the screen
 		Tap(EKeys::B);
 		Check(Game->NextPilot == 1, TEXT("B picks the good bot"));
 		Tap(EKeys::B);
