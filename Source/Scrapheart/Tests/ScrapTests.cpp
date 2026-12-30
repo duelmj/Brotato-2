@@ -380,7 +380,7 @@ bool FScrapDifficultyTest::RunTest(const FString&)
 	const UScrapBalance& B = UScrapBalance::Get();
 	const TArray<FScrapLevelDef>& All = B.DifficultyLevels;
 	if (!TestEqual("Five levels", All.Num(), 5)) return false;
-	TestTrue("The first is the original game", All[0].Id == "Normal" && All[0].MiniBosses.IsEmpty() && All[0].Enemies.EnemyHP == 1.f && All[0].Enemies.EnemyDamage == 1.f && All[0].Score == 1.f);
+	TestTrue("The first is the easiest", All[0].Id == "Normal" && All[0].MiniBosses.IsEmpty() && All[0].Enemies.EnemyHP <= 1.f && All[0].Enemies.EnemyDamage <= 1.f && All[0].Score == 1.f);
 	for (int32 i = 1; i < All.Num(); ++i)
 	{
 		const FScrapLevelDef& L = All[i];
@@ -457,7 +457,7 @@ bool FScrapSoldierTest::RunTest(const FString&)
 {
 	UScrapRun* Run = NewObject<UScrapRun>();
 	Run->StartRun(1, "Soldier");
-	TestEqual("50% more damage", Run->GetStat(EScrapStat::Damage), 50.f);
+	TestEqual("60% more damage", Run->GetStat(EScrapStat::Damage), 60.f);
 	TestEqual("60% more attack speed", Run->GetStat(EScrapStat::AttackSpeed), 60.f);
 	TestEqual("10% more speed", Run->GetStat(EScrapStat::Speed), 10.f);
 	TestEqual("Three times the pickup range", Run->GetPickupRadius(), UScrapBalance::Get().PickupRadius * 3.f, 0.1f);
@@ -482,7 +482,7 @@ bool FScrapChungusTest::RunTest(const FString&)
 	TestEqual("10 armor", Run->GetStat(EScrapStat::Armor), 10.f);
 	TestEqual("Explodes for 45", Run->GetHurtBlast(), 45.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 20.f);
-	TestEqual("And 3 more for each 1% Damage", Run->GetHurtBlast(), 105.f, 0.01f);
+	TestEqual("And 4 more for each 1% Damage", Run->GetHurtBlast(), 125.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, -80.f);
 	TestEqual("But never fizzles out", Run->GetHurtBlast(), 15.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 60.f);
@@ -845,7 +845,7 @@ bool FScrapEnemyDamageTest::RunTest(const FString&)
 	Run->StartRun(1, "Leo");
 	TestTrue("Leo is here", Run->CharacterId == "Leo");
 	TestEqual("Enemies hit Leo 25% softer", Hit(Run), 75);
-	TestEqual("Leo deals half damage", Run->GetDamageMultiplier(), 0.5f, 0.001f);
+	TestEqual("Leo deals 42% less damage", Run->GetDamageMultiplier(), 0.58f, 0.001f);
 
 	Run->StartRun(1);
 	Run->AddStat(EScrapStat::EnemyDamage, -500.f);

@@ -91,3 +91,15 @@ Phase 5 log (resume here)
 - Larger item pictures with a glow in the color of the rarity in the shop, mystery box and level ups. Small pictures in the items list.
 - Game: richer color, shadows tinted per map, a thin light edge on all machines, shiny oil and puddles on the floors.
 - Hellforge at round 13: 24.1 ms a frame before (42 fps), 15.8 ms after (63 fps). The floor worked out its cracks 5 times over. Reactor 59 fps, Yard 57 fps (Yard measured before the change).
+
+### Balance log
+Round A (cal1, 315 bot games, 1 per clanker/level/map): wins 78 / 63 / 49 / 21 / 13 % on levels 1 to 5. Target 90 / 60 / 30 / 10 / 5. Soldier 0 of 15, Big Chungus 2 of 15, Bulwark 2 of 15.
+Tuning 1 (old -> new, why):
+- Soldier: Max HP 8->15, Armor 3->5, Life Steal 0->3, Damage 50->60 (never won). Big Chungus: explosion per 1% Damage 3->4 (0 of 12 above level 1).
+- Bulwark: Max HP 18->22, Speed -7->-5. Leo: Damage -50->-42 (both near the bottom).
+- Glowspitter: damage 2.9->2.4, shoots every 3.02->3.3 s (killed runs in rounds 3 to 5 on the Reactor).
+- Level 1 enemies: HP x0.96, damage x0.92. Level 3: HP 1.85->2.0, damage 2.0->2.25. Level 4: 2.4->2.65, 2.7->3.0. Level 5: 2.85->3.15, 3.15->3.5.
+- Overflow Valve: +2 Damage per 2 -> per 3 HP regen. Heart-Shaped Engine: +2 Damage per 5 -> per 6 Max HP (strong together, both still worth buying).
+Round B (cal2, 315 games): 86 / 68 / 44 / 14 / 3 %. Soldier 2 of 3 on level 1, Big Chungus 3 of 3 on level 1 and one win each on levels 2 and 3.
+Tuning 2: level 1 enemies HP 0.96->0.94, damage 0.92->0.90. Level 2: 1.3->1.36, 1.36->1.45. Level 3: 2.0->2.15, 2.25->2.5. Level 4: 2.65->2.7, 3.0->3.05. Level 5: 3.15->3.05, 3.5->3.4. Soldier: Max HP 15->18, Armor 5->6, Life Steal 3->4. Bulwark: Armor 5->7. Dukes: Max HP 13->9 (won over 80% of his games).
+Round C: the full 1,575 games the owner asked for (Saved/Playtest/full1.json, seed 9000).
