@@ -82,7 +82,8 @@ void AScrapPlayer::LookStick(const FVector2D& Stick)
 	if (!bFirstPerson || !Controller) return;
 	// Squared, so small pushes aim finely, and slower over a target so it is easier to stay on.
 	const float Scale = 235.f * UScrapSave::Get().StickSpeed * Stick.Size() * (bOnTarget ? 0.55f : 1.f) * GetWorld()->GetDeltaSeconds();
-	Turn(Stick.X * Scale, Stick.Y * Scale * 0.7f);
+	// The engine turns this stick upside down on its way here (FSceneViewport::OnAnalogValueChanged), so turn it back: up looks up.
+	Turn(Stick.X * Scale, -Stick.Y * Scale * 0.7f);
 }
 
 void AScrapPlayer::Turn(float Yaw, float Pitch)

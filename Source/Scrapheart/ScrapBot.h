@@ -146,6 +146,7 @@ protected:
 	int32 MovedInRound = 0;
 	int32 MoveCheckedRound = 0;
 	float LookYaw = 0.f;
+	float LookPitch = 0.f;
 
 	// For the per-round report.
 	float LowestHP = 1.f;

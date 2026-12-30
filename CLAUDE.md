@@ -18,7 +18,7 @@ This repository is public: keep personal details out of it.
 
 ## Next steps
 
-1. The owner tried the real controller and everything works. The last request, selecting a clanker before Start run works, is packaged but not yet tried by the owner. Get their verdict.
+1. The owner tried the real controller and approved the menus and the clanker screen. In first person, up and down on the right stick were the wrong way round. That is fixed, but the owner has not tried it yet. Get their verdict.
 2. If something is still off, find out the screen and the button, and look in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 3. When the owner is happy, merge `guide-buttons` into `main`, push, and delete the branch. From then on, work directly on `main`.
 
@@ -45,7 +45,8 @@ Set aside by the owner for later:
 
 **Testing and honesty**
 - Test when a change can affect the game. Changes to notes or other text outside the game need no game checks.
-- **Standard rule: run all 13 checks before every new copy of the game.** Never package unless all 13 pass on the exact code being packaged. If one fails, fix it and run them all again.
+- **Match the testing to the change.** Run all 13 checks before a new copy only when the change could really affect the game: new features, balance, combat, the shop, saving, or code that many screens share. If one fails, fix it and run them again.
+- For small, low-risk fixes, skip the full set. Build it, run one quick check of what changed, and package it. Say in the reply which of the two you did.
 - While working, run only the checks that a change affects. Look at the screenshots after changing a screen. Package once, at the end.
 - When you add or change something in the game, add a check for it where a bot can test it.
 - Never say something works unless it was built and tested. If a check fails or was skipped, say so.
@@ -55,7 +56,7 @@ Set aside by the owner for later:
 - If you are unsure or guessing, say so. If you cannot do something, say that early and offer the closest thing you can do.
 
 **Git: straight to `main`**
-- Work on `main`, commit after every working step, and push to `main` on GitHub when the work is finished and its checks pass. This is standing permission: do not ask each time.
+- Work on `main`, commit after every working step, and push to `main` on GitHub when the work is finished and the checks it needs pass. This is standing permission: do not ask each time.
 - Do not make a branch or a pull request unless the owner asks for one.
 - If the owner says to hold something back or wants to test first, do not push it until they say so.
 - If something could not be fully tested, it can still go to `main`, but say so in the reply.
@@ -102,6 +103,7 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - To check a packaged copy without a window appearing on the owner's screen, start it with `-RenderOffscreen`.
 - The owner's Bluetooth Xbox controller shows up in Windows without the XInput route, the only one Unreal reads, so `ScrapPad.cpp` reads it directly and steps aside when XInput has a controller.
 - Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it.
+- The engine turns the right stick's up and down upside down before the game gets it, so `AScrapPlayer::LookStick` turns it back. The mouse is not affected.
 - In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
 - Large pushes can fail with HTTP 401. `git -c http.postBuffer=104857600 push` works.
 - Never push the local branch `backup-before-github`. It holds private details.

@@ -1249,7 +1249,7 @@ void AScrapBot::Play(float Dt)
 	}
 
 	// The same with a controller, and the auto-fire switch.
-	if (bFirst && LookStep >= 6 && PadStep < 34 && ViewTimer > 1.f)
+	if (bFirst && LookStep >= 6 && PadStep < 41 && ViewTimer > 1.f)
 	{
 		auto Stick = [this](const FKey& Axis, float Amount) { PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64())); };
 		const bool bAuto = UScrapSave::Get().bAutoFire;
@@ -1290,7 +1290,26 @@ void AScrapBot::Play(float Dt)
 		case 28: Check(PC->IsUsingPad() && FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the D-pad moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); PadFrom = Me; // fall through
 		case 29: case 30: case 31: { ScrapPad::FState S; S.LX = 1.f; ScrapPad::Feed(S); break; }
 		case 32: ScrapPad::Feed(ScrapPad::FState()); break;
-		case 33: PadDoneAt = PhaseTime; Check(FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the direct route's left stick moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); break;
+		case 33: Check(FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the direct route's left stick moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); break;
+		// Up on the right stick looks up, and down looks down.
+		case 34: LookPitch = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch); // fall through
+		case 35: { ScrapPad::FState S; S.RY = 1.f; ScrapPad::Feed(S); break; }
+		case 36: ScrapPad::Feed(ScrapPad::FState()); break;
+		case 37:
+		{
+			const float Now = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch);
+			Check(Now > LookPitch + 0.5f, FString::Printf(TEXT("pushing the right stick up looks up (%.1f to %.1f)"), LookPitch, Now));
+			LookPitch = Now;
+		} // fall through
+		case 38: { ScrapPad::FState S; S.RY = -1.f; ScrapPad::Feed(S); break; }
+		case 39: ScrapPad::Feed(ScrapPad::FState()); break;
+		case 40:
+		{
+			const float Now = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch);
+			Check(Now < LookPitch - 0.5f, FString::Printf(TEXT("pushing it down looks down (%.1f to %.1f)"), LookPitch, Now));
+			PadDoneAt = PhaseTime;
+			break;
+		}
 		default: break;
 		}
 		return;
