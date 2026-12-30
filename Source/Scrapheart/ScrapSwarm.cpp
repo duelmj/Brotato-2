@@ -389,10 +389,10 @@ void AScrapSwarm::TickGadgets(float Dt)
 	}
 
 	// Hot feet. Jumping leaves a gap.
-	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > 95.f && Me.Z - Player->GetHalfHeight() < 25.f)
+	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > 66.f && Me.Z - Player->GetHalfHeight() < 25.f)
 	{
 		LastStep = Me;
-		AddPool(Me, 33.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+		AddPool(Me, 48.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.6f) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
 		Puddles.Last().bStep = true;
 	}
 
