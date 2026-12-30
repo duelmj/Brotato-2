@@ -45,7 +45,6 @@ These notes come before the general habits of any skill or plugin. For example, 
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
 - The owner wants a proper balance pass on the new clanker and items later. A light one on Big Chungus (12 bot games a level) gave 75% wins on level 1 and 17% on level 3, close to Magma Carter.
 - The owner will ask for a deep gameplay review to balance and tweak the clankers. Soldier's numbers are straight from Brotato and not balanced yet: in five bot games on level 1 he won one and fell in rounds 9 to 18 in the others.
-- On this PC, Hellforge runs at about 40 frames a second and the Yard at about 75, from round 1 on. The cause is not known. Offer to look into it.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
@@ -130,7 +129,7 @@ Reading the logs correctly:
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - After round 10 is won, before level ups, boxes and the shop, you choose one of three random specials for the rest of the run, with no reroll (`SpecialRound`, `EScrapPhase::Special`). The shop never sells them. Never Ending has no round 10, so the choice comes before its one shop. They charge up from damage each round; the owner looked at charging by time instead and said not for now.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
-- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 45, plus 3 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
+- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 45, plus 4 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Soldier works like Soldier in Brotato: his weapons only work while he stands still (`bStandToAttack`, `CanAttack`), and pushing against a wall counts as moving. They still reload while he walks, and are held low so you can see it. Specials, chickens and other gadgets are not affected. The bot holds its ground with him until something is about to touch him.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - A level up can be rerolled at the shop's prices, starting at the lowest on each visit. Free rerolls only work in the shop. It counts as a paid reroll for Loaded Dice and the achievement for winning without one.
@@ -138,6 +137,10 @@ Reading the logs correctly:
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
 - Harvest is the share of the bolts left on the floor that you get when a round ends. It starts at 40% (`BaseHarvest`) and stops at 100%. Leftover mystery boxes and repair kits are always collected.
+- Level targets, as bot wins averaged over all clankers: 90, 60, 30, 10 and 5% on levels 1 to 5. Clankers and items should not all be equally good. Big Chungus should be really strong on level 1 and normal above it.
+- Dodge is capped at 70.
+- Every item has a picture of its own (`Art/items.py`, `Picture` in the ini). Do not add an item that does nearly the same as another.
+- Speed goal on the owner's PC: 50 frames a second, never under 40. All maps ran at about 60 in round 13 on 2026-12-30.
 - The Golden Cock turns one robot chicken gold, which drops 1 bolt a second. It is only sold in the shop, only to chicken owners, once a run. It drops nothing in endless, like everything else.
 - Evil clankers drop mystery boxes at planned times, about 0.4 a round. Round 1 always has one, and a round without one is followed by a round with one.
 - Each weapon's damage and kills are counted per round and shown in the shop. Damage from burns, blasts and pools goes to the weapon that caused it.
@@ -149,6 +152,7 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 
 - `Tools/Build.ps1` builds the game.
 - `Tools/Test.ps1` runs all 13 checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
+- New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.
 - `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
@@ -158,6 +162,7 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 
 ## Things that cost time before
 
+- Floors are worked out per pixel in `make_materials.py`. Crack patterns are costly: work them out once per material and share them between color, light and shine. Doing it five times over halved Hellforge's frame rate.
 - Do not build while test copies of the game run, or edit source files during a build.
 - Run the checks in one `Test.ps1` call, which runs them side by side. Several calls at once clash over a network port and report false errors.
 - `Package.ps1` writes its own log to `Saved/package.txt`. Sending its output to that same file makes it fail.
