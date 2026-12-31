@@ -24,6 +24,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 - The overnight work is on `main` since 2026-12-30: new shop, level up, mystery box and special screens, new item pictures, and rounds that get steadily harder with calm rounds in between. The owner has not played it yet. Its report is at the top of `OVERNIGHT.md`.
 - New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - New and not tried by the owner yet: Soldier. He only had a quick check that he works, as the owner asked, and is not in the strategy guide.
+- New and not tried by the owner yet: evil clankers rear back, lunge and can miss (see Design decisions).
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
@@ -137,6 +138,7 @@ Reading the logs correctly:
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
 - Harvest is the share of the bolts left on the floor that you get when a round ends. It starts at 40% (`BaseHarvest`) and stops at 100%. Leftover mystery boxes and repair kits are always collected.
 - Level targets, a rough guide only, as bot wins averaged over all clankers: 90, 60, 30, 10 and 5% on levels 1 to 5. Clankers and items should not all be equally good. Big Chungus should be really strong on level 1 and normal above it.
+- Evil clankers do not hurt by touching any more, they bite: rear back with red eyes, lunge, then hit or miss (`TickBite`, `EnemyBiteWindup` in the ini). Stepping aside in time has to work for every kind, and the `bites` check tests that. Bigger ones take longer to wind up and show a red ring on the floor. A strong push during the wind-up stops the bite. Bosses, mini bosses, Rollers, dashes and leaps still hurt on touch, and Bombers and Runners never bite.
 - Dodge is capped at 70.
 - Rounds get steadily harder up to round 20, except the calm rounds 4, 8, 12 and 16 (`bBreak`), which are easier and pay more bolts, so the player can breathe and save up. No elites, mini bosses, rush or falling junk in them, and nothing on screen marks or names them. The game should not be a sweaty grind the whole time.
 - Every item has a picture of its own (`Art/items.py`, `Picture` in the ini). Do not add an item that does nearly the same as another.
@@ -151,7 +153,7 @@ Reading the logs correctly:
 Run from the project folder in PowerShell with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
 
 - `Tools/Build.ps1` builds the game.
-- `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
+- `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, bites, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.
