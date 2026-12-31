@@ -24,7 +24,8 @@ These notes come before the general habits of any skill or plugin. For example, 
 - The overnight work is on `main` since 2026-12-30: new shop, level up, mystery box and special screens, new item pictures, and rounds that get steadily harder with calm rounds in between. The owner has not played it yet. Its report is at the top of `OVERNIGHT.md`.
 - New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - New and not tried by the owner yet: Soldier. He only had a quick check that he works, as the owner asked, and is not in the strategy guide.
-- New and not tried by the owner yet: evil clankers rear back, lunge and can miss (see Design decisions).
+- New and not tried by the owner yet: evil clankers rear back, lunge and can miss (see Design decisions), and 2x and 4x speed in their own runs.
+- A full review of the code is done (2026-12-30). Round 13 runs at 61 to 68 fps on every map at 1x, and about the same at 2x and 4x.
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
@@ -142,7 +143,8 @@ Reading the logs correctly:
 - Dodge is capped at 70.
 - Rounds get steadily harder up to round 20, except the calm rounds 4, 8, 12 and 16 (`bBreak`), which are easier and pay more bolts, so the player can breathe and save up. No elites, mini bosses, rush or falling junk in them, and nothing on screen marks or names them. The game should not be a sweaty grind the whole time.
 - Every item has a picture of its own (`Art/items.py`, `Picture` in the ini). Do not add an item that does nearly the same as another.
-- Speed goal on the owner's PC: 50 frames a second, never under 40. All maps ran at about 60 in round 13 on 2026-12-30.
+- Speed goal on the owner's PC: 60 frames a second at 1x, never under 50. 2x and 4x may dip a little. It should still look great.
+- 2x and 4x speed: F or B in a fight, for the player's own runs too. Every new run starts at 1x, and faster runs count. Each frame takes 2 or 4 normal steps (`GetSteps`), so weapons and evil clankers work the same as at 1x.
 - The Golden Cock turns one robot chicken gold, which drops 1 bolt a second. It is only sold in the shop, only to chicken owners, once a run. It drops nothing in endless, like everything else.
 - Evil clankers drop mystery boxes at planned times, about 0.4 a round. Round 1 always has one, and a round without one is followed by a round with one.
 - Each weapon's damage and kills are counted per round and shown in the shop. Damage from burns, blasts and pools goes to the weapon that caused it.
@@ -156,7 +158,7 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, bites, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
-- `Tools/Speed.ps1` measures frame rate, and `Tools/Playtest.py` runs batches of bot games for balance.
+- `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance.
 - `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
 - `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
 
@@ -164,7 +166,8 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 
 ## Things that cost time before
 
-- Floors are worked out per pixel in `make_materials.py`. Crack patterns are costly: work them out once per material and share them between color, light and shine. Doing it five times over halved Hellforge's frame rate.
+- Floors are worked out per pixel in `make_materials.py`. Crack patterns are costly: work them out once per material and share them between color, light and shine. Doing it five times over halved Hellforge's frame rate. Clouds and dirt look their random numbers up in a small picture (`T_Lattice`) instead of working them out.
+- The graphics chip is the limit, not the code. Edge smoothing is 2x (`r.MSAACount`): 4x costs about 2 ms more a frame and hardly looks better.
 - Do not build while test copies of the game run, or edit source files during a build.
 - Run the checks in one `Test.ps1` call, which runs them side by side. Several calls at once clash over a network port and report false errors.
 - `Package.ps1` writes its own log to `Saved/package.txt`. Sending its output to that same file makes it fail.
