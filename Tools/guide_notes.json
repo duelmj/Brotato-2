@@ -89,12 +89,12 @@
   -2.5,
   -9
  ],
- "items_lead": "Each item was given to eight different clankers with no shop, and compared with the same fights without it. The last column shows how much longer they lasted. S is worth buying in almost any run. \"Needs the right build\" marks items that were graded inside the build they are made for, and do little outside it.",
+ "items_lead": "Each item was given to eight different clankers with no shop, and compared with the same fights without it. The last column shows how much longer they lasted. Take a few percent as luck. S is worth buying in almost any run. \"Needs the right build\" marks items that were graded inside the build they are made for, and do little outside it.",
  "item_cuts": [
-  45,
-  28,
-  15,
-  5
+  30,
+  18,
+  9,
+  3
  ],
  "sets_lead": "Two or more weapons from the same set give a bonus that grows with each one.",
  "sets": {
@@ -262,8 +262,8 @@
   ],
   [
    "31 Dec, night",
-   "3,840 short fights: every weapon, and the items that had changed",
-   "Build items such as Ammo Belt did little even in their own build.",
+   "About 7,600 short fights: every weapon and every item",
+   "Common items helped by 5% on average, uncommon 9, rare 12 and legendary 22%. A few build items did little even in their own build.",
    "Five build items made stronger."
   ],
   [

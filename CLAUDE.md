@@ -165,7 +165,7 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance (`--port` lets two batches run side by side).
 - `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
-- In the guide, half of a weapon's grade is short fights and half is long runs. Items made for a build are graded inside it (`NEEDS_BUILD`). Items that are weak alone but strong in numbers, such as Loose Matches, get advice instead of a grade.
+- In the guide, half of a weapon's grade is short fights and half is long runs. Every item fight needs comparison fights with the same seeds, or all grades shift together. Items made for a build are graded inside it (`NEEDS_BUILD`). Items that are weak alone but strong in numbers, such as Loose Matches, get advice instead of a grade.
 - `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
 
 Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scrapheart.
