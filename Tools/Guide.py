@@ -87,11 +87,34 @@ def effects(runs):
 
 
 # These pay in bolts, luck or slow growth, which a short fight cannot show.
-SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest GoldenCock".split())
+SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest GoldenCock LooseMatches".split())
 def slow(i): return i in SLOW or "LuckStat=" in ITEMS[i]
 
 
+def held(runs):
+    """How many more points of win rate the late runs that held a weapon had than others on the same difficulty. Few runs count for less."""
+    late = [r for r in runs if r["round"] >= 12]
+    usual = {l: rate([r for r in late if r["level"] == l]) for l in range(1, 6)}
+    seen = collections.defaultdict(list)
+    for r in late:
+        for g in {k[1:].split(":")[0] for k in r["kit"] if k[0] == "#"}: seen[g].append(100 * r["won"] - usual[r["level"]])
+    return {g: (sum(v) / (len(v) + 15), len(v)) for g, v in seen.items()}
+
+
+def rank_weapons(eff, runs):
+    """A weapon's rank is half how it does alone in a short fight, and half how full runs with it end."""
+    late = held(runs)
+    for (kind, i), (e, err, n) in list(eff.items()):
+        if kind == "w": eff[kind, i] = ((e + late.get(i, (0, 0))[0]) / 2, err, n, e, *late.get(i, (0, 0)))
+
+
 def grade(e, cuts): return "SABCD"[sum(e < c for c in cuts)]
+
+
+def lasted(kind, x, build):
+    if kind == "i": return f"Clankers lasted {abs(x[0]):.0f}% {'longer' if x[0] >= 0 else 'shorter'} with it" + (", in a build that suits it" if build else "")
+    early, late = ("good" if x[3] >= 5 else "average" if x[3] >= -5 else "weak"), ("good" if x[4] >= 3 else "average" if x[4] >= -3 else "weak")
+    return f"{early.capitalize()} early on" + (", too few late runs to say more" if x[5] < 10 else f", {late} in long runs" if early != late else " and in long runs")
 
 
 def for_game(plays, plans, five, eff):
@@ -116,7 +139,7 @@ def for_game(plays, plans, five, eff):
     for kind, section, table, cuts in (("w", 3, GUNS, NOTES["weapon_cuts"]), ("i", 4, ITEMS, NOTES["item_cuts"])):
         if kind == "w": card(3, "Gun_NukeLauncher", "", "Grade S", "", "Very rare. Buy it if you ever see it.", 4, "NukeLauncher")
         for i in sorted((i for i in table if (kind, i) in eff and i != "NukeLauncher" and "bUpgrade=True" not in table[i] and not (kind == "i" and slow(i))), key=lambda i: -eff[kind, i][0]):
-            g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", f"Clankers lasted {abs(eff[kind, i][0]):.0f}% {'longer' if eff[kind, i][0] >= 0 else 'shorter'}" + (" than with the average weapon" if kind == "w" else " with it, in a build that suits it" if (kind, i) in NEEDS_BUILD else " with it"), TIER[g], i)
+            g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", lasted(kind, eff[kind, i], (kind, i) in NEEDS_BUILD), TIER[g], i)
     for i in sorted((i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
         card(4, "", "", "Investment, not graded", "", NOTES["slow"].get(i, NOTES["slow_lucky"] if "LuckStat=" in ITEMS[i] else ""), 1, i)
     for s in SPECIALS:
@@ -141,6 +164,7 @@ def for_game(plays, plans, five, eff):
 def main():
     plays, plans, gear, mapgear, five = load("plays.json"), load("plans.json"), load("gear.json"), load("mapgear.json"), load("level5.json")
     eff = effects(gear); eff.update({k: v for k, v in effects(mapgear).items() if k not in eff})
+    rank_weapons(eff, plays + plans + five)
     for_game(plays, plans, five, eff)
     out = []; add = out.append
     def section(key, title, lead=""): add(f'<section id="{key}"><h2>{H(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else ""))
@@ -212,12 +236,12 @@ def main():
     for r in plays + plans:
         for k in {k[1:].split(":")[0] for k in r["kit"] if k.startswith("#")}: used[k].append(r["won"])
     def tier_table(kind, ids, cuts, extra):
-        add('<div class="scroll"><table class="sort"><tr><th>Grade</th><th></th><th>Name</th>' + extra[0] + '<th>Helps by</th></tr>')
+        add('<div class="scroll"><table class="sort"><tr><th>Grade</th><th></th><th>Name</th>' + extra[0] + '' + ('<th>Early fights</th><th>Long runs</th>' if kind == "w" else '<th>Helps by</th>') + '</tr>')
         for i in sorted(ids, key=lambda i: -eff[kind, i][0]):
-            e, err, n = eff[kind, i]; g = grade(e, cuts)
+            e, err, n = eff[kind, i][:3]; g = grade(e, cuts)
             pic = picture("Gun_" + i, 44) if kind == "w" else picture(PIC.get(i, ""), 34)
             only = field((GUNS if kind == "w" else ITEMS)[i], "Map")
-            add(f'<tr data-g="{g}"><td class="g g{g}">{g}</td><td>{pic}</td><td>{H(NAME[i])}' + (f'<small>{MAPS[only]} only</small>' if only else "") + ('<small>Needs the right build</small>' if (kind, i) in NEEDS_BUILD else "") + f'</td>{extra[1](i)}<td class="nowrap" title="give or take {err:.0f}, {n} fights">{e:+.0f}%</td></tr>')
+            add(f'<tr data-g="{g}"><td class="g g{g}">{g}</td><td>{pic}</td><td>{H(NAME[i])}' + (f'<small>{MAPS[only]} only</small>' if only else "") + ('<small>Needs the right build</small>' if (kind, i) in NEEDS_BUILD else "") + f'</td>{extra[1](i)}' + (f'<td class="nowrap" title="give or take {err:.0f}, {n} fights">{eff[kind, i][3]:+.0f}%</td><td class="nowrap" title="{eff[kind, i][5]} runs">{eff[kind, i][4]:+.0f}</td></tr>' if kind == "w" else f'<td class="nowrap" title="give or take {err:.0f}, {n} fights">{e:+.0f}%</td></tr>'))
         add("</table></div>")
     section("weapons", "Weapons, ranked", H(NOTES["weapons_lead"]))
     tier_table("w", [i for i in GUNS if ("w", i) in eff], NOTES["weapon_cuts"], ("<th>Set</th><th>Kind</th><th>Price</th>",
