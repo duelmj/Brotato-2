@@ -17,6 +17,7 @@ const TArray<ScrapKeys::FAction>& ScrapKeys::All()
 		{ "Fire", TEXT("Fire"), { EKeys::LeftMouseButton, FKey(), EKeys::Gamepad_RightTrigger, FKey() } },
 		{ "AutoFire", TEXT("Auto-fire on or off"), { EKeys::LeftShift, EKeys::RightShift, EKeys::Gamepad_FaceButton_Left, FKey() } },
 		{ "Special", TEXT("Use special"), { EKeys::Q, EKeys::RightMouseButton, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_RightShoulder } },
+		{ "GameSpeed", TEXT("Game speed 1x, 2x, 4x"), { EKeys::F, FKey(), EKeys::Gamepad_FaceButton_Right, FKey() } },
 		{ "Pause", TEXT("Pause"), { EKeys::Escape, EKeys::P, EKeys::Gamepad_Special_Right, FKey() } },
 	};
 	return Actions;
@@ -26,7 +27,10 @@ FKey ScrapKeys::Get(FName Id, int32 Slot)
 {
 	if (const FKey* Own = UScrapSave::Get().Keys.Find(SlotName(Id, Slot))) return *Own;
 	const FAction* A = All().FindByPredicate([Id](const FAction& X) { return X.Id == Id; });
-	return A ? A->Defaults[Slot] : FKey();
+	if (!A) return FKey();
+	// Newer than the rest, so somebody may already use its key for something else.
+	if (Id == "GameSpeed") for (const TPair<FName, FKey>& K : UScrapSave::Get().Keys) if (K.Value.IsValid() && K.Value == A->Defaults[Slot]) return FKey();
+	return A->Defaults[Slot];
 }
 
 bool ScrapKeys::IsFixed(FName Id, int32 Slot) { return Id == "Pause" && (Slot == 0 || Slot == 2); }

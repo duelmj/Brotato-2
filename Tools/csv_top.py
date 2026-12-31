@@ -6,6 +6,7 @@ rows = list(csv.reader(open(path)))
 head = rows[0]
 data = [r for r in rows[1:] if len(r) == len(head) and r != head]
 data = data[len(data) // 2:]
+if len(data) < 100: print(f'Only {len(data)} frames were saved, so do not trust what follows. The BOT ROUND line is right.')
 def avg(i):
     try: return sum(float(r[i]) for r in data) / len(data)
     except ValueError: return 0

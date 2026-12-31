@@ -84,6 +84,8 @@ protected:
 	bool bWatch = false;
 	int32 WatchStep = 0;
 	FVector WatchFrom = FVector::ZeroVector;
+	int32 SpeedBefore = 0;
+	int32 GameSpeed = 1; // plays at 2x or 4x, the way a player can
 	void TickTourShop();
 	void TickPlainShop();
 	void TickLevelUp();

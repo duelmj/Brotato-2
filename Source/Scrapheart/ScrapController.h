@@ -44,6 +44,7 @@ private:
 	void OnFire(const FInputActionValue& Value);
 	void OnJumpPressed();
 	void OnUseSpecial();
+	void OnGameSpeed();
 	void OnPausePressed();
 	void UpdateInputMode();
 	void UpdateRenderScale();

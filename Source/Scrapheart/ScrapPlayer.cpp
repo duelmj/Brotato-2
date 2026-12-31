@@ -82,7 +82,7 @@ void AScrapPlayer::LookStick(const FVector2D& Stick)
 {
 	if (!bFirstPerson || !Controller) return;
 	// Squared, so small pushes aim finely, and slower over a target so it is easier to stay on.
-	const float Scale = 235.f * UScrapSave::Get().StickSpeed * Stick.Size() * (bOnTarget ? 0.55f : 1.f) * GetWorld()->GetDeltaSeconds();
+	const float Scale = 235.f * UScrapSave::Get().StickSpeed * Stick.Size() * (bOnTarget ? 0.55f : 1.f) * GetWorld()->GetDeltaSeconds() / (GetGame() ? GetGame()->GetSteps() : 1); // looking does not speed up with the game
 	// The engine turns this stick upside down on its way here (FSceneViewport::OnAnalogValueChanged), so turn it back: up looks up.
 	Turn(Stick.X * Scale, -Stick.Y * Scale * 0.7f);
 }
@@ -169,7 +169,8 @@ void AScrapPlayer::Tick(float Dt)
 	else if (bFirstPerson) BodyYaw = GetControlRotation().Yaw;
 	else if (Vel.SizeSquared() > 900.f) BodyYaw = FMath::FixedTurn(BodyYaw, Vel.Rotation().Yaw, 720.f * Dt);
 
-	TickWeapons(Dt);
+	const int32 Steps = Game->GetSteps();
+	for (int32 i = 0; i < Steps; ++i) TickWeapons(Dt / Steps);
 }
 
 FTransform AScrapPlayer::WeaponTransform(int32 Index, bool bFirstPersonPose) const

@@ -44,6 +44,7 @@ void AScrapController::SetupInputComponent()
 	UInputAction* FireAction = NewAction(TEXT("Fire"), EInputActionValueType::Boolean);
 	UInputAction* JumpAction = NewAction(TEXT("Jump"), EInputActionValueType::Boolean);
 	UInputAction* SpecialAction = NewAction(TEXT("UseSpecial"), EInputActionValueType::Boolean);
+	UInputAction* SpeedAction = NewAction(TEXT("GameSpeed"), EInputActionValueType::Boolean);
 	UInputAction* PauseAction = NewAction(TEXT("Pause"), EInputActionValueType::Boolean);
 
 	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(InputComponent);
@@ -55,6 +56,7 @@ void AScrapController::SetupInputComponent()
 	Input->BindAction(FireAction, ETriggerEvent::Completed, this, &AScrapController::OnFire);
 	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AScrapController::OnJumpPressed);
 	Input->BindAction(SpecialAction, ETriggerEvent::Started, this, &AScrapController::OnUseSpecial);
+	Input->BindAction(SpeedAction, ETriggerEvent::Started, this, &AScrapController::OnGameSpeed);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AScrapController::OnPausePressed);
 
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
@@ -93,6 +95,7 @@ void AScrapController::ApplyKeys()
 		Button("Jump", TEXT("Jump"));
 		Button("Special", TEXT("UseSpecial"));
 		Button("AutoFire", TEXT("ToggleAutoFire"));
+		Button("GameSpeed", TEXT("GameSpeed"));
 		Button("Pause", TEXT("Pause"));
 	}
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer())) S->RequestRebuildControlMappings();
@@ -192,6 +195,7 @@ void AScrapController::SetUsingPad(bool bPad)
 void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanPlay() && Value.Get<bool>()); }
 void AScrapController::OnJumpPressed() { if (CanPlay()) GetScrapPlayer()->Jump(); }
 void AScrapController::OnUseSpecial() { if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->UseSpecial(); }
+void AScrapController::OnGameSpeed() { if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->CycleWatchSpeed(); }
 void AScrapController::OnPausePressed() { if (CanAct()) SetPauseMenu(true); }
 
 void AScrapController::SetPauseMenu(bool bOpen)

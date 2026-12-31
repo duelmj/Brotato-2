@@ -644,15 +644,20 @@ void AScrapSwarm::Tick(float Dt)
 	Halves.Reset();
 
 	// Any of these can end the round, so the phase is checked before each.
-	if (Game->GetPhase() == EScrapPhase::Combat) TickEnemies(Dt);
-	if (Game->GetPhase() == EScrapPhase::Combat) TickGadgets(Dt);
-	if (Game->GetPhase() == EScrapPhase::Combat) TickChickens(Dt);
-	if (Game->GetPhase() == EScrapPhase::Combat) TickShots(Dt);
-	if (Game->GetPhase() == EScrapPhase::Combat) TickHazards(Dt);
-	if (Game->GetPhase() == EScrapPhase::Combat) TickTraps(Dt);
-	if (Game->GetPhase() == EScrapPhase::Combat) TickPools(Dt);
-	TickDrops(Dt);
-	TickEffects(Dt);
+	const int32 Steps = Game->GetSteps();
+	for (int32 i = 0; i < Steps; ++i)
+	{
+		const float Step = Dt / Steps;
+		if (Game->GetPhase() == EScrapPhase::Combat) TickEnemies(Step);
+		if (Game->GetPhase() == EScrapPhase::Combat) TickGadgets(Step);
+		if (Game->GetPhase() == EScrapPhase::Combat) TickChickens(Step);
+		if (Game->GetPhase() == EScrapPhase::Combat) TickShots(Step);
+		if (Game->GetPhase() == EScrapPhase::Combat) TickHazards(Step);
+		if (Game->GetPhase() == EScrapPhase::Combat) TickTraps(Step);
+		if (Game->GetPhase() == EScrapPhase::Combat) TickPools(Step);
+		TickDrops(Step);
+		TickEffects(Step);
+	}
 
 	if (!FApp::CanEverRender()) return; // balance runs have no graphics
 	if (const APlayerController* PC = Cast<APlayerController>(Player->GetController()); PC && PC->PlayerCameraManager) CameraPos = PC->PlayerCameraManager->GetCameraLocation();

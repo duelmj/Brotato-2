@@ -1,4 +1,9 @@
 """Builds the game's materials. Safe to run again: it replaces what it made before."""
+import math
+import os
+import struct
+import zlib
+
 import unreal
 
 DIR = "/Game/Materials"
@@ -72,6 +77,9 @@ def custom(material, code, inputs, more=None):
             outs.append(o)
         n.set_editor_property("additional_outputs", outs)
     pins = []
+    if code.startswith(NOISE):
+        inputs = {**inputs, "Lattice": node(material, unreal.MaterialExpressionTextureObject, -800, -200, texture=LATTICE,
+                                            sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)}
     for name in inputs:
         pin = unreal.CustomInput()
         pin.set_editor_property("input_name", name)
@@ -82,18 +90,49 @@ def custom(material, code, inputs, more=None):
     return n
 
 
+def make_lattice():
+    """A small picture of random numbers. Looking one up is far cheaper than four sines for every speck of dirt on every pixel."""
+    size = 256
+    rows = bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            # The same numbers FNoise.Hash gives, centred on the middle of the map.
+            v = math.sin((x - size * (x >= size // 2)) * 127.1 + (y - size * (y >= size // 2)) * 311.7) * 43758.5453
+            rows += struct.pack(">H", int((v - math.floor(v)) * 65535))
+    path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "T_Lattice.png")
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 16, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(rows))) + chunk(b"IEND", b""))
+    task = unreal.AssetImportTask()
+    for key, value in {"filename": path, "destination_path": DIR, "destination_name": "T_Lattice", "automated": True, "replace_existing": True, "save": False}.items():
+        task.set_editor_property(key, value)
+    tools.import_asset_tasks([task])
+    texture = eal.load_asset(f"{DIR}/T_Lattice")
+    for key, value in {"srgb": False, "compression_settings": unreal.TextureCompressionSettings.TC_GRAYSCALE, "mip_gen_settings": unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS,
+                       "filter": unreal.TextureFilter.TF_BILINEAR, "never_stream": True}.items():
+        texture.set_editor_property(key, value)
+    eal.save_loaded_asset(texture)
+    return texture
+
+
+LATTICE = make_lattice()
 NOISE = """
 struct FNoise
 {
+	Texture2D Map;
+	SamplerState Smooth;
 	float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 	float Value(float2 p)
 	{
 		float2 i = floor(p), f = frac(p);
 		f = f * f * (3 - 2 * f);
-		return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), f.x), f.y);
+		return Map.SampleLevel(Smooth, (i + f + 0.5) / 256.0, 0).r;
 	}
 	float Clouds(float2 p) { return Value(p) * 0.55 + Value(p * 2.13 + 7.7) * 0.3 + Value(p * 4.31 + 3.1) * 0.15; }
 } N;
+N.Map = Lattice;
+N.Smooth = LatticeSampler;
 """
 
 m = new_material("M_ScrapFloor")

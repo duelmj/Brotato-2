@@ -77,6 +77,7 @@ void AScrapBot::BeginPlay()
 	FParse::Value(Cmd, TEXT("ScrapBotStop="), StopAfter);
 	FParse::Value(Cmd, TEXT("ScrapBotRecord="), RecordFor);
 	FParse::Value(Cmd, TEXT("ScrapBotSlot="), Slot);
+	FParse::Value(Cmd, TEXT("ScrapBotGameSpeed="), GameSpeed);
 	FString QueueFile;
 	if (FParse::Value(Cmd, TEXT("ScrapBotQueue="), QueueFile)) bQueue = FFileHelper::LoadFileToStringArray(Queue, *QueueFile);
 	FString Name;
@@ -242,6 +243,7 @@ void AScrapBot::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	if (bDone) return;
+	if (GameSpeed > 1 && Game && Game->GetPhase() == EScrapPhase::Combat && Game->GetSteps() != GameSpeed) Game->SetGameSpeed(GameSpeed);
 	if (RecordFor > 0.f)
 	{
 		if (!bRecording)
@@ -1598,7 +1600,20 @@ void AScrapBot::TickWatch(EScrapPhase Phase)
 		Game->NextPilot = 0;
 		Game->StartRun();
 		Check(!Game->IsWatching() && Game->CountsForStats(), TEXT("your own runs still count"));
+		Check(Game->GetWatchSpeed() == 1.f && Game->GetSteps() == 1, TEXT("your own run starts at normal speed"));
+		return Next();
+	case 11: case 12: case 13:
+	{
+		if (StepTime < 1.f) return;
+		if (SpeedBefore == 0) { SpeedBefore = FMath::RoundToInt(Game->GetWatchSpeed()); Tap(EKeys::F); return; }
+		if (StepTime < 2.f) return;
+		const float Want = SpeedBefore >= 4 ? 1.f : SpeedBefore * 2.f;
+		SpeedBefore = 0;
+		Check(Game->GetWatchSpeed() == Want && UGameplayStatics::GetGlobalTimeDilation(this) == Want, FString::Printf(TEXT("F plays your own run at %.0fx"), Want));
+		if (WatchStep < 13) return Next();
+		Check(Game->CountsForStats(), TEXT("a faster run still counts"));
 		return Finish(TEXT("WATCH DONE"));
+	}
 	default:
 		return;
 	}

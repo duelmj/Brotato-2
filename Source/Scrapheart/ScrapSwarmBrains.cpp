@@ -158,7 +158,8 @@ void AScrapSwarm::TickBite(FScrapEnemy& E, float Dt)
 			FScrapSlash S;
 			S.Pos = E.Pos + FVector(0, 0, HeightOf(E) * 0.45f);
 			S.Yaw = E.Yaw;
-			S.Reach = RadiusOf(E) + 38.f;
+			// It jumps forward at the same moment, so the swipe goes where its front ends up, or its own body would hide it.
+			S.Reach = RadiusOf(E) + FMath::Clamp(Dist - Reach, 0.f, LungeLength(E)) + 62.f;
 			S.Arc = 76.f;
 			S.Color = E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : FLinearColor(1.f, 0.1f, 0.05f);
 			S.bLeft = E.Uid % 2 == 0;

@@ -79,8 +79,11 @@ public:
 	bool IsWatching() const { return WatchSkill > 0 && Phase != EScrapPhase::MainMenu; }
 	bool IsExpertPilot() const { return WatchSkill > 1; }
 	float GetWatchSpeed() const { return WatchSpeed; }
-	/** 1, 2 or 4 times normal speed. */
+	/** 1, 2 or 4 times normal speed, for watching a bot and for your own runs. */
 	void CycleWatchSpeed();
+	void SetGameSpeed(float Speed);
+	/** Faster speeds take this many normal steps in each frame, so that weapons and evil clankers work just as they do at normal speed. */
+	int32 GetSteps() const { return Phase == EScrapPhase::MainMenu ? 1 : FMath::Max(1, FMath::RoundToInt(WatchSpeed)); }
 	bool HasContinued() const { return bContinued; }
 	/** Moves what the run has counted to the lifetime stats, or throws it away if the run does not count. */
 	void Bank(bool bStore);
@@ -220,8 +223,9 @@ private:
 	bool bContinued = false;
 	int32 WatchSkill = 0;
 	float WatchSpeed = 1.f;
+	bool bSpeedUsed = false;
 	UPROPERTY() TObjectPtr<class AScrapPilot> Pilot;
-	void ApplyWatchSpeed();
+	void ApplyWatchSpeed(bool bInRun = true);
 	TMap<EScrapStat, float> StatCheats; // how far each stat has been moved this run
 	TArray<float> BanditTimes; // seconds into the round
 	TArray<float> DataCenterTimes;

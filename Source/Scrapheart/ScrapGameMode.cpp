@@ -102,6 +102,7 @@ void AScrapGameMode::StartRun(FName Character)
 	if (Save.LastCharacter != Run->CharacterId) { Save.LastCharacter = Run->CharacterId; Save.Store(); }
 	bNewBest = false;
 	WatchSkill = NextPilot;
+	if (WatchSkill == 0) WatchSpeed = 1.f; // your own runs always start at normal speed
 	if (WatchSkill > 0 && !Pilot) Pilot = GetWorld()->SpawnActor<AScrapPilot>();
 	if (Pilot) Pilot->Begin(WatchSkill);
 	ApplyWatchSpeed();
@@ -574,15 +575,22 @@ void AScrapGameMode::LeaveShop()
 
 void AScrapGameMode::CycleWatchSpeed()
 {
-	WatchSpeed = WatchSpeed >= 4.f ? 1.f : WatchSpeed * 2.f;
-	ApplyWatchSpeed();
+	SetGameSpeed(WatchSpeed >= 4.f ? 1.f : WatchSpeed * 2.f);
 	AScrapAudio::Play(this, "Lock", nullptr, 1.f, 0.8f + 0.2f * WatchSpeed);
 }
 
-void AScrapGameMode::ApplyWatchSpeed()
+void AScrapGameMode::SetGameSpeed(float Speed)
+{
+	WatchSpeed = Speed;
+	bSpeedUsed = true;
+	Journal.Note(TEXT("speed"), FString::Printf(TEXT("\"x\":%.0f"), Speed));
+	ApplyWatchSpeed();
+}
+
+void AScrapGameMode::ApplyWatchSpeed(bool bInRun)
 {
 	// The test bot sets its own speed.
-	if (Pilot) UGameplayStatics::SetGlobalTimeDilation(this, WatchSkill > 0 ? WatchSpeed : 1.f);
+	if (Pilot || bSpeedUsed) UGameplayStatics::SetGlobalTimeDilation(this, bInRun ? WatchSpeed : 1.f);
 }
 
 void AScrapGameMode::GoToMainMenu()
@@ -591,7 +599,7 @@ void AScrapGameMode::GoToMainMenu()
 	Bank(false);
 	Journal.Close(*this);
 	WatchSkill = 0;
-	ApplyWatchSpeed();
+	ApplyWatchSpeed(false);
 	bEndless = false;
 	EndlessTime = 0.f;
 	Mode = EScrapMode::Rounds;
