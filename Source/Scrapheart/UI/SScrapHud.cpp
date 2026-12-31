@@ -1,4 +1,6 @@
 #include "UI/SScrapHud.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
@@ -11,6 +13,7 @@
 #include "ScrapRun.h"
 #include "ScrapSave.h"
 #include "ScrapSwarm.h"
+#include "SceneView.h"
 #include "UI/ScrapStyle.h"
 
 namespace
@@ -70,11 +73,18 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 
 	int32 ViewX = 0, ViewY = 0;
 	PC->GetViewportSize(ViewX, ViewY);
+	// The camera is worked out once for everything, not again for each health bar and number.
+	const ULocalPlayer* Local = PC->GetLocalPlayer();
+	FSceneViewProjectionData View;
+	const bool bView = ViewX > 0 && ViewY > 0 && Local && Local->ViewportClient && Local->GetProjectionData(Local->ViewportClient->Viewport, View);
+	const FMatrix ViewMatrix = bView ? View.ComputeViewProjectionMatrix() : FMatrix::Identity;
 	auto ToScreen = [&](const FVector& World, FVector2D& Screen)
 	{
-		if (ViewX <= 0 || ViewY <= 0 || !PC->ProjectWorldLocationToScreen(World, Screen, true)) return false;
-		Screen *= Size / FVector2D(ViewX, ViewY);
-		return true;
+		const FIntRect Rect = View.GetConstrainedViewRect();
+		if (!bView || !FSceneView::ProjectWorldToScreen(World, Rect, ViewMatrix, Screen)) return false;
+		Screen = (Screen - FVector2D(Rect.Min)) * Size / FVector2D(ViewX, ViewY);
+		// Nothing to draw for what is out of sight.
+		return Screen.X > -80.0 && Screen.Y > -80.0 && Screen.X < Size.X + 80.0 && Screen.Y < Size.Y + 80.0;
 	};
 
 	// Coloured edges while a special is running, red ones when hurt or nearly dead.

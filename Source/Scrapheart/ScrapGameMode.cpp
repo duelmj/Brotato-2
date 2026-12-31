@@ -448,7 +448,7 @@ void AScrapGameMode::Bank(bool bStore)
 	if (CountsForStats() && !Run->Tally.IsEmpty()) Save.AddTally(Run->Tally);
 	Journal.Tally(Run->Tally);
 	Run->Tally.Reset();
-	Toasts.Append(Save.CheckAchievements());
+	Toasts.Append(Save.CheckAchievements(bStore));
 	if (bStore) Save.Store();
 }
 

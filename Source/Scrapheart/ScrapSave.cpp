@@ -159,12 +159,20 @@ int32 UScrapSave::NumCompleted() const
 	return Done;
 }
 
-TArray<FName> UScrapSave::CheckAchievements()
+/** Wins and badges are put together from every record, which is slow, and they only change when a run ends. */
+static bool NeedsRecords(FName Key)
+{
+	const FString Name = Key.ToString();
+	return Name.StartsWith(TEXT("Wins")) || Name == TEXT("MapsWon") || Name == TEXT("Badges") || Name == TEXT("Clankers") || Name == TEXT("Runs");
+}
+
+/** Without bRecords it skips those, which is quick enough for the middle of a fight. */
+TArray<FName> UScrapSave::CheckAchievements(bool bRecords)
 {
 	TArray<FName> New;
 	for (const FScrapAchievementDef& A : UScrapBalance::Get().Achievements)
 	{
-		if (IsCompleted(A.Id) || Progress(A.Key) < A.Target) continue;
+		if (IsCompleted(A.Id) || (!bRecords && NeedsRecords(A.Key)) || Progress(A.Key) < A.Target) continue;
 		Completed.Add(A.Id, FDateTime::UtcNow().ToUnixTimestamp());
 		New.Add(A.Id);
 	}

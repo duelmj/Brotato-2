@@ -332,9 +332,14 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 		const FVector Back = Facing.UnrotateVector(Flinch);
 		const FTransform Upper(FRotator(Way.X * -8.f - Back.X * 17.f, 0, Way.Y * 8.f + Back.Y * 17.f + FMath::Sin(WalkCycle) * 3.f * Stride), FVector(Back.X * 13.f, Back.Y * 13.f, Bob), Shape);
 		const bool bOwn = Run->GetCharacter().bOwnBody;
-		const EScrapModel FootModel = bOwn ? ScrapModels::Find(TEXT("Foot_") + Run->CharacterId.ToString()) : EScrapModel::BotFoot;
+		if (ModelsFor != Run->CharacterId)
+		{
+			ModelsFor = Run->CharacterId;
+			BodyModel = ScrapModels::Find(TEXT("Char_") + ModelsFor.ToString());
+			FootModel = bOwn ? ScrapModels::Find(TEXT("Foot_") + ModelsFor.ToString()) : EScrapModel::BotFoot;
+		}
 		if (!bOwn) Swarm.DrawModel(EScrapModel::BotBody, Upper * Base, P);
-		Swarm.DrawModel(ScrapModels::Find(TEXT("Char_") + Run->CharacterId.ToString()), Upper * Base, P);
+		Swarm.DrawModel(BodyModel, Upper * Base, P);
 		for (const float Side : { -1.f, 1.f })
 		{
 			const float Swing = FMath::Sin(WalkCycle) * Side * Stride;

@@ -62,10 +62,12 @@ namespace
 			const FVector2D Room = Area.GetLocalSize();
 			FVector2D Wants = Child->GetDesiredSize();
 			if (!Out.Accepts(Child->GetVisibility()) || Wants.X <= 0.f || Wants.Y <= 0.f) return;
-			const float Best = FMath::FloorToFloat(FMath::Clamp(FMath::Min(Room.X / Wants.X, Room.Y / Wants.Y), 0.05, 1.0) * 200.0) / 200.f;
-			// Letters do not shrink by exactly the same amount as the room for them, so ignore small steps back up or it would never settle.
-			if (Best != Scale && (Best < Scale || Best > Scale + 0.03f || Best == 1.f))
+			// Letters do not shrink by exactly the same amount as the room for them, so it can take a second look,
+			// and small steps back up are ignored or it would never settle.
+			for (int32 Try = 0; Try < 3; ++Try)
 			{
+				const float Best = FMath::FloorToFloat(FMath::Clamp(FMath::Min(Room.X / Wants.X, Room.Y / Wants.Y), 0.05, 1.0) * 200.0) / 200.f;
+				if (Best == Scale || (Best > Scale && Best <= Scale + 0.03f && Best != 1.f)) break;
 				Scale = Best;
 				Child->MarkPrepassAsDirty();
 				Child->SlatePrepass(Area.Scale * Scale); // now, or the first frame is wrong
@@ -2154,7 +2156,7 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 	if (Now.IsEmpty() || !CentreOf(Now, Middle)) return;
 	// Left of the list where there is room, or else to the right.
 	const FGeometry& List = StatList->GetCachedGeometry();
-	const FVector2D Size = Tip->GetDesiredSize() * 1.2;
+	const FVector2D Size = Tip->GetDesiredSize() * 1.2f;
 	const float Left = Geometry.AbsoluteToLocal(List.LocalToAbsolute(FVector2D::ZeroVector)).X - 24.f, Right = Geometry.AbsoluteToLocal(List.LocalToAbsolute(List.GetLocalSize())).X + 24.f;
 	TipAt.X = Left - Size.X > 10.f ? Left - Size.X : Right;
 	TipAt.Y = FMath::Clamp(Geometry.AbsoluteToLocal(Middle).Y - Size.Y * 0.5, 10.0, FMath::Max(10.0, Geometry.GetLocalSize().Y - Size.Y - 10.0));

@@ -668,7 +668,7 @@ void AScrapBot::TickBites()
 			BiteReady = BiteTime;
 			UE_LOG(LogScrap, Display, TEXT("BOT note: %s hit %.2f s after rearing back, from %.0f away (touching is %.0f)"), *Id, Warned, FVector::Dist2D(E.Pos, Player->GetActorLocation()), Swarm->RadiusOf(E) + Player->GetRadius());
 		}
-		else if (BiteFrom < 0.f) { if (BiteTime > BiteReady + 0.15f) Next(); }
+		else if (BiteFrom < 0.f) { if (BiteTime > BiteReady + 0.06f) Next(); }
 		else if (BiteTime > 9.f) { UE_LOG(LogScrap, Display, TEXT("BOT note: %s never hit"), *Id); Next(); }
 		return;
 	}

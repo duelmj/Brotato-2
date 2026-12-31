@@ -923,7 +923,7 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, int32 Tier, float Reg
 	case EScrapPerk::Interest: Perk = FString::Printf(TEXT("Pays %d%% of your bolts\nafter each round (max %d)"), N, UScrapBalance::Get().InterestMax); break;
 	case EScrapPerk::DataCenters: Perk = FString::Printf(TEXT("+%d%% Data centers"), N); break;
 	case EScrapPerk::ServerTurret: Perk = TEXT("Data centers you break\nbecome turrets until\nthe round ends"); break;
-	case EScrapPerk::Boxes: Perk = FString::Printf(TEXT("+%d%% Mystery boxes\nin data centers"), N); break;
+	case EScrapPerk::Boxes: Perk = FString::Printf(TEXT("+%d%% Mystery boxes"), N); break;
 	case EScrapPerk::Sentry: Perk = FString::Printf(TEXT("+%d sentry that\nshoots by itself"), N); break;
 	case EScrapPerk::Mines: Perk = FString::Printf(TEXT("Drops a mine behind you\nevery %.0f seconds"), UScrapBalance::Get().MineSeconds); break;
 	case EScrapPerk::Orbit: Perk = FString::Printf(TEXT("+%d blade that\ncircles you"), N); break;

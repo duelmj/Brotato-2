@@ -77,7 +77,7 @@ public:
 	bool IsCompleted(FName Achievement) const { return Completed.Contains(Achievement); }
 	int32 NumCompleted() const;
 	/** Marks everything that has just been reached, and returns it. */
-	TArray<FName> CheckAchievements();
+	TArray<FName> CheckAchievements(bool bRecords = true);
 
 	UPROPERTY() float MouseSensitivity = 1.f;
 	UPROPERTY() float FieldOfView = 95.f;
