@@ -22,13 +22,14 @@ These notes come before the general habits of any skill or plugin. For example, 
 ## Where things stand (2026-12-30)
 
 - The overnight work is on `main` since 2026-12-30: new shop, level up, mystery box and special screens, new item pictures, and rounds that get steadily harder with calm rounds in between. The owner has not played it yet. Its report is at the top of `OVERNIGHT.md`.
-- New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
-- New and not tried by the owner yet: Soldier. He only had a quick check that he works, as the owner asked, and is not in the strategy guide.
+- New since the night of 2026-12-31, not tried by the owner yet: menus that no longer shake, a weapon box that keeps one size, stronger guns and build items, a harder level 5, and a strategy guide made from fresh games. Report at the top of `OVERNIGHT.md`.
+- New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. Magma Carter's maroon footprints were approved from pictures.
+- New and not tried by the owner yet: Soldier. The bot rarely wins with him, as it is bad at standing still.
 - New and not tried by the owner yet: evil clankers rear back, lunge and can miss (see Design decisions), and 2x and 4x speed in their own runs.
 - A new balance pass is done (2026-12-31): weak guns, gadgets and gun items are better, bolts pay a little less, levels 2 to 5 are harder. The owner has not played it yet. Numbers are under "Balance pass 2" in `OVERNIGHT.md`.
 - A full review of the code is done (2026-12-30). Round 13 runs at 61 to 68 fps on every map at 1x, and about the same at 2x and 4x.
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
-- The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
+- The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
 - `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
 - The game writes a play log of every run (`ScrapJournal.cpp`). It works on the owner's real runs too.
@@ -46,7 +47,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 ## Next steps
 
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
-- Open after balance pass 2: the owner still has to try the harder rounds 13 to 20 and the calm rounds. Soldier is far behind for the bot, which is bad at standing still, so wait for the owner's view before changing him. A plan built on speed and dodge is the weakest for the bot. The win rates in the strategy guide are old.
+- Open after balance pass 2: the owner still has to try the harder rounds 13 to 20 and the calm rounds. Soldier is far behind for the bot, which is bad at standing still, so wait for the owner's view before changing him. A plan built on speed and dodge is the weakest for the bot.
 
 Set aside by the owner for later:
 - New items, weapons and clankers: none for now, as more is harder to test and balance. Add one only when it fills a real gap or makes balancing easier. The one gap found (2026-12-31) is a clanker built around guns, the opposite of Knuckles.
@@ -130,11 +131,11 @@ Reading the logs correctly:
 - Different plans (tank, money, guns, hand weapons, gadgets, sets) should all be able to win, and having a plan should beat having none. No plan should be the safe choice every time.
 - Clankers and evil clankers should differ in strength. Every clanker can beat every difficulty, but level 5 should be extremely hard, and the harder levels should not fall on a first try.
 - Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
-- Do not even everything out. Some weapons, items and clankers should be plainly better or worse picks, and many should be good or bad depending on the play style, the clanker, the map and what the shop happens to offer. Fix only what is never worth taking or always the answer.
+- Do not even everything out. Some weapons, items and clankers should be plainly better or worse picks, and many should be good or bad depending on the play style, the clanker, the map and what the shop happens to offer. Keep a mix: a few must buys and weapons that are always good, many that only shine in certain situations, and some that are just not very good. No whole plan may be foolproof: the best plan should differ by clanker. Step in when one plan wins almost everywhere, or when an item made for a build does not even help that build. Two runs with the same clanker should end up with different gear: on 2026-12-31 they shared 35% of weapons and 42% of items.
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - After round 10 is won, before level ups, boxes and the shop, you choose one of three random specials for the rest of the run, with no reroll (`SpecialRound`, `EScrapPhase::Special`). The shop never sells them. Never Ending has no round 10, so the choice comes before its one shop. They charge up from damage each round; the owner looked at charging by time instead and said not for now.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
-- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 50, plus 5 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
+- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 50, plus 5 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. The shop and level ups never offer him what does nothing for him, such as Range (`IsWasted`). Letting Attack Speed trigger more explosions was tested and did not help, so do not try it again. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Soldier works like Soldier in Brotato: his weapons only work while he stands still (`bStandToAttack`, `CanAttack`), and pushing against a wall counts as moving. They still reload while he walks, and are held low so you can see it. Specials, chickens and other gadgets are not affected. The bot holds its ground with him until something is about to touch him.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - A level up can be rerolled at the shop's prices, starting at the lowest on each visit. Free rerolls only work in the shop. It counts as a paid reroll for Loaded Dice and the achievement for winning without one.
@@ -162,8 +163,9 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, bites, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
-- `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance.
+- `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance (`--port` lets two batches run side by side).
 - `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
+- In the guide, half of a weapon's grade is short fights and half is long runs. Items made for a build are graded inside it (`NEEDS_BUILD`). Items that are weak alone but strong in numbers, such as Loose Matches, get advice instead of a grade.
 - `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
 
 Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scrapheart.
@@ -178,7 +180,7 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - Close `Dist/Windows/Rise of the Clankers.exe` before swapping it. If the owner has it open, ask; do not stop it.
 - To check a packaged copy without a window appearing on the owner's screen, start it with `-RenderOffscreen`.
 - The owner's Bluetooth Xbox controller shows up in Windows without the XInput route, the only one Unreal reads, so `ScrapPad.cpp` reads it directly and steps aside when XInput has a controller.
-- Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it.
+- Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it. It must measure its text once and keep that size, or menus shake. The `screens` check looks for anything that moves by itself.
 - The engine turns the right stick's up and down upside down before the game gets it, so `AScrapPlayer::LookStick` turns it back. The mouse is not affected.
 - `BuildItems` is shared by the shop, the pause menu and the last screen. It is only a button in the shop.
 - A click on an empty spot gives the focus to the game's viewport. `SScrapRoot::Tick` takes it back while a menu is open.

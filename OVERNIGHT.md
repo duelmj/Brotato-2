@@ -44,6 +44,26 @@ The last row is smaller runs: 63 games a level for levels 1 to 3, 126 each for 4
 
 ---
 
+# Night of 2026-12-31: menus, Big Chungus, variety and a new guide
+
+- Menus no longer shake, and the weapon box in the shop keeps one size.
+- Big Chungus is only offered what helps him. More explosions from Attack Speed was tried (capped at 25% faster) and dropped: 49 of 96 games won with it, 52 without.
+- Stronger guns: High Noon, Rail Spike, Loud Neighbour, Boom Kettle, Barcode Zapper, Gamma Gun, The Eruptor. Guns only went from 61 to 64 wins in 120 games on levels 2 and 3, so guns still trail hand weapons.
+- Stronger build items: Shared Ammo Belt, Short Fuse, Overflow Valve, A Very Long Story, Dented Lunch Tray.
+- Level 5 harder: enemy HP 3.75 -> 4.0, damage 4.25 -> 4.7. Before that it had come out as easy as level 4.
+- No new content, on purpose. The one gap found is a clanker built around guns.
+
+| Level | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Target | 90% | 60% | 30% | 10% | 5% |
+| Bot wins, 126 games each | 90% | 72% | 40% | 14% | 10% |
+
+Variety: two runs with the same clanker share 37% of weapons and 43% of items. Wins by plan on levels 2 to 4: tank 56, money 52, hand weapons 51, sets 48, no plan 44, damage 42, guns 40, gadgets 35, speed 32%. The best plan differs by clanker.
+
+Still off: Soldier won 5 of 30, none above level 2. Big Chungus won 9 of 30, weak on level 2 in these games (2 of 6) but 20 of 24 in his own test. Levels 2 and 3 are a little easier than the targets.
+
+---
+
 # Balance pass 2 (2026-12-31)
 
 About 1,870 full bot games and 3,930 short trials. The aim: more plans that can win, and clankers and items that differ.

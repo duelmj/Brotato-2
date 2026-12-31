@@ -3,7 +3,7 @@
     python Tools/Guide.py       reads Saved/Guide/*, writes "Strategy Guide.html", "Playtest Log.csv" and Source/Scrapheart/UI/ScrapGuideText.inl
 
 Saved/Guide holds: plays.json (balanced runs on every map and level), level5.json (extra tries on the hardest level),
-plans.json (runs that stick to one plan),
+plans.json (runs that stick to one plan), earlier.json (older runs of that kind, only used to rank the plans),
 gear.json (one item or weapon at a time), mapgear.json (the same for map-only gear) and catalog.txt (item texts from the game).
 The words of advice are in Tools/guide_notes.json.
 """
@@ -117,7 +117,7 @@ def lasted(kind, x, build):
     return f"{early.capitalize()} early on" + (", too few late runs to say more" if x[5] < 10 else f", {late} in long runs" if early != late else " and in long runs")
 
 
-def for_game(plays, plans, five, eff):
+def for_game(plays, plans, five, earlier, eff):
     """The same advice as cards for the Help screen: section, picture, name, small line, main line, footnote, frame colour, id."""
     rows = []
     def card(section, image, name, kind, text, foot="", tier=1, id=""): rows.append((section, image, name, kind, text, foot, tier, id))
@@ -128,9 +128,9 @@ def for_game(plays, plans, five, eff):
         mid = lambda k: sorted(x.get(k, 0) for x in won)[len(won) // 2]
         card(1, "Badge_" + ["Normal", "Loose", "Rust", "Meltdown", "Total"][l - 1], f"{l}. {LEVELS[l - 1]}", f"The test bot won {rate(runs):.0f}%", NOTES["levels"][l - 1],
             f"Winners after round 10: {mid('MaxHP')} Max HP, {mid('Damage'):+}% Damage, {mid('Armor')} Armor" if len(won) >= 3 else "", min(l, 4))
-    around = {(l, m): mean(logs([r for r in plans if r["level"] == l and r["map"] == m])) for l in (3, 4) for m in MAPS}
+    around = {(l, m): mean(logs([r for r in plans + earlier if r["level"] == l and r["map"] == m])) for l in range(2, 5) for m in MAPS}
     for c in CHARS:
-        tried = {s: [math.log(max(5, r["alive"])) - around[r["level"], r["map"]] for r in plans if r["who"] == c and r["tag"] == "S:" + s] for s in PLANS}
+        tried = {s: [math.log(max(5, r["alive"])) - around[r["level"], r["map"]] for r in plans + earlier if r["who"] == c and r["tag"] == "S:" + s] for s in PLANS}
         score = {s: mean(v) for s, v in tried.items() if v}
         mine = [[r for r in plays + five if r["who"] == c and r["level"] == l] for l in range(1, 6)]
         card(2, "Char_" + c, NAME[c], "Best plans: " + ", ".join(PLANS[s].lower() for s in sorted(score, key=lambda s: -score[s])[:2]), NOTES["clankers"][c],
@@ -162,10 +162,10 @@ def for_game(plays, plans, five, eff):
 
 
 def main():
-    plays, plans, gear, mapgear, five = load("plays.json"), load("plans.json"), load("gear.json"), load("mapgear.json"), load("level5.json")
+    plays, plans, gear, mapgear, five, earlier = (load(n + ".json") for n in ("plays", "plans", "gear", "mapgear", "level5", "earlier"))
     eff = effects(gear); eff.update({k: v for k, v in effects(mapgear).items() if k not in eff})
     rank_weapons(eff, plays + plans + five)
-    for_game(plays, plans, five, eff)
+    for_game(plays, plans, five, earlier, eff)
     out = []; add = out.append
     def section(key, title, lead=""): add(f'<section id="{key}"><h2>{H(title)}</h2>' + (f'<p class="lead">{lead}</p>' if lead else ""))
 
@@ -207,7 +207,7 @@ def main():
     everyone = plays + [r for r in plans if r["tag"] == "S:balanced"]
     section("clankers", "Clankers", H(NOTES["clankers_lead"]))
     order = sorted(CHARS, key=lambda c: -mean([rate([r for r in plays if r["who"] == c and r["level"] == l]) for l in range(1, 6)]))
-    plan_mean = {(r_l, r_m): mean(logs([r for r in plans if r["level"] == r_l and r["map"] == r_m])) for r_l in range(1, 6) for r_m in MAPS}
+    plan_mean = {(r_l, r_m): mean(logs([r for r in plans + earlier if r["level"] == r_l and r["map"] == r_m])) for r_l in range(1, 6) for r_m in MAPS}
     for c in order:
         mine = [r for r in plays + five if r["who"] == c]; planned = [r for r in plans if r["who"] == c]
         add(f'<article class="card clanker">{picture("Char_" + c, 110)}<div><h3>{H(NAME[c])}</h3><p>{H(NOTES["clankers"].get(c, ""))}</p><div class="cols"><div><h4>Bot wins by difficulty</h4>')
@@ -216,12 +216,12 @@ def main():
             if some: add(f'<div class="row"><span>{l}. {LEVELS[l - 1]}</span>{bar(rate(some), 100, f"{rate(some):.0f}%", chance(some) + " runs won")}</div>')
         rows = []
         for s, label in PLANS.items():
-            some = [r for r in planned if r["tag"] == "S:" + s]
+            some = [r for r in planned + [r for r in earlier if r["who"] == c] if r["tag"] == "S:" + s]
             if some: rows.append((100 * (math.exp(mean([math.log(max(5, r["alive"])) - plan_mean[r["level"], r["map"]] for r in some])) - 1), label, some))
         if rows:
             rows.sort(key=lambda x: -x[0]); most = max(1.0, max(r[0] for r in rows) + 60)
             add('</div><div><h4>Plans, best first <small>rounds reached, wins</small></h4>')
-            for e, label, some in rows: add(f'<div class="row"><span>{label}</span>{bar(mean([r["round"] for r in some]), 20, f"{mean([r["round"] for r in some]):.1f}, {rate(some):.0f}%", chance(some) + " runs won on difficulties 3 and 4")}</div>')
+            for e, label, some in rows: add(f'<div class="row"><span>{label}</span>{bar(mean([r["round"] for r in some]), 20, f"{mean([r["round"] for r in some]):.1f}, {rate(some):.0f}%", chance(some) + " runs won on difficulties 2 to 4")}</div>')
         guns = collections.defaultdict(list)
         for r in mine + planned:
             for g in {k[1:].split(":")[0] for k in r["kit"] if k.startswith("#")}: guns[g].append(r["won"])
