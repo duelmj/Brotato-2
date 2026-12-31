@@ -44,6 +44,32 @@ The last row is smaller runs: 63 games a level for levels 1 to 3, 126 each for 4
 
 ---
 
+# Balance pass 2 (2026-12-31)
+
+About 1,870 full bot games and 3,930 short trials. The aim: more plans that can win, and clankers and items that differ.
+
+| Level | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Target | 90% | 60% | 30% | 10% | 5% |
+| Bot wins | 87% | 65% | 33% | 13% | 8% |
+
+Levels 1, 2 and 5: 63, 185 and 126 games. Levels 3 and 4: 126 games each, after they were made harder once more. Level 2 comes from runs that mostly follow a plan.
+
+Wins by plan on levels 2 and 3, about 40 games each before and 80 after (before -> after, before levels 3 and 4 got their last increase): tank 67 -> 67, money 71 -> 62, hand weapons 60 -> 60, sets 52 -> 56, no plan 40 -> 51, guns 45 -> 47, damage 45 -> 46, gadgets 36 -> 45, speed 45 -> 33 (38 after its boost).
+
+Changes (old -> new)
+- Guns, damage: Flame Vent 1.95 -> 2.3 (burn 4 -> 5), Saw Slinger 12.5 -> 14, Scatterpipe 6.2 -> 6.8, Barcode Zapper 5.6 -> 6.1, Curtain Rod Bow 30 -> 32.5, Arc Welder 8.2 -> 8.9, Rivet Gun 12 -> 12.8.
+- Gadgets: turret damage 11 -> 13, per round 3.6 -> 4.6; mines per round 7 -> 8.5; orbiting blades per round 5.5 -> 6.5.
+- Items: Shared Ammo Belt 4 -> 6, A Very Long Story 1 -> 2, Bottled Tailwind 4 -> 5, Empty Holster 15 -> 25, Kick Me Sign 10 -> 15, Dented Lunch Tray armor 2 -> 3, Jet Kettle armor -2 -> -1, Loose Matches 13 -> 16, Greased Joints dodge 5 -> 6 and speed 3 -> 4, Rocket Skates dodge 5 -> 8 and damage -5 -> -3, Traffic Cone dodge 8 -> 10.
+- Level ups: Loose Bearings (dodge) 4 -> 5, Tuned Servos (speed) 5 -> 6, Salvage Permit 4 -> 3.
+- Bolts: Piggy Tank 7 -> 6, Scrap Contract 13 -> 11, Tax Refund 6 -> 5.
+- Tinker: Max HP 7 -> 4, Armor 2 -> 1 (won 83% after the gadget boost).
+- Enemy HP and damage: level 2 1.36/1.45 -> 1.4/1.52, level 3 2.25/2.65 -> 2.5/3.1, level 4 3.1/3.5 -> 3.4/3.95, level 5 3.55/3.95 -> 3.75/4.25.
+
+Still off: Soldier (28%) and Big Chungus (33%) are last on levels 2 and 3. Speed and dodge is the weakest plan for the bot. Guns still trail hand weapons.
+
+---
+
 # Overnight work
 
 Branch: `overnight`, merged into `main`. Started 2026-12-30.

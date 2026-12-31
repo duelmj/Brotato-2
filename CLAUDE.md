@@ -25,6 +25,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 - New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. They are not in the strategy guide yet. Magma Carter's maroon footprints were approved from pictures.
 - New and not tried by the owner yet: Soldier. He only had a quick check that he works, as the owner asked, and is not in the strategy guide.
 - New and not tried by the owner yet: evil clankers rear back, lunge and can miss (see Design decisions), and 2x and 4x speed in their own runs.
+- A new balance pass is done (2026-12-31): weak guns, gadgets and gun items are better, bolts pay a little less, levels 2 to 5 are harder. The owner has not played it yet. Numbers are under "Balance pass 2" in `OVERNIGHT.md`.
 - A full review of the code is done (2026-12-30). Round 13 runs at 61 to 68 fps on every map at 1x, and about the same at 2x and 4x.
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards. The guide mentions the new Harvest items, but they have not been playtested for a grade.
@@ -45,7 +46,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 ## Next steps
 
 - Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
-- The big balance pass is done (win rates and what is still off are in `OVERNIGHT.md`). Open: the owner still has to try the harder rounds 13 to 20 and the calm rounds, Soldier is far behind for the bot, and the win rates in the strategy guide are old.
+- Open after balance pass 2: the owner still has to try the harder rounds 13 to 20 and the calm rounds. Soldier is far behind for the bot, which is bad at standing still, so wait for the owner's view before changing him. A plan built on speed and dodge is the weakest for the bot. The win rates in the strategy guide are old.
 
 Set aside by the owner for later:
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
@@ -125,6 +126,7 @@ Reading the logs correctly:
 
 - Balance for the overhead view first. First person is meant to be the harder mode. The view is chosen before a run and locked during it.
 - Weapons aim themselves only in the overhead view. In first person the player aims, with an auto-fire toggle.
+- Different plans (tank, money, guns, hand weapons, gadgets, sets) should all be able to win, and having a plan should beat having none. No plan should be the safe choice every time.
 - Clankers and evil clankers should differ in strength. Every clanker can beat every difficulty, but level 5 should be extremely hard, and the harder levels should not fall on a first try.
 - Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
@@ -180,6 +182,7 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - A click on an empty spot gives the focus to the game's viewport. `SScrapRoot::Tick` takes it back while a menu is open.
 - In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
 - Give Blender's `Art/render.py` a full output path. A relative one writes to `C:\Saved`.
+- Judge balance on full games as well as trials: hand weapons look weak in trials and strong in full games, and build items look useless without their build. Confirm with new seeds, as 40 games a plan can be 15 points off by luck.
 - Do not chase the controller checks in the bot tests. They only send fake presses, and the owner tests the real controller. "The D-pad moves" sometimes fails when several copies run at once.
 - Large pushes can fail with HTTP 401. `git -c http.postBuffer=104857600 push` works.
 - Never push the local branch `backup-before-github`. It holds private details.
