@@ -49,6 +49,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 - Open after balance pass 2: the owner still has to try the harder rounds 13 to 20 and the calm rounds. Soldier is far behind for the bot, which is bad at standing still, so wait for the owner's view before changing him. A plan built on speed and dodge is the weakest for the bot. The win rates in the strategy guide are old.
 
 Set aside by the owner for later:
+- New items, weapons and clankers: none for now, as more is harder to test and balance. Add one only when it fills a real gap or makes balancing easier. The one gap found (2026-12-31) is a clanker built around guns, the opposite of Knuckles.
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
 - More work on sound.
 - A public version 1.0 release. Before it, decide with the owner whether the play log is turned off or asks players first. The game is still in development, so wait until the owner brings it up.

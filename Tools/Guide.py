@@ -57,6 +57,9 @@ def logs(runs): return [math.log(max(5, r["alive"])) for r in runs]
 def chance(runs): return f"{sum(r['won'] for r in runs)} of {len(runs)}"
 
 
+NEEDS_BUILD = set()
+
+
 def effects(runs):
     """How much longer (in %) each gift keeps a clanker alive than the same fight without it."""
     t = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -76,7 +79,10 @@ def effects(runs):
         if not ref: continue
         n = sum(map(len, per.values())); sd = math.sqrt(sum((x - mean(v)) ** 2 for v in per.values() for x in v) / n)
         e = 100 * mean([mean(v) - mean(ref[k]) for k, v in per.items() if k in ref])
-        if (kind, i) not in out or e > out[kind, i][0]: out[kind, i] = (e, 100 * sd / n ** .5, n)
+        if (kind, i) not in out or e > out[kind, i][0]:
+            out[kind, i] = (e, 100 * sd / n ** .5, n)
+            # Its best result came from a kit that suits it, so say that it needs one.
+            (NEEDS_BUILD.add if p[-1].startswith("ctx_") else NEEDS_BUILD.discard)((kind, i))
     return out
 
 
@@ -110,7 +116,7 @@ def for_game(plays, plans, five, eff):
     for kind, section, table, cuts in (("w", 3, GUNS, NOTES["weapon_cuts"]), ("i", 4, ITEMS, NOTES["item_cuts"])):
         if kind == "w": card(3, "Gun_NukeLauncher", "", "Grade S", "", "Very rare. Buy it if you ever see it.", 4, "NukeLauncher")
         for i in sorted((i for i in table if (kind, i) in eff and i != "NukeLauncher" and "bUpgrade=True" not in table[i] and not (kind == "i" and slow(i))), key=lambda i: -eff[kind, i][0]):
-            g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", f"Clankers lasted {abs(eff[kind, i][0]):.0f}% {'longer' if eff[kind, i][0] >= 0 else 'shorter'}" + (" than with the average weapon" if kind == "w" else " with it"), TIER[g], i)
+            g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", f"Clankers lasted {abs(eff[kind, i][0]):.0f}% {'longer' if eff[kind, i][0] >= 0 else 'shorter'}" + (" than with the average weapon" if kind == "w" else " with it, in a build that suits it" if (kind, i) in NEEDS_BUILD else " with it"), TIER[g], i)
     for i in sorted((i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
         card(4, "", "", "Investment, not graded", "", NOTES["slow"].get(i, NOTES["slow_lucky"] if "LuckStat=" in ITEMS[i] else ""), 1, i)
     for s in SPECIALS:
@@ -211,7 +217,7 @@ def main():
             e, err, n = eff[kind, i]; g = grade(e, cuts)
             pic = picture("Gun_" + i, 44) if kind == "w" else picture(PIC.get(i, ""), 34)
             only = field((GUNS if kind == "w" else ITEMS)[i], "Map")
-            add(f'<tr data-g="{g}"><td class="g g{g}">{g}</td><td>{pic}</td><td>{H(NAME[i])}' + (f'<small>{MAPS[only]} only</small>' if only else "") + f'</td>{extra[1](i)}<td class="nowrap" title="give or take {err:.0f}, {n} fights">{e:+.0f}%</td></tr>')
+            add(f'<tr data-g="{g}"><td class="g g{g}">{g}</td><td>{pic}</td><td>{H(NAME[i])}' + (f'<small>{MAPS[only]} only</small>' if only else "") + ('<small>Needs the right build</small>' if (kind, i) in NEEDS_BUILD else "") + f'</td>{extra[1](i)}<td class="nowrap" title="give or take {err:.0f}, {n} fights">{e:+.0f}%</td></tr>')
         add("</table></div>")
     section("weapons", "Weapons, ranked", H(NOTES["weapons_lead"]))
     tier_table("w", [i for i in GUNS if ("w", i) in eff], NOTES["weapon_cuts"], ("<th>Set</th><th>Kind</th><th>Price</th>",
