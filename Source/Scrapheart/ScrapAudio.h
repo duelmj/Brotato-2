@@ -34,7 +34,6 @@ public:
 	const TMap<FName, int32>& GetCounts() const { return Counts; }
 	/** Names used by the game that have no sound file. */
 	TArray<FName> FindMissing() const;
-	FName GetTrack() const { return Track; }
 
 private:
 	void SetMusic(FName Name);

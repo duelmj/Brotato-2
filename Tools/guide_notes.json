@@ -78,7 +78,9 @@
   "Sardine": "No room to run in the tin, so be tough or be quick. Pure damage did not win once.",
   "Leo": "Safe but soft-hitting. Hand weapons and damage items fix what he lacks. Guns alone do not hit hard enough.",
   "Carter": "Keep running circles so enemies cross your burning footprints. Money early worked best. Standing still as a tank wastes him.",
-  "Sievert": "Wants to be in the middle of the crowd, so build for HP and Armor first."
+  "Sievert": "Wants to be in the middle of the crowd, so build for HP and Armor first.",
+  "Chungus": "He holds no weapons: he explodes when he gets hurt, so walk into the crowd and let them bite. Max HP, Armor and healing keep him exploding, and Damage and Explosive Damage make it count. Back off to heal when he gets low.",
+  "Soldier": "He only attacks while standing still, but then he hits very hard. Stop, shoot, and move on before they reach you. Long range guns suit him, and HP and Armor cover the moments he waits too long. The bot is bad at this, so he is stronger than his numbers."
  },
  "weapons_lead": "Each weapon was tested alone: five copies at tier II against round 7 and later. The last column shows how much longer it kept clankers alive than the average weapon. Low grades are not useless. Hand weapons in particular do better in a full build than alone.",
  "weapon_cuts": [
@@ -275,7 +277,9 @@
   "SnakeOil": "Early. The healing helps right away.",
   "WantedPoster": "Early, for fast clankers.",
   "LoadedDice": "Strong if you reroll a lot late in the run.",
-  "FourLeafGear": "Early. Luck finds better rarities."
+  "FourLeafGear": "Early. Luck finds better rarities.",
+  "GoldenCock": "Buy it as soon as you own a robot chicken. The earlier, the more bolts it lays.",
+  "LuckyExplosive": "Early, and only for a build with explosions, or for Big Chungus."
  },
  "nuke": "The Nuke Launcher was tested by itself: added late to a good kit, it helped about three times as much as an ordinary weapon. Buy it if you ever see it."
 }

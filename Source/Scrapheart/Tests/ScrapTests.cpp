@@ -505,6 +505,25 @@ bool FScrapChungusTest::RunTest(const FString&)
 	Gun.Kind = EScrapOfferKind::Weapon; Gun.Id = "RivetGun";
 	TestTrue("Refuses weapons, even from the cheats", Run->Grant(Gun) != EScrapBuyResult::Bought && Run->Grant(Gun, true) != EScrapBuyResult::Bought && Run->Weapons.IsEmpty());
 
+	{
+		// Nothing that only helps weapons is offered to him, but others still see it.
+		UScrapRun* Shopper = NewObject<UScrapRun>();
+		Shopper->StartRun(5, "Chungus");
+		TestTrue("Range, pierce and attack speed do nothing for him", Shopper->IsWasted(EScrapStat::AttackSpeed) && Shopper->IsWasted(EScrapStat::Range) && Shopper->IsWasted(EScrapStat::Pierce) && !Shopper->IsWasted(EScrapStat::Damage));
+		TestTrue("So an item with only range is wasted", Shopper->IsWasted(*B.FindItem("UpRange")) && !Shopper->IsWasted(*B.FindItem("UpDamage")) && !Shopper->IsWasted(*B.FindItem("PocketTurret")));
+		bool bWaste = false;
+		for (int32 i = 0; i < 200; ++i)
+		{
+			Shopper->Bolts = 9999;
+			Shopper->TryReroll();
+			for (const FScrapOffer& O : Shopper->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id)) bWaste |= Shopper->IsWasted(*I);
+		}
+		TestFalse("The shop never shows him any", bWaste);
+		UScrapRun* Pip = NewObject<UScrapRun>();
+		Pip->StartRun(5, "Pip");
+		TestTrue("Pip can use all of it", !Pip->IsWasted(*B.FindItem("UpRange")) && !Pip->IsWasted(*B.FindItem("Whetstone")));
+	}
+
 	FScrapOffer Boots;
 	Boots.Id = "MarchingBoots"; // +2 regen
 	Run->Grant(Boots);

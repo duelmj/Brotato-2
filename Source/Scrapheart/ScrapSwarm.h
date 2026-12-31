@@ -278,10 +278,7 @@ public:
 	void Strike(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float Reach, int32 Slot = INDEX_NONE);
 	/** 1 normally, less while the player stands in oil. */
 	float GetPlayerSlow() const;
-	const TArray<FScrapSentry>& GetSentries() const { return Sentries; }
-	const TArray<FScrapMine>& GetMines() const { return Mines; }
 	int32 BanditsCaught = 0; // for tests
-	const TArray<FScrapChicken>& GetChickens() const { return Chickens; }
 	/** The explosion of an item that pays back damage. */
 	void Retaliate(const FVector& Pos);
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);

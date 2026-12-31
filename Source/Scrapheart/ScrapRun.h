@@ -63,6 +63,10 @@ public:
 	/** What part of an item or a level up would be wasted, or nothing. */
 	FString CapWarning(const TArray<FScrapStatMod>& Mods, float Scale = 1.f) const;
 	FString CapWarning(const FScrapItemDef& Item, int32 Tier) const;
+	/** True when more of this stat does nothing for this clanker, such as Range without any weapons. */
+	bool IsWasted(EScrapStat Stat) const;
+	/** True when nothing this item gives is of any use to this clanker. */
+	bool IsWasted(const FScrapItemDef& Item) const;
 	int32 GetMaxWeapons() const;
 	/** Damage of the explosion some clankers answer a hit with, or 0. */
 	float GetHurtBlast() const;

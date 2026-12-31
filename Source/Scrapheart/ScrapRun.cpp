@@ -225,6 +225,7 @@ void UScrapRun::RollLevelChoices(bool bEndless)
 	// Bolts are worthless once there are no more shops.
 	if (bEndless) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Salvage || M.Stat == EScrapStat::Harvest || M.Stat == EScrapStat::Magnet; });
 	else if (GetStat(EScrapStat::Harvest) >= 100.f) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Harvest; }); // more would do nothing
+	Pool.RemoveAll([this](const FScrapStatMod& M) { return IsWasted(M.Stat); });
 	LevelChoices.Reset();
 	while (LevelChoices.Num() < 3 && !Pool.IsEmpty())
 	{
@@ -390,6 +391,22 @@ bool UScrapRun::TakeHurtBlast(float Now)
 	return true;
 }
 
+bool UScrapRun::IsWasted(EScrapStat Stat) const
+{
+	return GetCharacter().bNoWeapons && (Stat == EScrapStat::AttackSpeed || Stat == EScrapStat::Range || Stat == EScrapStat::Pierce);
+}
+
+bool UScrapRun::IsWasted(const FScrapItemDef& Item) const
+{
+	if (!GetCharacter().bNoWeapons) return false;
+	if (!Item.ForMods.IsEmpty() || Item.Perk == EScrapPerk::Loner) return true; // counts weapons or slots
+	if (Item.IsLucky()) return IsWasted(Item.LuckStat);
+	if (!Item.FromMods.IsEmpty() && IsWasted(Item.FromStat)) return true;
+	if (Item.Perk != EScrapPerk::None) return false;
+	auto Helps = [this](const FScrapStatMod& M) { return (M.Stat == EScrapStat::EnemyDamage ? M.Amount < 0.f : M.Amount > 0.f) && !IsWasted(M.Stat); };
+	return !Item.Mods.ContainsByPredicate(Helps) && !Item.RoundMods.ContainsByPredicate(Helps) && !Item.FromMods.ContainsByPredicate(Helps);
+}
+
 int32 UScrapRun::GetMaxWeapons() const
 {
 	if (GetCharacter().bNoWeapons) return 0;
@@ -546,7 +563,7 @@ const FScrapItemDef* UScrapRun::PickItem(bool bUpgrade, int32 Tier, bool bSkipSh
 		if (bSkipShelf && Offers.ContainsByPredicate([&I](const FScrapOffer& O) { return O.Id == I.Id; })) continue;
 		if (I.bNeedsChicken && GetPerk(EScrapPerk::Chicken) < 1.f) continue;
 		if (I.bShopOnly && !bSkipShelf) continue; // a mystery box
-		if (GetCharacter().bNoWeapons && (!I.ForMods.IsEmpty() || I.Perk == EScrapPerk::Loner)) continue; // counts weapons or slots
+		if (IsWasted(I)) continue;
 		if (!I.Map.IsNone() && I.Map != MapId) continue;
 		if (I.MaxOwned > 0 && Items.FindRef(I.Id) >= I.MaxOwned) continue;
 		if (bUpgrade && I.Mods.Num() == 1 && I.Mods[0].Stat == EScrapStat::Harvest && GetStat(EScrapStat::Harvest) >= 100.f) continue; // more would do nothing

@@ -36,6 +36,8 @@ public:
 	void SetItemScroll(float To);
 	/** Test helper: text on this screen that is cut off, sticks out of its box, is shrunk a lot or lies over something else. */
 	TArray<FString> FindMisfits() const;
+	/** Test helper: where every text, picture and button is right now. Called again a frame later, what differs is shaking. */
+	void FindSpots(TMap<const SWidget*, TPair<FString, FSlateRect>>& Out) const;
 	float GetStatScroll() const;
 	/** The stat being explained, such as Stat Luck. */
 	const FString& GetTip() const { return TipFor; }

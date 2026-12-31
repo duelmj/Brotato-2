@@ -81,7 +81,7 @@ def effects(runs):
 
 
 # These pay in bolts, luck or slow growth, which a short fight cannot show.
-SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest".split())
+SLOW = set("PiggyTank ScrapContract BentCoin OpenTill SavingsJar LoyaltyCard CrumpledCoupon CompanyCar NightSchool OwnersManual GrowingPains ProteinGrease SlowLeak VendingKey GoldenScrew CrownOfBolts GoldenGizzard TwoHeadedBolt TaxRefund SelfHelpTape CompostHeater ZoningPermit VentureCapital FreeShipping SnakeOil WantedPoster LoadedDice FourLeafGear Dustpan NightCleaner CombineHarvester LuckyHarvest GoldenCock".split())
 def slow(i): return i in SLOW or "LuckStat=" in ITEMS[i]
 
 
@@ -101,9 +101,10 @@ def for_game(plays, plans, five, eff):
             f"Winners after round 10: {mid('MaxHP')} Max HP, {mid('Damage'):+}% Damage, {mid('Armor')} Armor" if len(won) >= 3 else "", min(l, 4))
     around = {(l, m): mean(logs([r for r in plans if r["level"] == l and r["map"] == m])) for l in (3, 4) for m in MAPS}
     for c in CHARS:
-        score = {s: mean([math.log(max(5, r["alive"])) - around[r["level"], r["map"]] for r in plans if r["who"] == c and r["tag"] == "S:" + s]) for s in PLANS}
+        tried = {s: [math.log(max(5, r["alive"])) - around[r["level"], r["map"]] for r in plans if r["who"] == c and r["tag"] == "S:" + s] for s in PLANS}
+        score = {s: mean(v) for s, v in tried.items() if v}
         mine = [[r for r in plays + five if r["who"] == c and r["level"] == l] for l in range(1, 6)]
-        card(2, "Char_" + c, NAME[c], "Best plans: " + ", ".join(PLANS[s].lower() for s in sorted(score, key=lambda s: -score[s])[:2]), NOTES["clankers"].get(c, ""),
+        card(2, "Char_" + c, NAME[c], "Best plans: " + ", ".join(PLANS[s].lower() for s in sorted(score, key=lambda s: -score[s])[:2]), NOTES["clankers"][c],
             "Bot wins on difficulty 1 to 5: " + ", ".join(f"{rate(x):.0f}%" for x in mine))
     TIER = dict(S=4, A=3, B=2, C=1, D=1)
     for kind, section, table, cuts in (("w", 3, GUNS, NOTES["weapon_cuts"]), ("i", 4, ITEMS, NOTES["item_cuts"])):

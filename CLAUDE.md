@@ -129,6 +129,7 @@ Reading the logs correctly:
 - Different plans (tank, money, guns, hand weapons, gadgets, sets) should all be able to win, and having a plan should beat having none. No plan should be the safe choice every time.
 - Clankers and evil clankers should differ in strength. Every clanker can beat every difficulty, but level 5 should be extremely hard, and the harder levels should not fall on a first try.
 - Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
+- Do not even everything out. Some weapons, items and clankers should be plainly better or worse picks, and many should be good or bad depending on the play style, the clanker, the map and what the shop happens to offer. Fix only what is never worth taking or always the answer.
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - After round 10 is won, before level ups, boxes and the shop, you choose one of three random specials for the rest of the run, with no reroll (`SpecialRound`, `EScrapPhase::Special`). The shop never sells them. Never Ending has no round 10, so the choice comes before its one shop. They charge up from damage each round; the owner looked at charging by time instead and said not for now.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.

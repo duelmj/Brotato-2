@@ -62,27 +62,41 @@ namespace
 			const FVector2D Room = Area.GetLocalSize();
 			FVector2D Wants = Child->GetDesiredSize();
 			if (!Out.Accepts(Child->GetVisibility()) || Wants.X <= 0.f || Wants.Y <= 0.f) return;
-			// Letters do not shrink by exactly the same amount as the room for them, so it can take a second look,
-			// and small steps back up are ignored or it would never settle.
-			for (int32 Try = 0; Try < 3; ++Try)
+			// Only look again when the room or what is in it has changed, and always start from the full size and only get smaller.
+			// Otherwise something that just fits can flip between two sizes forever, which looks like shaking.
+			if (!Room.Equals(LastRoom, 0.01) || !Wants.Equals(LastWants, 0.01) || Area.Scale != LastArea)
 			{
-				const float Best = FMath::FloorToFloat(FMath::Clamp(FMath::Min(Room.X / Wants.X, Room.Y / Wants.Y), 0.05, 1.0) * 200.0) / 200.f;
-				if (Best == Scale || (Best > Scale && Best <= Scale + 0.03f && Best != 1.f)) break;
-				Scale = Best;
-				Child->MarkPrepassAsDirty();
-				Child->SlatePrepass(Area.Scale * Scale); // now, or the first frame is wrong
-				Wants = Child->GetDesiredSize(); // lines can break in another place
+				auto Measure = [&]() { Child->MarkPrepassAsDirty(); Child->SlatePrepass(Area.Scale * Scale); Wants = Child->GetDesiredSize(); };
+				Scale = 1.f;
+				Measure();
+				Full = Wants;
+				// Letters do not shrink by exactly the same amount as the room for them, and lines can break in another place, so it can take a few looks.
+				for (int32 Try = 0; Try < 4; ++Try)
+				{
+					// Half a unit too much is only rounding.
+					const float Best = FMath::FloorToFloat(FMath::Clamp(FMath::Min((Room.X + 0.5) / Wants.X, (Room.Y + 0.5) / Wants.Y), 0.05, 1.0) * 200.0) / 200.f;
+					if (Best >= Scale) break;
+					Scale = Best;
+					Measure(); // now, or the first frame is wrong
+				}
+				LastRoom = Room;
+				LastWants = Wants;
+				LastArea = Area.Scale;
 			}
 			const FVector2D Spare = Room - Wants * Scale;
 			Out.AddWidget(Area.MakeChild(Child, FVector2D(Spare.X * 0.5, Align == VAlign_Top ? 0.0 : Spare.Y * 0.5), Wants, Scale));
 		}
+
+		/** Asks for the room it needs at full size. If it asked for less once shrunk, the box around it would shrink too, and the two would chase each other. */
+		virtual FVector2D ComputeDesiredSize(float LayoutScale) const override { return Scale < 1.f ? Full : SCompoundWidget::ComputeDesiredSize(LayoutScale); }
 
 		/** Tells text what size it will be drawn at, or its lines keep the spacing of the full size and run into what is below. */
 		virtual float GetRelativeLayoutScale(int32, float) const override { return Scale; }
 
 	private:
 		EVerticalAlignment Align = VAlign_Center;
-		mutable float Scale = 1.f;
+		mutable float Scale = 1.f, LastArea = 0.f;
+		mutable FVector2D LastRoom = FVector2D::ZeroVector, LastWants = FVector2D::ZeroVector, Full = FVector2D::ZeroVector;
 	};
 
 	TSharedRef<SWidget> Fit(TSharedRef<SWidget> Content, EVerticalAlignment Align)
@@ -361,7 +375,7 @@ namespace
 	const TCHAR* const GuideNotes[] = {
 		TEXT("What worked best over thousands of runs played by the test bot. It aims perfectly, so expect to win less often than it does."),
 		TEXT("A good bot played difficulties 1 and 2, and an expert one played 3 to 5. The hard ones are meant to take several tries."),
-		TEXT("The two plans that got each clanker furthest. Each plan was only tried six times, so read them as hints."),
+		TEXT("The two plans that got each clanker furthest. Each plan was only tried a few times, so read them as hints."),
 		TEXT("Each weapon tested by itself, best first. Hand weapons do better in a mixed kit than these grades show."),
 		TEXT("Each item tested by itself, best first. Grade S is worth buying in almost any run. A low grade can still be right for the build it is made for."),
 		TEXT("After round 10 you choose one of three specials. Two or more weapons from a set give a bonus that grows with each one."),
@@ -857,6 +871,20 @@ TArray<FString> SScrapRoot::FindMisfits() const
 			if (FMath::Min(A.Right, B.Right) - FMath::Max(A.Left, B.Left) > 4.f && FMath::Min(A.Bottom, B.Bottom) - FMath::Max(A.Top, B.Top) > 5.f) Out.Add(FString::Printf(TEXT("overlap: %s  AND  %s"), *Leaves[i].Name, *Leaves[j].Name));
 		}
 	return Out;
+}
+
+void SScrapRoot::FindSpots(TMap<const SWidget*, TPair<FString, FSlateRect>>& Out) const
+{
+	TFunction<void(const TSharedRef<SWidget>&)> Walk = [&](const TSharedRef<SWidget>& W)
+	{
+		if (!W->GetVisibility().IsVisible()) return;
+		const FName Type = W->GetType();
+		if (Type == "STextBlock" || Type == "SImage" || Type == "SButton")
+			Out.Add(&W.Get(), { Type == "STextBlock" ? StaticCastSharedRef<STextBlock>(W)->GetText().ToString().Replace(TEXT("\n"), TEXT(" / ")) : Type.ToString(), W->GetCachedGeometry().GetLayoutBoundingRect() });
+		FChildren* Children = W->GetChildren();
+		for (int32 i = 0; i < Children->Num(); ++i) Walk(Children->GetChildAt(i));
+	};
+	Walk(Screen.ToSharedRef());
 }
 
 int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
@@ -1689,9 +1717,9 @@ TSharedRef<SWidget> SScrapRoot::BuildHowToPlay()
 	const FString Walk = FString::Printf(TEXT("%s, %s, %s and %s"), *ScrapKeys::Hint("MoveUp", false), *ScrapKeys::Hint("MoveLeft", false), *ScrapKeys::Hint("MoveDown", false), *ScrapKeys::Hint("MoveRight", false));
 	return Frame(TEXT("HOW TO PLAY"), Line(TEXT("Xbox controller buttons are in brackets. You can change every control in Settings.")),
 			SNew(SUniformGridPanel).SlotPadding(7.f)
-			+ SUniformGridPanel::Slot(0, 0)[ Block(TEXT("Survive"), TEXT("Each round is timed. Stay alive until the clock runs out. In round 20, destroy the boss or outlast the clock to win. Pink ones are mini bosses.")) ]
+			+ SUniformGridPanel::Slot(0, 0)[ Block(TEXT("Survive"), TEXT("Each round is timed. Stay alive until the clock runs out. Evil clankers rear back with red eyes before they bite: step aside and they miss. In round 20, destroy the boss or outlast the clock to win.")) ]
 			+ SUniformGridPanel::Slot(1, 0)[ Block(TEXT("Two views"), FString::Printf(TEXT("Pick your view before a run. Overhead, your guns aim themselves. In first person you aim: %s turns auto-fire on or off, and %s fires by hand."), *K("AutoFire"), *K("Fire"))) ]
-			+ SUniformGridPanel::Slot(2, 0)[ Block(TEXT("Move"), FString::Printf(TEXT("%s or the left stick to move, %s to jump. Red circles on the floor are about to explode. Jump over rolling shockwaves. %s makes the game 2x or 4x as fast."), *Walk, *K("Jump"), *K("GameSpeed"))) ]
+			+ SUniformGridPanel::Slot(2, 0)[ Block(TEXT("Move"), FString::Printf(TEXT("%s or the left stick to move, %s to jump. Leave the red circles on the floor, as something is about to land there. Jump over rolling shockwaves. %s makes the game 2x or 4x as fast."), *Walk, *K("Jump"), *K("GameSpeed"))) ]
 			+ SUniformGridPanel::Slot(3, 0)[ Block(TEXT("Shop"), TEXT("Evil clankers drop bolts to spend between rounds. Bolts you miss are lost, except for the share your Harvest brings in. Lock a card to keep it, or pay to reroll. Two of the same weapon at the same tier combine, and weapons from one set give a bonus together.")) ]
 			+ SUniformGridPanel::Slot(0, 1)[ Block(TEXT("Level ups"), TEXT("Every kill fills the green bar, and it carries on through the whole run. For each level, pick one of three small upgrades after the round, or pay bolts for three others.")) ]
 			+ SUniformGridPanel::Slot(1, 1)[ Block(TEXT("Specials"), FString::Printf(TEXT("After round 10, choose one of three random specials. You keep it for the run. Deal damage to charge it, then press %s. It starts empty every round."), *K("Special"))) ]
@@ -2336,7 +2364,7 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 	}
 
 	// The classes that give something first, then the ones that need one more.
-	const TSharedRef<SWrapBox> Classes = SNew(SWrapBox).PreferredSize(All).InnerSlotPadding(FVector2D(6, 4));
+	const TSharedRef<SWrapBox> Classes = SNew(SWrapBox).PreferredSize(All - 6.f).InnerSlotPadding(FVector2D(6, 4));
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 		for (const FScrapSetDef& Set : B.Sets)
 		{
@@ -2349,7 +2377,11 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 	FString Last;
 	if (bFought) Last = FString::Printf(TEXT("Last round:  %s damage,  %d kills"), *Amount(Total), Run.GetRoundKills());
 	if (bFought && !bUnarmed && Run.OtherDamage >= 1.f) Last += FString::Printf(TEXT("   (%s from items)"), *Amount(Run.OtherDamage));
-	return Panel(SNew(SVerticalBox)
+	// Always the same size, however many weapons and classes there are, so the box and the cards in it never grow or shrink during a run.
+	const int32 RowsOfGuns = FMath::DivideAndRoundUp(FMath::Max(Slots, Run.Weapons.Num()), Columns);
+	const TSharedRef<SWidget> Inside = SNew(SBox).WidthOverride(All).HeightOverride(bUnarmed ? 100.f : 24.f + RowsOfGuns * 74.f + (Slots > 6 ? 102.f : 53.f))
+	[
+		SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().Padding(3, 0, 3, 3)
 		[
 			SNew(SHorizontalBox)
@@ -2357,7 +2389,9 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Last, 12, Soft, false) ]
 		]
 		+ SVerticalBox::Slot().AutoHeight()[ Grid ]
-		+ SVerticalBox::Slot().AutoHeight().Padding(3, 5, 3, 0)[ Classes ], All + 24.f, 12.f);
+		+ SVerticalBox::Slot().FillHeight(1).Padding(3, 5, 3, 0)[ Fit(Classes, VAlign_Top) ]
+	];
+	return SNew(SBox).WidthOverride(646).HeightOverride(308)[ SNew(SBorder).BorderImage(ScrapStyle::PanelBrush()).Padding(12.f)[ Fit(Inside, VAlign_Top) ] ];
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildShop()
@@ -2400,7 +2434,7 @@ TSharedRef<SWidget> SScrapRoot::BuildShop()
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 12, 0, 0)
 		[
 			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[ SNew(SBox).WidthOverride(646).HeightOverride(308)[ Fit(BuildGuns(), VAlign_Top) ] ]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[ BuildGuns() ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)[ BuildStats(450, 308) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(7, 0)
 			[

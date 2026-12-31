@@ -58,7 +58,6 @@ namespace
 
 	float Log(float After, float Before) { return 100.f * FMath::Loge(FMath::Max(0.05f, After) / FMath::Max(0.05f, Before)); }
 
-	/** Rough damage a second of one weapon, counting how many it hits. */
 	/** Weapons that play better or worse than their numbers suggest, measured in thousands of trial fights. */
 	float InPractice(FName Id)
 	{
@@ -68,6 +67,7 @@ namespace
 		return F ? *F : 1.f;
 	}
 
+	/** Rough damage a second of one weapon, counting how many it hits. */
 	float GunPower(const FScrapWeaponDef& W, int32 Tier, float Crit)
 	{
 		const float Chance = FMath::Clamp((W.CritChance + Crit) / 100.f, 0.f, 1.f);
@@ -115,6 +115,7 @@ float AScrapBot::WorthOfStat(const UScrapRun& Run, EScrapStat Stat, float Amount
 /** How much stronger this change makes the clanker, where 1 is about one percent. */
 float AScrapBot::PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft)
 {
+	if (Amount > 0.f && Run.IsWasted(Stat)) return 0.f;
 	const float Now = Run.GetStat(Stat), Then = Now + Amount;
 	const float HP = Run.GetMaxHP();
 	int32 Hands = 0;
@@ -125,7 +126,9 @@ float AScrapBot::PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount,
 	const float Later = FMath::Min(RoundsLeft, 10) * 0.7f;
 	switch (Stat)
 	{
-	case EScrapStat::Damage: case EScrapStat::AttackSpeed: return ShopTune[0] * Log(1.f + Then / 100.f, 1.f + Now / 100.f);
+	case EScrapStat::AttackSpeed:
+		if (Run.IsWasted(Stat)) return 0.f; // fall through
+	case EScrapStat::Damage: return ShopTune[0] * Log(1.f + Then / 100.f, 1.f + Now / 100.f);
 	case EScrapStat::CritChance: return ShopTune[1] * Log(1.08f + FMath::Clamp(Then, -8.f, 92.f) / 100.f, 1.08f + FMath::Clamp(Now, -8.f, 92.f) / 100.f);
 	case EScrapStat::MaxHP: return ShopTune[2] * Log(FMath::Max(1.f, Then), FMath::Max(1.f, Now));
 	case EScrapStat::Armor:

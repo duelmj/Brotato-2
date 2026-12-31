@@ -477,15 +477,45 @@ void AScrapBot::Tick(float Dt)
 	}
 }
 
+void AScrapBot::LookForShaking()
+{
+	TMap<const SWidget*, TPair<FString, FSlateRect>> Now;
+	PC->GetInterface()->FindSpots(Now);
+	for (const auto& [Widget, Spot] : Now)
+	{
+		const TPair<FString, FSlateRect>* Was = Spots.Find(Widget);
+		if (!Was || Was->Key != Spot.Key) continue;
+		const FSlateRect &A = Was->Value, &B = Spot.Value;
+		if (A.GetSize().IsNearlyZero() || B.GetSize().IsNearlyZero()) continue; // not drawn yet
+		const float Moved = FMath::Max(FMath::Max(FMath::Abs(A.Left - B.Left), FMath::Abs(A.Top - B.Top)), FMath::Max(FMath::Abs(A.Right - B.Right), FMath::Abs(A.Bottom - B.Bottom)));
+		const FString Name = FString::Printf(TEXT("%d %s"), ScreenAt, *Spot.Key);
+		int32& Times = Moves.FindOrAdd(Name);
+		Times = Moved < 0.02f ? 0 : Times + 1;
+		if (Times < 3 || Shakes.Contains(Name)) continue; // text may still settle once, when a screen has just opened
+		Shakes.Add(Name);
+		UE_LOG(LogScrap, Display, TEXT("BOT note: shakes by %.2f (screen %d): %s"), Moved, ScreenAt, *Spot.Key);
+	}
+	Spots = MoveTemp(Now);
+}
+
 void AScrapBot::TickScreens()
 {
-	if (++ScreenWait < 5) return; // a new screen has to be drawn first
+	// Watch the home screen for a moment first, then every other screen once it has been drawn.
+	if (ScreenAt == 0 && HomeFrames < 90)
+	{
+		if (++HomeFrames > 10) LookForShaking();
+		if (HomeFrames > 40 && HomeFrames <= 56) Shot(FString::Printf(TEXT("home_%02d"), HomeFrames - 40));
+		return;
+	}
+	if (++ScreenWait == 3) { Spots.Reset(); Moves.Reset(); }
+	if (ScreenWait >= 3) LookForShaking();
+	if (ScreenWait < 7) return; // a new screen has to be drawn first
 	ScreenWait = 0;
 	const UScrapBalance& B = UScrapBalance::Get();
 	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
 	const int32 Clankers = B.Characters.Num();
 	TArray<FScrapOffer> All;
-	for (const FScrapWeaponDef& W : B.Weapons) { FScrapOffer O; O.Kind = EScrapOfferKind::Weapon; O.Id = W.Id; O.Tier = UScrapRun::MaxTier; O.Price = 1234; All.Add(O); }
+	for (int32 Tier = UScrapRun::MaxTier; Tier > 0; --Tier) for (const FScrapWeaponDef& W : B.Weapons) { FScrapOffer O; O.Kind = EScrapOfferKind::Weapon; O.Id = W.Id; O.Tier = Tier; O.Price = Tier == UScrapRun::MaxTier ? 1234 : 17 * Tier; All.Add(O); }
 	for (const FScrapItemDef& I : B.Items) { FScrapOffer O; O.Id = I.Id; O.Tier = I.bUpgrade ? UScrapRun::MaxTier : I.Tier; O.Price = 1234; All.Add(O); }
 	const int32 Pages = FMath::DivideAndRoundUp(All.Num(), 5), Bosses = B.Maps.Num() * B.DifficultyLevels.Num();
 	const int32 AtShop = Clankers + 2, AtLoot = AtShop + Pages, AtBoss = AtLoot + B.Items.Num(), AtEnd = AtBoss + Bosses;
@@ -602,6 +632,7 @@ void AScrapBot::TickScreens()
 		Look(FString::Printf(TEXT("help_%s"), Tabs[Tab]), FString());
 		if (Now - AtEnd < 21) { Tap(EKeys::D); break; }
 		PC->SetPauseMenu(false);
+		Check(Shakes.IsEmpty(), FString::Printf(TEXT("nothing in the menus shakes (%d things do, see the notes)"), Shakes.Num()));
 		Check(Misfits.IsEmpty(), FString::Printf(TEXT("all text fits (%d problems, see the notes)"), Misfits.Num()));
 		Finish(TEXT("SCREENS DONE"));
 	}

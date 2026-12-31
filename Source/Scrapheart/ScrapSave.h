@@ -113,8 +113,6 @@ public:
 	/** The level picked for the 20 round mode. */
 	UPROPERTY() FName PickedDifficulty = "Normal";
 	UPROPERTY() FName PickedMap = "Yard";
-	/** Maps that have been looked at, so the others can say they are new. */
-	UPROPERTY() TArray<FName> SeenMaps;
 	/** Only the ones that were changed. See ScrapKeys. */
 	UPROPERTY() TMap<FName, FKey> Keys;
 

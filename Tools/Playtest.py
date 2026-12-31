@@ -25,7 +25,7 @@ def characters():
     return re.findall(r'^\+Characters=\(Id="(\w+)"', text, re.M)
 
 
-def play(lines, copies, minutes, name):
+def play(lines, copies, minutes, name, port=8100):
     """Shares the lines out between copies of the game and returns one record per finished run."""
     os.makedirs(WORK, exist_ok=True)
     random.Random(1).shuffle(lines)
@@ -36,7 +36,7 @@ def play(lines, copies, minutes, name):
         if os.path.exists(log): os.remove(log)
         # No graphics or sound, and time moves as fast as the processor allows in exact 1/30 second steps.
         jobs.append((log, subprocess.Popen(f'"{UE}" "{ROOT}\\Scrapheart.uproject" -game -nullrhi -windowed -ResX=1280 -ResY=720 -benchmark -fps=30 -ScrapBot '
-            f'-ScrapBotQueue="{queue}" -ScrapBotSlot={name}{n} -unattended -nosplash -nosound -ModelContextProtocolPort={8100 + n} -abslog="{log}"',
+            f'-ScrapBotQueue="{queue}" -ScrapBotSlot={name}{n} -unattended -nosplash -nosound -ModelContextProtocolPort={port + n} -abslog="{log}"',
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x4000)))  # below normal priority
     end = time.time() + minutes * 60
     for log, p in jobs:
@@ -85,6 +85,7 @@ if __name__ == "__main__":
     a.add_argument("mode", choices=["full", "queue", "show"]); a.add_argument("file", nargs="?")
     a.add_argument("--plays", type=int, default=20); a.add_argument("--levels", default="1,2,3,4,5"); a.add_argument("--who", default=""); a.add_argument("--maps", default="Yard")
     a.add_argument("--expert", type=int, default=3, help="from this level on, a very experienced player takes over")
+    a.add_argument("--port", type=int, default=8100, help="another one for a second batch at the same time")
     a.add_argument("--copies", type=int, default=10); a.add_argument("--minutes", type=float, default=120); a.add_argument("--seed", type=int, default=1000); a.add_argument("--out", default="")
     o = a.parse_args()
     if o.mode == "show":
@@ -95,7 +96,7 @@ if __name__ == "__main__":
     else: lines = [f"full {w} {l}@{m} {'first' if n % 5 == 4 else 'top'} 1 {'expert' if int(l) >= o.expert else 'full'} {o.seed + n}" for w in (o.who.split(",") if o.who else characters()) for l in o.levels.split(",") for m in o.maps.split(",") for n in range(o.plays)]
     start = time.time()
     name = os.path.splitext(os.path.basename(o.out or "run"))[0]
-    runs = play(lines, o.copies, o.minutes, name)
+    runs = play(lines, o.copies, o.minutes, name, o.port)
     json.dump(runs, open(o.out or os.path.join(WORK, "run.json"), "w"))
     print(f"took {(time.time() - start) / 60:.1f} minutes")
     if o.mode == "full":

@@ -72,6 +72,12 @@ protected:
 	void TickWatch(EScrapPhase Phase);
 	/** Opens every card and the longest screens, and measures whether all text fits. */
 	void TickScreens();
+	/** Notes anything in a menu that moves while nobody touches it. */
+	void LookForShaking();
+	TMap<const SWidget*, TPair<FString, FSlateRect>> Spots;
+	TMap<FString, int32> Moves; // how many frames in a row each thing on this screen has moved
+	TSet<FString> Shakes;
+	int32 HomeFrames = 0;
 	bool bScreens = false;
 	/** Every enemy that bites, one at a time: it must warn, hit whoever stands still and miss whoever steps aside. */
 	void TickBites();

@@ -84,7 +84,6 @@ public:
 	void SetGameSpeed(float Speed);
 	/** Faster speeds take this many normal steps in each frame, so that weapons and evil clankers work just as they do at normal speed. */
 	int32 GetSteps() const { return Phase == EScrapPhase::MainMenu ? 1 : FMath::Max(1, FMath::RoundToInt(WatchSpeed)); }
-	bool HasContinued() const { return bContinued; }
 	/** Moves what the run has counted to the lifetime stats, or throws it away if the run does not count. */
 	void Bank(bool bStore);
 	/** The achievement being announced, or none. Several take turns. */
