@@ -197,6 +197,7 @@ bool AScrapSwarm::DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, con
 		{
 			E.State = Wait;
 			E.Pos.Z = 0.f;
+			Puff(E.Pos + FVector(0, 0, 12), 2, 200.f, 34.f, FLinearColor(0.17f, 0.13f, 0.10f));
 			E.TrickIn = FMath::FRandRange(2.6f, 4.4f);
 		}
 		return true;

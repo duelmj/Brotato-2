@@ -343,13 +343,20 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 	const FVector Shake = W > 0.f ? FMath::VRand() * 3.5f * W : FVector::ZeroVector;
 	// A hit squashes them for a moment.
 	const FVector Squash(1.f + 0.10f * E.Flash, 1.f + 0.10f * E.Flash, 1.f - 0.12f * E.Flash);
-	const FTransform Base(FRotator(Lean - 12.f * E.Lunge, E.Yaw, Roll), E.Pos + FVector(0, 0, Bob * Grow) + Shake, Squash * FMath::Max(0.05f, Grow));
+	// It rears back before a bite, and small ones hop into it.
+	const float Rear = FMath::InterpEaseOut(0.f, 1.f, E.Rear, 2.f);
+	const float Hop = E.Bite == EScrapBite::Strike && D.Radius < 45.f && D.Hover <= 0.f ? 16.f * FMath::Sin(PI * FMath::Min(1.f, E.BiteTime / StrikeSeconds)) : 0.f;
+	const FVector Ahead = FRotator(0, E.Yaw, 0).Vector();
+	// Knocked back, it tips over the way it was hit.
+	const FVector Hit = FRotator(0, E.Yaw, 0).UnrotateVector(E.Knock);
+	const FVector2D Tilt(FMath::Clamp(Hit.X * -0.035, -17.0, 17.0), FMath::Clamp(Hit.Y * 0.035, -17.0, 17.0));
+	const FTransform Base(FRotator(Lean - 12.f * E.Lunge + 15.f * Rear + Tilt.X, E.Yaw, Roll + Tilt.Y), E.Pos + FVector(0, 0, (Bob + Hop) * Grow) - Ahead * (0.2f * D.Radius * Rear) + Shake, Squash * FMath::Max(0.05f, Grow));
 
 	FRig P{ *this, Base };
 	P.Paint.Paint = E.bElite ? FMath::Lerp(D.Color, FLinearColor(0.5f, 0.02f, 0.4f), 0.55f) : D.Color;
-	P.Paint.Accent = E.bElite ? ElitePink : Eye;
+	P.Paint.Accent = FMath::Lerp(E.bElite ? ElitePink : Eye, Danger, Rear);
 	P.Paint.Flash = E.HealFlash > E.Flash ? E.HealFlash * -0.45f : E.Flash * 0.32f;
-	P.Paint.Glow = 1.0f + 1.4f * W;
+	P.Paint.Glow = 1.0f + 1.4f * FMath::Max(W, Rear);
 
 	/** Legs in pairs, stepping in turn like a beetle. */
 	auto Legs = [&](EScrapModel Model, int32 Pairs, float Length, float Wide, float Height, float Size, float Fan)
@@ -382,7 +389,7 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 		P.Part(EScrapModel::BruteBody);
 		for (const float S : { -1.f, 1.f })
 		{
-			P.Part(EScrapModel::BruteArm, FVector(4, S * 90, 122), FRotator(S * Swing * 26.f + 80.f * E.Lunge, 0, S * -5.f));
+			P.Part(EScrapModel::BruteArm, FVector(4, S * 90, 122), FRotator(S * Swing * 26.f * (1.f - Rear) + 145.f * Rear + 80.f * E.Lunge, 0, S * -5.f));
 			P.Part(EScrapModel::BruteLeg, FVector(-S * Swing * 20.f, S * 34, 50.f + FMath::Max(0.f, S * FMath::Cos(Pace)) * 9.f * Moving - Bob));
 		}
 		break;
@@ -498,7 +505,7 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 		P.Part(EScrapModel::RiotBody);
 		FScrapPaint Lit = P.Paint;
 		Lit.Flash = 0.5f * W;
-		DrawModel(EScrapModel::RiotShield, FTransform(FVector(50.f + 22.f * E.Lunge - 6.f * W, 0, 62)) * Base, Lit);
+		DrawModel(EScrapModel::RiotShield, FTransform(FVector(50.f + 32.f * E.Lunge - 6.f * W - 14.f * Rear, 0, 62)) * Base, Lit);
 		for (const float S : { -1.f, 1.f }) P.Part(EScrapModel::BruteLeg, FVector(-S * Swing * 16.f, S * 26, 42.f + FMath::Max(0.f, S * FMath::Cos(Pace)) * 8.f * Moving - Bob), NoTurn, FVector(0.8f));
 		break;
 	}
@@ -515,7 +522,7 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 		if (W > 0.f)
 		{
 			// Drawn thicker as the shot gets close.
-			const FVector From = EnemyCenter(E) + E.Aim * RadiusOf(E);
+			const FVector From = MuzzleOf(E, E.Yaw);
 			constexpr float Long = 3200.f;
 			Draw(EScrapShape::Cube, FTransform(E.Aim.Rotation(), From + E.Aim * Long * 0.5f), FVector::ZeroVector, FVector(Long, 2.f + 4.f * W, 2.f + 4.f * W), Danger, 0.8f + W, NoTurn, false);
 			DrawLight(EScrapSprite::Glow, From, 60.f + 130.f * W, Danger, 0.8f);
@@ -542,9 +549,11 @@ void AScrapSwarm::DrawEnemy(const FScrapEnemy& E)
 		Legs(EScrapModel::CrabLeg, 3, 25, 36, 33, 1.f, 34);
 		// Pincers reach out when it bites.
 		for (const float S : { -1.f, 1.f })
-			P.Part(EScrapModel::Claw, FVector(28.f + 26.f * E.Lunge, S * 41, 42), FRotator(8.f + 6.f * FMath::Sin(Pace * 0.5f + S), S * (14.f - 30.f * E.Lunge), 0), FVector(0.85f));
+			P.Part(EScrapModel::Claw, FVector(28.f + 26.f * E.Lunge - 8.f * Rear, S * 41, 42), FRotator(8.f + 6.f * FMath::Sin(Pace * 0.5f + S) + 16.f * Rear, S * (14.f - 30.f * E.Lunge + 34.f * Rear), 0), FVector(0.85f));
 		break;
 	}
+	// The heavy ones also light up the floor before they hit.
+	if (Rear > 0.f && RadiusOf(E) > 65.f) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + Ahead * RadiusOf(E) * 0.7f + FVector(0, 0, 7), RadiusOf(E) * (3.4f - 1.2f * Rear), Danger, 0.75f * Rear, 0.f, true);
 	if (E.bElite) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.1f, ElitePink, 0.55f + 0.2f * FMath::Sin(E.Age * 5.f), 0.f, true);
 	if (D.bMiniBoss) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.1f, Hot, 0.55f + 0.2f * FMath::Sin(E.Age * 5.f), 0.f, true);
 	if (E.HasteTime > 0.f) DrawLight(EScrapSprite::Ring, E.Pos * FVector(1, 1, 0) + FVector(0, 0, 5), RadiusOf(E) * 3.f, Danger, 0.7f, 0.f, true);

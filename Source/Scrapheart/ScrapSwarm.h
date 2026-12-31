@@ -11,6 +11,9 @@ class UInstancedStaticMeshComponent;
 
 enum class EScrapShape : uint8 { Cube, Sphere, Cylinder, Cone, Count };
 
+/** A blow at close range: it rears back where you can see it, then lunges. Step aside in time and it misses. */
+enum class EScrapBite : uint8 { None, Ready, Strike };
+
 struct FScrapEnemy
 {
 	uint32 Uid = 0;
@@ -51,6 +54,10 @@ struct FScrapEnemy
 	float TrickIn = 0.f; // until its trick can be used again
 	bool bRevived = false;
 	bool bHalf = false; // one of the two pieces of something bigger
+	EScrapBite Bite = EScrapBite::None;
+	float BiteTime = 0.f;
+	float Rear = 0.f; // 0 to 1 while it rears back for a bite
+	bool bBit = false; // this lunge has already hit
 };
 
 struct FScrapShot
@@ -298,6 +305,12 @@ public:
 	/** How many of one kind are here or on their way. */
 	int32 CountType(int32 Type) const;
 	int32 TimesFired = 0; // for tests
+	int32 BitesLanded = 0, BitesMissed = 0, BitesStopped = 0; // for tests
+	bool bNoSpawns = false; // for tests: nothing arrives by itself
+	/** Seconds it rears back before a lunge. Bigger machines take longer. */
+	float BiteWindup(const FScrapEnemy& E) const;
+	/** Rolling, ramming and leaping machines, and the big bosses, hurt on touch. */
+	bool HurtsOnTouch(const FScrapEnemy& E) const;
 	/** Hurts one enemy back once it is safe to do so. */
 	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
 
@@ -348,6 +361,17 @@ private:
 	// Behaviour
 	void TickEnemies(float Dt);
 	void Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt);
+	/** Whether it can bite right now, instead of being busy with something else. */
+	bool CanBite(const FScrapEnemy& E) const;
+	void StartBite(FScrapEnemy& E);
+	/** Rears back, lunges and hits or misses. Takes over from its brain. */
+	void TickBite(FScrapEnemy& E, float Dt);
+	bool IsLevelWithPlayer(const FScrapEnemy& E) const;
+	/** Where its shots leave the barrel. */
+	FVector MuzzleOf(const FScrapEnemy& E, float Yaw) const;
+	static constexpr float StrikeSeconds = 0.16f;
+	static constexpr float LungeSeconds = 0.1f;
+	float LungeLength(const FScrapEnemy& E) const { return 48.f + 0.35f * RadiusOf(E); }
 	void ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);

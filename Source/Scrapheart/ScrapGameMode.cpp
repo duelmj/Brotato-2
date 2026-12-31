@@ -680,12 +680,12 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 	HurtBy.FindOrAdd(Types.IsValidIndex(Source) ? Types[Source].Id : ScrapHazard::Id(Source)) += Taken;
 	Journal.Hit(*this, Types.IsValidIndex(Source) ? Types[Source].Id : ScrapHazard::Id(Source), Taken, FVector::Dist2D(From, Body));
 	if (Result == EScrapHitResult::Revived) Journal.Note(TEXT("revive"));
-	P->NotifyHurt(From);
+	P->NotifyHurt(From, Taken / Run->GetMaxHP());
 	Swarm->Retaliate(Body);
 	AScrapAudio::Play(this, "Hurt");
 	P->AddShake(0.35f + 0.5f * FMath::Min(1.f, Taken / Run->GetMaxHP() * 3.f));
 	Swarm->Pop(Above, FString::Printf(TEXT("-%d"), FMath::RoundToInt(Taken)), FLinearColor(1.f, 0.15f, 0.1f), 1.4f);
-	Swarm->Burst(Body, FLinearColor(1.f, 0.4f, 0.05f), 7, 380.f, 2.5f);
+	Swarm->Burst(Body + (From - Body).GetSafeNormal2D() * 34.f, FLinearColor(1.f, 0.4f, 0.05f), 8, 400.f, 2.5f); // where it was hit
 	const float Thorns = Run->GetStat(EScrapStat::Thorns);
 	if (AttackerUid && Thorns > 0.f) Swarm->QueueThorns(AttackerUid, Thorns * Run->GetDamageMultiplier());
 

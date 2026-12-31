@@ -88,6 +88,7 @@ void AScrapSwarm::Clear()
 
 void AScrapSwarm::WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite)
 {
+	if (bNoSpawns) return;
 	FScrapMarker M;
 	M.Pos = Pos;
 	M.Type = Type;
@@ -989,6 +990,7 @@ void AScrapSwarm::TickHazards(float Dt)
 		const FVector From = S.Pos - S.Vel;
 		const float Damage = S.Damage;
 		const int32 Source = S.Source;
+		if (bGone && !bHit && S.Life > 0.f) Burst(FVector(S.Pos.X, S.Pos.Y, FMath::Max(8.0, S.Pos.Z)), FLinearColor(1.f, 0.15f, 0.3f), 2, 190.f, 2.f);
 		if (bGone) HostileShots.RemoveAtSwap(i);
 		if (bHit) Game->HitPlayer(Damage, From, 0, Source);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;
@@ -1075,7 +1077,16 @@ void AScrapSwarm::HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector
 		Puff(EnemyCenter(E), 3, 140.f, 40.f, FLinearColor(0.1f, 0.2f, 0.03f));
 	}
 	E.Flash = bQuiet ? FMath::Max(E.Flash, 0.35f) : 1.f;
-	E.Knock += Push * DefOf(E).KnockbackTaken * (E.bElite ? 0.3f : 1.f);
+	const FVector Thrown = Push * DefOf(E).KnockbackTaken * (E.bElite ? 0.3f : 1.f);
+	E.Knock += Thrown;
+	if (E.Bite == EScrapBite::Ready && Thrown.SizeSquared() > FMath::Square(320.f))
+	{
+		// A heavy blow knocks it out of its attack.
+		E.Bite = EScrapBite::None;
+		E.Rear = 0.f;
+		E.AttackCooldown = 0.35f;
+		++BitesStopped;
+	}
 	if (!bQuiet || FMath::FRand() < 0.2f)
 	{
 		Pop(E.Pos + FVector(0, 0, HeightOf(E) * 1.05f), FString::FromInt(FMath::RoundToInt(Damage)), bCrit ? FLinearColor(1.f, 0.75f, 0.1f) : FLinearColor::White, bCrit ? 1.5f : 1.f);
@@ -1127,6 +1138,8 @@ void AScrapSwarm::KillEnemy(int32 Index, bool bReward)
 		{
 			FScrapEnemy H = E;
 			H.bHalf = true;
+			H.Bite = EScrapBite::None;
+			H.Rear = 0.f;
 			H.bElite = false;
 			H.Scale = E.Scale * 0.68f;
 			H.MaxHP = H.HP = E.MaxHP * (E.bElite ? 0.12f : 0.3f);

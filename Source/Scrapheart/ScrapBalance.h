@@ -78,6 +78,7 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnWarningSeconds = 0.9f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnMinPlayerDistance = 650.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyAttackCooldown = 0.8f;
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyBiteWindup = 0.28f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteHPMultiplier = 9.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteDamageMultiplier = 1.4f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteScale = 1.7f;

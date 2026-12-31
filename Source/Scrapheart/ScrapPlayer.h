@@ -35,7 +35,8 @@ public:
 	/** Pulls the body along the floor. Walls still stop it. */
 	void Drag(const FVector& Step) { AddActorWorldOffset(Step * FVector(1, 1, 0), true); }
 	void NotifyHitLanded(bool bKill);
-	void NotifyHurt(const FVector& From);
+	/** Part is the share of all its health that it cost. */
+	void NotifyHurt(const FVector& From, float Part = 0.f);
 	/** Rattles the camera. 1 is a big hit. */
 	void AddShake(float Amount);
 
@@ -64,6 +65,7 @@ private:
 	float Stride = 0.f;   // 0 standing, 1 running
 	float Squash = 0.f;   // flattens on landing, stretches on jumping
 	float Shake = 0.f;
+	FVector Flinch = FVector::ZeroVector; // thrown back by a hit. Only for show
 	float Lowered = 0.f;  // 1 = guns held low, because this clanker cannot attack while moving
 	float MenuBlend = 1.f; // 1 = close-up behind the main menu
 	FVector CameraFocus = FVector::ZeroVector;

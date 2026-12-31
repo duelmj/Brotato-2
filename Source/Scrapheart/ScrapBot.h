@@ -19,6 +19,7 @@ class UScrapRun;
  *   -ScrapBotNever          play the never ending mode until it dies
  *   -ScrapBotWatch          let the in-game bot play three rounds and check that watching works
  *   -ScrapBotScreens        open every card and the longest screens, and measure whether all text fits
+ *   -ScrapBotBites          stand still for every biting enemy, then step aside, and check that they hit and miss
  *   -ScrapBotSpeed=3        run faster than real time
  *   -ScrapBotCharacter=Fuse play this character
  *   -ScrapBotRuns=8         play this many runs, moving on to the next character each time
@@ -72,6 +73,12 @@ protected:
 	/** Opens every card and the longest screens, and measures whether all text fits. */
 	void TickScreens();
 	bool bScreens = false;
+	/** Every enemy that bites, one at a time: it must warn, hit whoever stands still and miss whoever steps aside. */
+	void TickBites();
+	bool bBites = false;
+	int32 BiteCase = -1, BiteHit = 0, BiteDodged = 0;
+	float BiteTime = 0.f, BiteReady = 0.f, BiteFrom = 0.f;
+	TArray<int32> Biters;
 	int32 ScreenWait = 0, ScreenAt = 0, LevelUpAt = 0;
 	TSet<FString> Misfits;
 	bool bWatch = false;

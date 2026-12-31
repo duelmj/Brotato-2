@@ -22,12 +22,13 @@ void AScrapSwarm::AddHostileShot(const FVector& Pos, const FVector& Vel, float D
 		if (D.Trick == EScrapTrick::Ricochet) { S.Bounces = bBoss ? 1 : 2; ++TricksDone; }
 	}
 	HostileShots.Add(S);
+	if (Acting != INDEX_NONE && UScrapBalance::Get().Enemies[Acting].Brain != EScrapBrain::Boss) Burst(Pos, FLinearColor(1.f, 0.25f, 0.35f), 2, 170.f, 2.f);
 	AScrapAudio::PlayAt(this, "EnemyShoot", Pos);
 }
 
 void AScrapSwarm::ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread, float Yaw, float DamageScale)
 {
-	const FVector From = EnemyCenter(E) + FRotator(0, E.Yaw, 0).Vector() * RadiusOf(E);
+	const FVector From = MuzzleOf(E, E.Yaw);
 	const FVector Dir = FMath::VRandCone((Player->GetActorLocation() + FVector(0, 0, 10) - From).GetSafeNormal(), FMath::DegreesToRadians(Spread));
 	AddHostileShot(From, Dir.RotateAngleAxis(Yaw, FVector::UpVector) * Speed, E.Damage * DamageScale, 18.f * E.Scale);
 }
@@ -72,13 +73,117 @@ void AScrapSwarm::AddRing(const FVector& Pos, float Damage, float Speed)
 	Player->AddShake(0.65f);
 }
 
+FVector AScrapSwarm::MuzzleOf(const FScrapEnemy& E, float Yaw) const
+{
+	// Matches the barrels in Art/models.py.
+	FVector At(RadiusOf(E), 0, HeightOf(E) * 0.5f);
+	switch (DefOf(E).Look)
+	{
+	case EScrapLook::Turret: At = FVector(70, 0, 80) * E.Scale; break;
+	case EScrapLook::Drone: At = FVector(46, 0, 26) * E.Scale; break;
+	case EScrapLook::Oiler: At = FVector(66, 0, 66) * E.Scale; break;
+	case EScrapLook::Longshot: At = FVector(100, 0, 98) * E.Scale; break;
+	default: break;
+	}
+	// Never on the far side of somebody standing right in front of it.
+	At.X = FMath::Min(At.X, FMath::Max(0.0, FVector::Dist2D(E.Pos, Player->GetActorLocation()) - Player->GetRadius() - 25.0));
+	return E.Pos + FRotator(0, Yaw, 0).RotateVector(At);
+}
+
+float AScrapSwarm::BiteWindup(const FScrapEnemy& E) const
+{
+	return UScrapBalance::Get().EnemyBiteWindup * FMath::Clamp(DefOf(E).Radius / 48.f, 0.85f, 1.6f) * (E.bElite ? 1.2f : 1.f);
+}
+
+bool AScrapSwarm::HurtsOnTouch(const FScrapEnemy& E) const
+{
+	const FScrapEnemyDef& D = DefOf(E);
+	return D.Brain == EScrapBrain::Boss || D.bMiniBoss || D.Brain == EScrapBrain::Roller || (D.Brain == EScrapBrain::Charger && E.State == 2) || (D.Trick == EScrapTrick::Pounce && E.State == 2);
+}
+
+bool AScrapSwarm::CanBite(const FScrapEnemy& E) const
+{
+	const FScrapEnemyDef& D = DefOf(E);
+	// Bombs explode instead, and bandits only want to get away.
+	if (E.bSpent || E.bHidden || D.IsProp() || D.Brain == EScrapBrain::Runner || D.Brain == EScrapBrain::Bomber || HurtsOnTouch(E)) return false;
+	return E.State == 0 && E.AttackCooldown <= 0.f && (E.Charge <= 0.f || D.Brain == EScrapBrain::Guard);
+}
+
+bool AScrapSwarm::IsLevelWithPlayer(const FScrapEnemy& E) const
+{
+	const float Z = Player->GetActorLocation().Z, Half = Player->GetHalfHeight();
+	return Z - Half < E.Pos.Z + HeightOf(E) && Z + Half > E.Pos.Z;
+}
+
+void AScrapSwarm::StartBite(FScrapEnemy& E)
+{
+	// Starts early enough to meet somebody who is on the way. Whoever turns away in time is not there any more.
+	const float Windup = BiteWindup(E), Then = Windup + LungeSeconds * 0.5f;
+	const FVector Me = Player->GetActorLocation() * FVector(1, 1, 0), At = E.Pos * FVector(1, 1, 0);
+	const FVector Soon = Me + Player->GetVelocity() * FVector(1, 1, 0) * Then;
+	const float Far = FVector::Dist(Soon, At) - E.Speed * 0.35f * Windup - RadiusOf(E) - Player->GetRadius();
+	if (Far > LungeLength(E) * 0.8f || !IsLevelWithPlayer(E)) return;
+	E.Bite = EScrapBite::Ready;
+	E.BiteTime = E.Rear = 0.f;
+	E.bBit = false;
+	E.Aim = (Soon - At).GetSafeNormal2D();
+	// Everything from here to the next bite. Bigger machines hit less often.
+	E.AttackCooldown = UScrapBalance::Get().EnemyAttackCooldown * FMath::Lerp(1.f, FMath::Clamp(DefOf(E).Radius / 48.f, 0.7f, 1.6f), 0.5f);
+}
+
+void AScrapSwarm::TickBite(FScrapEnemy& E, float Dt)
+{
+	const FVector To = (Player->GetActorLocation() - E.Pos) * FVector(1, 1, 0);
+	const float Dist = To.Size(), Reach = RadiusOf(E) + Player->GetRadius(), Windup = BiteWindup(E);
+	const FVector Dir = Dist > 1.f ? To / Dist : E.Aim;
+	E.BiteTime += Dt;
+	E.StateTime -= Dt; // its brain waits
+	E.Timer += Dt;
+	if (E.Bite == EScrapBite::Ready)
+	{
+		E.Rear = FMath::Min(1.f, E.BiteTime / Windup);
+		// Follows you at first, then commits.
+		if (E.BiteTime < Windup * 0.65f) E.Aim = (To + Player->GetVelocity() * FVector(1, 1, 0) * (Windup - E.BiteTime + LungeSeconds * 0.5f)).GetSafeNormal2D();
+		if (E.Aim.IsNearlyZero()) E.Aim = Dir;
+		E.Yaw = FMath::FixedTurn(E.Yaw, E.Aim.Rotation().Yaw, 720.f * Dt);
+		E.Vel = Dist > Reach + 4.f ? Dir * E.Speed * 0.35f : FVector::ZeroVector;
+		if (E.BiteTime < Windup) return;
+		E.Bite = EScrapBite::Strike;
+		E.BiteTime = E.Rear = 0.f;
+		E.Lunge = 1.f;
+		E.Yaw = E.Aim.Rotation().Yaw;
+		if (Slashes.Num() < 26)
+		{
+			// The swipe shows on a miss too.
+			FScrapSlash S;
+			S.Pos = E.Pos + FVector(0, 0, HeightOf(E) * 0.45f);
+			S.Yaw = E.Yaw;
+			S.Reach = RadiusOf(E) + 38.f;
+			S.Arc = 76.f;
+			S.Color = E.bElite ? FLinearColor(1.f, 0.1f, 0.6f) : FLinearColor(1.f, 0.1f, 0.05f);
+			S.bLeft = E.Uid % 2 == 0;
+			Slashes.Add(S);
+		}
+		if (RadiusOf(E) > 65.f) AScrapAudio::PlayAt(this, "Fire_Fist", E.Pos, 0.5f, 0.6f);
+	}
+	const bool bLunging = E.BiteTime < LungeSeconds;
+	float Pace = bLunging ? LungeLength(E) / LungeSeconds : 0.f;
+	// On a slow frame it would jump right through you.
+	if ((E.Aim | Dir) > 0.4f) Pace = FMath::Min(Pace, FMath::Max(0.f, Dist - Reach * 0.95f) / FMath::Max(Dt, 0.001f));
+	E.Vel = E.Aim * Pace;
+	if (E.BiteTime < StrikeSeconds) return;
+	E.Bite = EScrapBite::None;
+	if (E.bBit) return;
+	// A miss leaves it open for a moment.
+	++BitesMissed;
+	E.AttackCooldown = FMath::Max(E.AttackCooldown, 0.4f);
+	if (RadiusOf(E) > 65.f) Puff(E.Pos + E.Aim * RadiusOf(E) + FVector(0, 0, 12), 2, 170.f, 36.f, FLinearColor(0.17f, 0.13f, 0.10f));
+}
+
 void AScrapSwarm::TickEnemies(float Dt)
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FVector PlayerPos = Player->GetActorLocation();
-	const float Feet = PlayerPos.Z - Player->GetHalfHeight();
-	const float Head = PlayerPos.Z + Player->GetHalfHeight();
-
 	const bool bStun = Game->GetRun()->IsSpecialActive(EScrapSpecial::Stun);
 	const float Aura = FMath::Min(0.6f, Game->GetRun()->GetPerk(EScrapPerk::Aura) / 100.f);
 	for (FScrapEnemy& E : Enemies)
@@ -102,7 +207,8 @@ void AScrapSwarm::TickEnemies(float Dt)
 		E.Lunge = FMath::Max(0.f, E.Lunge - Dt * 4.f);
 
 		Acting = E.Type;
-		Think(E, D, Dt);
+		if (E.Bite == EScrapBite::None && CanBite(E)) StartBite(E);
+		if (E.Bite != EScrapBite::None) TickBite(E, Dt); else Think(E, D, Dt);
 		Acting = INDEX_NONE;
 		if (E.SlowTime > 0.f) { E.SlowTime -= Dt; E.Vel *= D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.8f : 0.5f; }
 		if (Aura > 0.f && FVector::DistSquared2D(E.Pos, PlayerPos) < FMath::Square(AuraRadius + RadiusOf(E))) E.Vel *= 1.f - Aura * (D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.4f : 1.f);
@@ -112,13 +218,34 @@ void AScrapSwarm::TickEnemies(float Dt)
 		if (D.Hover > 0.f) E.Pos.Z = D.Hover * FMath::Min(1.f, E.Age * 2.f) + FMath::Sin(E.Age * 3.f + E.Uid) * 14.f;
 
 		const float Dist = FVector::Dist2D(E.Pos, PlayerPos);
-		if (!E.bSpent && !D.IsProp() && D.Brain != EScrapBrain::Runner && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && Feet < E.Pos.Z + HeightOf(E) && Head > E.Pos.Z && E.AttackCooldown <= 0.f)
+		const bool bStrike = E.Bite == EScrapBite::Strike && !E.bBit;
+		const bool bTouch = !E.bSpent && E.AttackCooldown <= 0.f && HurtsOnTouch(E);
+		if ((bStrike || bTouch) && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && IsLevelWithPlayer(E)
+			&& (!bStrike || Dist < RadiusOf(E) * 0.6f || (E.Aim | (PlayerPos - E.Pos).GetSafeNormal2D()) > 0.4f))
 		{
-			E.AttackCooldown = B.EnemyAttackCooldown;
-			E.Lunge = 1.f;
+			if (bStrike)
+			{
+				E.bBit = true;
+				++BitesLanded;
+				E.Knock -= E.Aim * 240.f * FMath::Min(1.f, D.KnockbackTaken); // bounces off you
+			}
+			else
+			{
+				E.AttackCooldown = B.EnemyAttackCooldown;
+				E.Lunge = 1.f;
+			}
 			Game->HitPlayer(E.Damage, E.Pos, E.Uid, E.Type);
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}
+	}
+
+	// Nobody stands inside you. The big ones do not budge.
+	for (FScrapEnemy& E : Enemies)
+	{
+		if (HurtsOnTouch(E) || IsProp(E) || !IsLevelWithPlayer(E)) continue;
+		const FVector Out = (E.Pos - PlayerPos) * FVector(1, 1, 0);
+		const float Dist = Out.Size(), Min = (RadiusOf(E) + Player->GetRadius()) * 0.9f;
+		if (Dist < Min && Dist > 0.1f) E.Pos += Out / Dist * (Min - Dist) * FMath::Min(1.f, 12.f * Dt);
 	}
 
 	// Keep the crowd from merging into one blob.
@@ -192,7 +319,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		if (Dist < Reach && Body < HeightOf(E) * 0.8f) Player->AddActorWorldOffset(Dir * (Reach - Dist), true);
 		return;
 	}
-	const FVector Chase = Dist > Reach * 0.9f ? Dir * E.Speed : FVector::ZeroVector;
+	const FVector Chase = Dist > Reach + 4.f ? Dir * E.Speed : FVector::ZeroVector;
 
 	/** Hold a distance: close in when far, back off when near, circle in between. */
 	auto KeepAway = [&](float Range)
@@ -400,16 +527,16 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 			E.Vel = FVector::ZeroVector;
 			E.Charge = FMath::Min(1.f, E.StateTime / 1.2f);
 			// It stops following just before the shot, which is the moment to step aside.
-			if (E.StateTime < 0.85f) E.Aim = (Player->GetActorLocation() - EnemyCenter(E)).GetSafeNormal();
+			if (E.StateTime < 0.85f) E.Aim = (Player->GetActorLocation() - MuzzleOf(E, Dir.Rotation().Yaw)).GetSafeNormal();
 			E.Yaw = E.Aim.Rotation().Yaw;
 			if (E.StateTime > 1.2f)
 			{
-				AddHostileShot(EnemyCenter(E) + E.Aim * RadiusOf(E), E.Aim * D.ShotSpeed, E.Damage * (D.Trick == EScrapTrick::Triple ? 0.7f : 1.f), 20.f);
+				AddHostileShot(MuzzleOf(E, E.Yaw), E.Aim * D.ShotSpeed, E.Damage * (D.Trick == EScrapTrick::Triple ? 0.7f : 1.f), 20.f);
 				if (D.Trick == EScrapTrick::Triple && ++E.Count < 3)
 				{
 					// Quick follow-ups, each corrected a little.
 					++TricksDone;
-					E.Aim = FMath::VInterpNormalRotationTo(E.Aim, (Player->GetActorLocation() - EnemyCenter(E)).GetSafeNormal(), 1.f, 9.f);
+					E.Aim = FMath::VInterpNormalRotationTo(E.Aim, (Player->GetActorLocation() - MuzzleOf(E, E.Yaw)).GetSafeNormal(), 1.f, 9.f);
 					E.StateTime = 0.96f;
 					E.Lunge = 1.f;
 					break;

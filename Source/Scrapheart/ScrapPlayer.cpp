@@ -54,6 +54,7 @@ void AScrapPlayer::ResetForRound()
 	bFireHeld = false;
 	HurtFlash = 0.f;
 	Shake = 0.f;
+	Flinch = FVector::ZeroVector;
 }
 
 void AScrapPlayer::SetFirstPerson(bool bOn)
@@ -125,9 +126,10 @@ void AScrapPlayer::Landed(const FHitResult& Hit)
 	Game->GetSwarm()->Puff(GetActorLocation() - FVector(0, 0, GetHalfHeight() - 8.f), 4, 230.f, 26.f, FLinearColor(0.17f, 0.13f, 0.10f));
 }
 
-void AScrapPlayer::NotifyHurt(const FVector& From)
+void AScrapPlayer::NotifyHurt(const FVector& From, float Part)
 {
 	HurtFlash = 1.f;
+	Flinch = (GetActorLocation() - From).GetSafeNormal2D() * FMath::Min(1.6f, 0.8f + 3.f * Part);
 	const float ViewYaw = bFirstPerson ? GetControlRotation().Yaw : 0.f;
 	HurtAngle = FRotator::NormalizeAxis((From - GetActorLocation()).Rotation().Yaw - ViewYaw);
 }
@@ -148,6 +150,7 @@ void AScrapPlayer::Tick(float Dt)
 	Stride = FMath::FInterpTo(Stride, FMath::Min(1.f, Vel.Size() / 400.f), Dt, 12.f);
 	Squash = FMath::FInterpTo(Squash, 0.f, Dt, 9.f);
 	Shake = FMath::Max(0.f, Shake - Dt * 2.2f);
+	Flinch *= FMath::Exp(-9.f * Dt);
 
 	AScrapGameMode* Game = GetGame();
 	if (!Game || !Game->GetRun()) return;
@@ -326,7 +329,8 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 		const FVector Way = Facing.UnrotateVector(GetVelocity() * FVector(1, 1, 0)) / 620.f;
 		const FTransform Base(Facing, Feet);
 		const FVector Shape(1.f + Squash * 0.6f, 1.f + Squash * 0.6f, 1.f - Squash);
-		const FTransform Upper(FRotator(Way.X * -8.f, 0, Way.Y * 8.f + FMath::Sin(WalkCycle) * 3.f * Stride), FVector(0, 0, Bob), Shape);
+		const FVector Back = Facing.UnrotateVector(Flinch);
+		const FTransform Upper(FRotator(Way.X * -8.f - Back.X * 17.f, 0, Way.Y * 8.f + Back.Y * 17.f + FMath::Sin(WalkCycle) * 3.f * Stride), FVector(Back.X * 13.f, Back.Y * 13.f, Bob), Shape);
 		const bool bOwn = Run->GetCharacter().bOwnBody;
 		const EScrapModel FootModel = bOwn ? ScrapModels::Find(TEXT("Foot_") + Run->CharacterId.ToString()) : EScrapModel::BotFoot;
 		if (!bOwn) Swarm.DrawModel(EScrapModel::BotBody, Upper * Base, P);

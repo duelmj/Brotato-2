@@ -11,6 +11,7 @@
 #   never plays the Never Ending mode until it dies
 #   hell, nuke  a normal run on Hellforge and one on Reactor Nine
 #   watch lets the in-game bot play three rounds and checks pausing, speed and records
+#   bites every enemy that bites has to warn, hit whoever stands still and miss whoever steps aside
 #   logic checks the shop, health, tier and character rules
 param([string]$Only = '')  # one or more names, such as -Only "tour,logic"
 . "$PSScriptRoot\Run.ps1"
@@ -30,6 +31,7 @@ $runs = [ordered]@{
 	hell  = "$headless -ScrapBot -ScrapBotMap=Hellforge"
 	nuke  = "$headless -ScrapBot -ScrapBotMap=Reactor -ScrapBotView=top"
 	watch = "$headless -ScrapBot -ScrapBotWatch"
+	bites = "$headless -ScrapBot -ScrapBotBites"
 	logic = '-nullrhi -ExecCmds="Automation RunTests Scrapheart; Quit"'
 }
 if (-not $Only) { $runs.Remove('quick') }
