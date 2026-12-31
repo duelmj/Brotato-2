@@ -376,7 +376,7 @@ namespace
 		TEXT("What worked best over thousands of runs played by the test bot. It aims perfectly, so expect to win less often than it does."),
 		TEXT("A good bot played difficulties 1 and 2, and an expert one played 3 to 5. The hard ones are meant to take several tries."),
 		TEXT("The two plans that got each clanker furthest. Each plan was only tried a few times, so read them as hints."),
-		TEXT("Each weapon tested by itself, best first. Hand weapons do better in a mixed kit than these grades show."),
+		TEXT("Best first. Half of a grade comes from short tests with only that weapon, and half from how often long runs with it were won."),
 		TEXT("Each item tested by itself, best first. Grade S is worth buying in almost any run. A low grade can still be right for the build it is made for."),
 		TEXT("After round 10 you choose one of three specials. Two or more weapons from a set give a bonus that grows with each one."),
 		TEXT("The five evil clankers that did the most damage on each map, and how to deal with them.") };

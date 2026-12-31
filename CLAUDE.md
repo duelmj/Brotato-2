@@ -19,7 +19,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 - **"Add", "change" or "fix"**: do it all the way, through testing, packaging and pushing.
 - **"The instructions" or "the notes"**: this file.
 
-## Where things stand (2026-12-30)
+## Where things stand (2026-12-31)
 
 - The overnight work is on `main` since 2026-12-30: new shop, level up, mystery box and special screens, new item pictures, and rounds that get steadily harder with calm rounds in between. The owner has not played it yet. Its report is at the top of `OVERNIGHT.md`.
 - New since the night of 2026-12-31, not tried by the owner yet: menus that no longer shake, a weapon box that keeps one size, stronger guns and build items, a harder level 5, and a strategy guide made from fresh games. Report at the top of `OVERNIGHT.md`.

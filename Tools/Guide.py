@@ -101,11 +101,23 @@ def held(runs):
     return {g: (sum(v) / (len(v) + 15), len(v)) for g, v in seen.items()}
 
 
+def with_special(runs, s):
+    """How many points more often runs past round 12 were won with a special than others on the same level. The bot takes different ones on different levels."""
+    late = [r for r in runs if r["round"] >= 12]; some = [r for r in late if "$" + s in r["kit"]]
+    if len(some) < 20: return None
+    base = {l: mean([r["won"] for r in late if r["level"] == l]) for l in {r["level"] for r in some}}
+    return 100 * mean([r["won"] - base[r["level"]] for r in some])
+
+
 def rank_weapons(eff, runs):
     """A weapon's rank is half how it does alone in a short fight, and half how full runs with it end."""
-    late = held(runs)
-    for (kind, i), (e, err, n) in list(eff.items()):
-        if kind == "w": eff[kind, i] = ((e + late.get(i, (0, 0))[0]) / 2, err, n, e, *late.get(i, (0, 0)))
+    late = held(runs); guns = {i: x for (kind, i), x in eff.items() if kind == "w"}
+    # Short fights differ far more than long runs do, so both are brought to the same spread first. Fewer than ten runs say nothing.
+    spread = lambda v: math.sqrt(mean([(x - mean(v)) ** 2 for x in v]))
+    scale = spread([x[0] for x in guns.values()]) / spread([late.get(i, (0, 0))[0] for i in guns])
+    for i, (e, err, n) in guns.items():
+        l, m = late.get(i, (0, 0))
+        eff["w", i] = ((e + (scale * l if m >= 10 else 0)) / 2, err, n, e, l, m)
 
 
 def grade(e, cuts): return "SABCD"[sum(e < c for c in cuts)]
@@ -143,8 +155,8 @@ def for_game(plays, plans, five, earlier, eff):
     for i in sorted((i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
         card(4, "", "", "Investment, not graded", "", NOTES["slow"].get(i, NOTES["slow_lucky"] if "LuckStat=" in ITEMS[i] else ""), 1, i)
     for s in SPECIALS:
-        some = [r for r in plays if r["round"] >= 12 and "$" + s in r["kit"]]
-        card(5, field(SPECIALS[s], "Picture"), NAME[s], f"Special. The bot won {rate(some):.0f}% with it" if len(some) > 9 else "Special", NOTES["specials"].get(s, ""), "", 4)
+        e = with_special(plays + plans, s)
+        card(5, field(SPECIALS[s], "Picture"), NAME[s], "Special" if e is None else "Special. Won about as often as others" if abs(e) < 3 else f"Special. Won {abs(e):.0f} points {'more' if e >= 0 else 'less'} often than others", NOTES["specials"].get(s, ""), "", 4)
     for s in SETS:
         guns = [g for g in GUNS if '"' + s + '"' in (re.search(r"Sets=\(([^)]*)\)", GUNS[g]) or [0, ""])[1]]
         card(5, "Gun_" + guns[0], NAME[s], "Weapon set", NOTES["sets"].get(s, ""), ", ".join(NAME[g] for g in guns))
@@ -261,11 +273,10 @@ def main():
     # Sets and specials
     section("sets", "Weapon sets and specials", H(NOTES["sets_lead"])); add('<div class="scroll"><table><tr><th>Set</th><th>Weapons in it</th><th>Advice</th></tr>')
     for s in SETS: add(f'<tr><td><strong>{H(NAME[s])}</strong></td><td>{H(", ".join(NAME[g] for g in GUNS if chr(34) + s + chr(34) in (re.search(r"Sets=\(([^)]*)\)", GUNS[g]) or [0, ""])[1]))}</td><td>{H(NOTES["sets"].get(s, ""))}</td></tr>')
-    add('</table></div><h3>Specials</h3><div class="scroll"><table><tr><th></th><th>Special</th><th>Bot wins with it</th><th>Advice</th></tr>')
-    late = [r for r in plays if r["round"] >= 12]  # the plans were played before the specials were evened out
+    add('</table></div><h3>Specials</h3><div class="scroll"><table><tr><th></th><th>Special</th><th>Wins against others on the same difficulty</th><th>Advice</th></tr>')
     for s, line in SPECIALS.items():
-        some = [r for r in late if "$" + s in r["kit"]]
-        add(f'<tr><td>{picture(field(line, "Picture"), 34)}</td><td><strong>{H(NAME[s])}</strong></td><td title="{chance(some)}">{f"{rate(some):.0f}%" if len(some) > 9 else "too few runs"}</td><td>{H(NOTES["specials"].get(s, ""))}</td></tr>')
+        e = with_special(plays + plans, s); n = sum("$" + s in r["kit"] for r in plays + plans)
+        add(f'<tr><td>{picture(field(line, "Picture"), 34)}</td><td><strong>{H(NAME[s])}</strong></td><td title="{n} runs">{"too few runs" if e is None else f"{e:+.0f} points"}</td><td>{H(NOTES["specials"].get(s, ""))}</td></tr>')
     add("</table></div></section>")
 
     # Maps
