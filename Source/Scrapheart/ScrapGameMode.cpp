@@ -132,7 +132,7 @@ float AScrapGameMode::GetThreat() const
 	return Mode == EScrapMode::NeverEnding ? B.NeverEndingStartRound + EndlessTime / B.NeverEndingSecondsPerRound : GetRoundCount() + EndlessTime / B.EndlessSecondsPerRound;
 }
 
-const FScrapRoundDef& AScrapGameMode::GetWave() const { return bEndless ? EndlessWave : UScrapBalance::Get().Rounds[Round - 1]; }
+const FScrapRoundDef& AScrapGameMode::GetWave() const { return bEndless ? EndlessWave : UScrapBalance::Get().Rounds[FMath::Max(0, Round - 1)]; } // 0 in the shop after losing round 1
 
 int32 AScrapGameMode::GetScore() const
 {
@@ -182,6 +182,8 @@ void AScrapGameMode::ContinueToEndless()
 {
 	if (Phase != EScrapPhase::Victory) return;
 	bNewBest = false;
+	Run->bNoPauses = true; // straight into the fight, also without the levels of the last round
+	Run->PendingLevels = Run->PendingBoxes = 0;
 	NextStep();
 }
 
@@ -314,6 +316,7 @@ bool AScrapGameMode::TakeBoxDue()
 
 void AScrapGameMode::SpawnDataCenter()
 {
+	if (Swarm->bNoSpawns) return;
 	const UScrapBalance& B = UScrapBalance::Get();
 	const int32 Type = Local(B.DataCenterEnemy);
 	if (Type != INDEX_NONE && Swarm->CountType(Type) < B.DataCentersAtOnce) Swarm->SpawnEnemy(Type, PickSpawnPoint(450.f), GetThreat(), false);
@@ -370,7 +373,7 @@ void AScrapGameMode::StartRunAt(int32 FirstRound, FName Character)
 
 void AScrapGameMode::ClearCheats()
 {
-	bCheats = bContinued = bFreeMoney = bNoDamage = bRapidFire = false;
+	bCheats = bContinued = bRetry = bFreeMoney = bNoDamage = bRapidFire = false;
 	HonestBolts = Run->Bolts;
 	StatCheats.Reset();
 }
@@ -382,7 +385,17 @@ void AScrapGameMode::ContinueRun()
 	bContinued = true;
 	Journal.Note(TEXT("continue"));
 	bNewBest = false;
-	StartRound(Round);
+	// A lost round brings in nothing, or every try would make the next one easier.
+	Run->UndoRound();
+	if (bFreeMoney) Run->Bolts = 999999;
+	// To the shop first, to spend what was left before the round. It counts as the shop of the round before.
+	bRetry = true;
+	Harvested = HarvestLeft = SalvagePaid = 0;
+	Run->PendingBoxes = 0; // a level played again does not keep its boxes
+	Run->HP = Run->GetMaxHP();
+	Swarm->Clear();
+	--Round;
+	NextStep();
 }
 
 void AScrapGameMode::JumpToRound(int32 NewRound)
@@ -481,7 +494,7 @@ void AScrapGameMode::NoteWin()
 	if (Run->RunRerolls == 0) Run->Count("WinNoRerolls");
 	Run->Count(bRunFirstPerson ? "WinFirstPerson" : "WinOverhead");
 	bool bMelee = !Run->Weapons.IsEmpty();
-	for (const FScrapOwnedWeapon& O : Run->Weapons) if (const FScrapWeaponDef* W = B.FindWeapon(O.Id)) bMelee &= W->IsMelee();
+	for (const FScrapOwnedWeapon& O : Run->Weapons) if (const FScrapWeaponDef* W = B.FindWeapon(O.Id)) bMelee &= W->IsHand();
 	if (bMelee) Run->Count("WinMelee");
 }
 
@@ -521,7 +534,7 @@ void AScrapGameMode::StartRound(int32 NewRound)
 {
 	if (NewRound < 1 || NewRound > GetRoundCount()) return;
 	Round = NewRound;
-	bEndless = false;
+	bRetry = bEndless = false;
 	EndlessTime = 0.f;
 	const FScrapRoundDef& R = UScrapBalance::Get().Rounds[Round - 1];
 	TimeLeft = R.Duration;
@@ -660,7 +673,7 @@ void AScrapGameMode::UseSpecial()
 	P->AddShake(0.4f);
 }
 
-void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 AttackerUid, int32 Source)
+void AScrapGameMode::HitPlayer(float Damage, const FVector& From, int32 Source)
 {
 	AScrapPlayer* P = GetScrapPlayer();
 	if (Phase != EScrapPhase::Combat || !P || bNoDamage) return;
@@ -689,19 +702,17 @@ void AScrapGameMode::HitPlayer(float Damage, const FVector& From, uint32 Attacke
 	Journal.Hit(*this, Types.IsValidIndex(Source) ? Types[Source].Id : ScrapHazard::Id(Source), Taken, FVector::Dist2D(From, Body));
 	if (Result == EScrapHitResult::Revived) Journal.Note(TEXT("revive"));
 	P->NotifyHurt(From, Taken / Run->GetMaxHP());
-	Swarm->Retaliate(Body);
+	Swarm->HurtBlast(Body);
 	AScrapAudio::Play(this, "Hurt");
 	P->AddShake(0.35f + 0.5f * FMath::Min(1.f, Taken / Run->GetMaxHP() * 3.f));
 	Swarm->Pop(Above, FString::Printf(TEXT("-%d"), FMath::RoundToInt(Taken)), FLinearColor(1.f, 0.15f, 0.1f), 1.4f);
 	Swarm->Burst(Body + (From - Body).GetSafeNormal2D() * 34.f, FLinearColor(1.f, 0.4f, 0.05f), 8, 400.f, 2.5f); // where it was hit
-	const float Thorns = Run->GetStat(EScrapStat::Thorns);
-	if (AttackerUid && Thorns > 0.f) Swarm->QueueThorns(AttackerUid, Thorns * Run->GetDamageMultiplier());
 
 	if (Result == EScrapHitResult::Revived)
 	{
 		AScrapAudio::Play(this, "Revive");
 		Swarm->Shockwave(Body, 420.f, FLinearColor(0.2f, 1.f, 0.35f));
-		Swarm->Pop(Above + FVector(0, 0, 40), TEXT("BACKUP BATTERY!"), FLinearColor(0.3f, 1.f, 0.4f), 1.8f);
+		Swarm->Pop(Above + FVector(0, 0, 40), TEXT("EXTRA LIFE USED!"), FLinearColor(0.3f, 1.f, 0.4f), 1.8f);
 		Swarm->Burst(Body, FLinearColor(0.3f, 1.f, 0.4f), 24, 600.f, 3.f);
 	}
 	else if (Result == EScrapHitResult::Killed)
@@ -868,7 +879,7 @@ void AScrapGameMode::Tick(float Dt)
 				DataCenterIn = UScrapBalance::Get().DataCenterEndlessSeconds / (1.f + Run->GetPerk(EScrapPerk::DataCenters) / 100.f) * FMath::FRandRange(0.8f, 1.2f);
 				SpawnDataCenter();
 			}
-			if ((BoxIn -= Dt) <= 0.f)
+			if (!Run->bNoPauses && (BoxIn -= Dt) <= 0.f)
 			{
 				BoxIn = UScrapBalance::Get().EnemyBoxEndlessSeconds / (1.f + Run->GetPerk(EScrapPerk::Boxes) / 100.f) * FMath::FRandRange(0.8f, 1.2f);
 				BoxesDue = 1;

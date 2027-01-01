@@ -13,6 +13,13 @@ namespace
 {
 	constexpr EAutomationTestFlags ScrapFlags = EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter;
 
+	/** What the settings say a clanker starts with, so that these checks still hold after a change in balance. */
+	float StartsWith(const UScrapRun* Run, EScrapStat Stat)
+	{
+		for (const FScrapStatMod& M : Run->GetCharacter().Mods) if (M.Stat == Stat) return M.Amount;
+		return 0.f;
+	}
+
 	UScrapRun* NewRun(int32 Seed = 1)
 	{
 		UScrapRun* Run = NewObject<UScrapRun>();
@@ -25,6 +32,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapBalanceTest, "Scrapheart.Balance.DataIsVa
 bool FScrapBalanceTest::RunTest(const FString&)
 {
 	for (const FString& Problem : UScrapBalance::Get().Validate()) AddError(Problem);
+	TestTrue("The game knows its version", UScrapBalance::GetVersion().Contains(TEXT(".")));
+	UScrapSave* Fresh = NewObject<UScrapSave>();
+	Fresh->bStartFirstPerson = true;
+	Fresh->ResetSettings();
+	TestFalse("Overhead is the normal view", Fresh->bStartFirstPerson);
 	return true;
 }
 
@@ -36,7 +48,10 @@ bool FScrapDamageTest::RunTest(const FString&)
 	TestEqual("Starts at full HP", Run->HP, Max);
 	TestEqual("First hit hurts", Run->TakeHit(3.f, 0.f), EScrapHitResult::Hurt);
 	TestEqual("HP drops by the damage", Run->HP, Max - 3.f);
-	TestEqual("Second hit inside the grace window is ignored", Run->TakeHit(3.f, 0.1f), EScrapHitResult::Ignored);
+	TestEqual("Another hit at the same moment hurts too", Run->TakeHit(3.f, 0.f), EScrapHitResult::Hurt);
+	TestEqual("Both take HP", Run->HP, Max - 6.f);
+	Run->GiveGrace(0.f, 1.f);
+	TestEqual("Only the grace after a level up in endless stops hits", Run->TakeHit(3.f, 0.5f), EScrapHitResult::Ignored);
 	TestEqual("A huge hit kills", Run->TakeHit(9999.f, 5.f), EScrapHitResult::Killed);
 	TestEqual("HP stops at zero", Run->HP, 0.f);
 	Run->Heal(10.f);
@@ -68,7 +83,7 @@ bool FScrapShopTest::RunTest(const FString&)
 	TestTrue("Rerolls get dearer", Run->GetRerollCost() > FirstCost);
 
 	// Buy everything over many shops and check each purchase does what the card says.
-	int32 Weapons = 0, Upgrades = 0, Items = 0;
+	int32 Weapons = 0, Items = 0;
 	for (int32 Pass = 0; Pass < 60; ++Pass)
 	{
 		Run->OpenShop(1 + Pass % 20);
@@ -81,7 +96,7 @@ bool FScrapShopTest::RunTest(const FString&)
 			TArray<float> Expected;
 			for (int32 S = 0; S < static_cast<int32>(EScrapStat::Count); ++S) Expected.Add(Run->GetOwnStat(static_cast<EScrapStat>(S)));
 			if (const FScrapItemDef* Def = B.FindItem(Offer.Id))
-				for (const FScrapStatMod& M : Def->Mods) Expected[static_cast<int32>(M.Stat)] += FMath::RoundToFloat(M.Amount * UScrapRun::UpgradeScale(*Def, Offer.Tier));
+				for (const FScrapStatMod& M : Def->Mods) Expected[static_cast<int32>(M.Stat)] += M.Amount;
 
 			const EScrapBuyResult Result = Run->TryBuy(i);
 			if (Offer.Kind == EScrapOfferKind::Weapon && Guns >= Run->GetMaxWeapons())
@@ -100,13 +115,11 @@ bool FScrapShopTest::RunTest(const FString&)
 			TestEqual("Cannot buy the same card twice", Run->TryBuy(i), EScrapBuyResult::Unavailable);
 			for (int32 S = 0; S < Expected.Num(); ++S) TestEqual("Stats change as described", Run->GetOwnStat(static_cast<EScrapStat>(S)), Expected[S], 0.01f);
 			Weapons += Offer.Kind == EScrapOfferKind::Weapon;
-			Upgrades += Offer.Kind == EScrapOfferKind::Upgrade;
 			Items += Offer.Kind == EScrapOfferKind::Item;
 		}
 	}
 	for (const FScrapItemDef& I : B.Items) TestTrue("Item limits hold", I.MaxOwned == 0 || Run->Items.FindRef(I.Id) <= I.MaxOwned);
 	TestTrue("Shop sells weapons", Weapons > 0);
-	TestTrue("Shop sells upgrades", Upgrades > 0);
 	TestTrue("Shop sells items", Items > 0);
 
 	while (Run->Weapons.Num() > 1) TestTrue("Extra weapons can be sold", Run->SellWeapon(0));
@@ -136,6 +149,18 @@ bool FScrapCombineTest::RunTest(const FString&)
 	const float Plain = Run->GetTierChance(3);
 	Run->AddStat(EScrapStat::Luck, 50.f);
 	TestTrue("Luck improves tiers", Run->GetTierChance(3) > Plain);
+	{
+		// Weapons have better odds than items, and hardly any of the last ones are tier I.
+		UScrapRun* Late = NewRun(4);
+		int32 Guns = 0, Low = 0;
+		for (int32 i = 0; i < 1500; ++i)
+		{
+			Late->OpenShop(18 + i % 2);
+			for (const FScrapOffer& O : Late->Offers) if (O.Kind == EScrapOfferKind::Weapon) { ++Guns; Low += O.Tier == 1; }
+		}
+		TestTrue(FString::Printf(TEXT("Tier I weapons are rare in the last shops (%d of %d)"), Low, Guns), Guns > 500 && Low < Guns / 10);
+		for (int32 T = 2; T <= UScrapRun::MaxTier; ++T) TestTrue("And better tiers keep getting likelier", Late->GetTierChance(T, true) > Late->GetTierChance(T));
+	}
 
 	Run->ToggleLock(2);
 	const FName Kept = Run->Offers[2].Id;
@@ -157,15 +182,41 @@ bool FScrapCharacterTest::RunTest(const FString&)
 		else TestEqual("Starts with their weapon", Run->Weapons[0].Id, C.StartingWeapon);
 		TestEqual("Starts with their bolts", Run->Bolts, C.StartingBolts);
 		TestTrue("Starts healthy", Run->HP == Run->GetMaxHP() && Run->HP >= 8.f);
-		for (const FScrapStatMod& M : C.Mods) TestEqual("Has their stats", Run->GetOwnStat(M.Stat), M.Amount + (M.Stat == EScrapStat::MaxHP ? B.BaseMaxHP : M.Stat == EScrapStat::Harvest ? B.BaseHarvest : 0.f));
+		// The items they start with have stats of their own.
+		auto FromItems = [&](EScrapStat Stat) { float Sum = 0.f; for (const TPair<FName, int32>& I : Run->Items) for (const FScrapStatMod& X : B.FindItem(I.Key)->Mods) if (X.Stat == Stat) Sum += X.Amount * I.Value; return Sum; };
+		for (const FScrapStatMod& M : C.Mods) TestEqual("Has their stats", Run->GetOwnStat(M.Stat), FromItems(M.Stat) + M.Amount + (M.Stat == EScrapStat::MaxHP ? B.BaseMaxHP : M.Stat == EScrapStat::Harvest ? B.BaseHarvest : 0.f));
 	}
 	Run->StartRun(1, "Nobody");
 	TestEqual("An unknown character falls back to the first", Run->CharacterId, B.Characters[0].Id);
 
+	for (const FScrapItemDef& I : UScrapBalance::Get().Items) if (I.GivesLife()) TestTrue("The card says that it works once", UScrapRun::DescribeItem(I).Contains(TEXT("once a run")));
 	Run->AddStat(EScrapStat::ExtraLives, 1.f);
 	TestEqual("A backup battery saves you", Run->TakeHit(9999.f, 1.f), EScrapHitResult::Revived);
-	TestTrue("You come back with half health", Run->HP >= Run->GetMaxHP() * 0.5f);
-	TestEqual("It only works once", Run->TakeHit(9999.f, 10.f), EScrapHitResult::Killed);
+	TestTrue("You come back with full health and one life less", Run->HP == Run->GetMaxHP() && Run->GetStat(EScrapStat::ExtraLives) == 0.f);
+	TestEqual("Nothing hurts for a second", Run->TakeHit(9999.f, 1.9f), EScrapHitResult::Ignored);
+	TestEqual("It only works once, and the second ends", Run->TakeHit(9999.f, 2.1f), EScrapHitResult::Killed);
+	Run->StartRun(1);
+	const int32 Gifts = Run->ItemOrder.Num();
+	for (const TCHAR* Id : { TEXT("OldBlanket"), TEXT("MarchingBoots"), TEXT("OldBlanket") }) { FScrapOffer O; O.Id = Id; Run->Grant(O); }
+	TestTrue("Another copy moves an item to the newest end of the list", Run->ItemOrder.Num() == Gifts + 2 && Run->ItemOrder.Last() == "OldBlanket" && Run->Items.FindRef("OldBlanket") == 2);
+	Run->StartRun(1);
+	TestEqual("A new run starts with a new list", Run->ItemOrder.Num(), Gifts);
+	for (const TCHAR* First : { TEXT("BackupBattery"), TEXT("PhoenixFeather") })
+	{
+		Run->StartRun(1);
+		Run->MapId = "Hellforge"; // sells both
+		int32 Lives[2] = {};
+		for (int32 Owned = 0; Owned < 2; ++Owned)
+		{
+			if (Owned) { FScrapOffer Life; Life.Id = First; Run->Grant(Life); }
+			for (int32 Shop = 0; Shop < 3000; ++Shop)
+			{
+				Run->OpenShop(19);
+				for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id)) Lives[Owned] += I->GivesLife();
+			}
+		}
+		TestTrue(FString::Printf(TEXT("Extra lives are sold until you own one (%d, then %d)"), Lives[0], Lives[1]), Lives[0] > 0 && Lives[1] == 0);
+	}
 
 	Run->StartRun(1);
 	Run->AddStat(EScrapStat::Salvage, 7.f);
@@ -180,12 +231,23 @@ bool FScrapCharacterTest::RunTest(const FString&)
 	TestTrue("Which counts as its max", Run->IsCapped(EScrapStat::Harvest));
 	TestTrue("And more of it is a waste", Run->CapWarning({ { EScrapStat::Harvest, 5.f } }).Contains(TEXT("is at its max")));
 	TestTrue("But not less of it", Run->CapWarning({ { EScrapStat::Harvest, -5.f } }).IsEmpty());
-	Run->AddStat(EScrapStat::Dodge, B.MaxDodge - 5.f - Run->GetStat(EScrapStat::Dodge));
+	TestTrue("Zipper can dodge more than the others", NewRun()->GetMaxDodge() == B.MaxDodge && B.Characters.ContainsByPredicate([&B](const FScrapCharacterDef& C) { return C.Id == "Zipper" && C.MaxDodge > B.MaxDodge; }));
+	Run->AddStat(EScrapStat::Dodge, Run->GetMaxDodge() - 5.f - Run->GetStat(EScrapStat::Dodge));
 	TestTrue("Below the max nothing is wasted", Run->CapWarning({ { EScrapStat::Dodge, 5.f } }).IsEmpty() && !Run->IsCapped(EScrapStat::Dodge));
+	// However much dodge is stacked, this is how often it works.
+	for (const TCHAR* Who : { TEXT("Pip"), TEXT("Zipper") })
+	{
+		UScrapRun* Fast = NewObject<UScrapRun>();
+		Fast->StartRun(77, Who);
+		Fast->AddStat(EScrapStat::Dodge, 400.f);
+		int32 Dodged = 0;
+		for (int32 i = 0; i < 4000; ++i) { Fast->HP = Fast->GetMaxHP(); Dodged += Fast->TakeHit(1.f, static_cast<float>(i)) == EScrapHitResult::Dodged; }
+		TestEqual(FString::Printf(TEXT("%s dodges no more often than the max"), Who), Dodged / 40.f, Fast->GetMaxDodge(), 3.f);
+	}
 	TestTrue("Going over it wastes a part", Run->CapWarning({ { EScrapStat::Dodge, 9.f } }).Contains(TEXT("Only +5%")));
 	Run->AddStat(EScrapStat::EnemyDamage, -200.f);
 	TestTrue("Enemy damage is capped from below", Run->IsCapped(EScrapStat::EnemyDamage) && !Run->CapWarning({ { EScrapStat::EnemyDamage, -5.f } }).IsEmpty());
-	TestTrue("Damage has no max", !UScrapRun::GetStatCap(EScrapStat::Damage).IsSet());
+	TestTrue("Damage has no max", !Run->GetStatCap(EScrapStat::Damage).IsSet());
 	Run->AddStat(EScrapStat::Harvest, -900.f);
 	TestEqual("Or less than nothing", Run->GetHarvestPart(), 0.f);
 
@@ -233,6 +295,12 @@ bool FScrapSpecialTest::RunTest(const FString&)
 		Run->Special = S.Id;
 		Run->BeginRound(5);
 		const float Speed = Run->GetMoveSpeed(), Wait = Run->GetCooldownMultiplier();
+		TestFalse("All the damage in the world does not charge it at once", Run->ChargeSpecial(1e9f) || Run->UseSpecial());
+		Run->TickSpecial(Run->GetChargeSeconds() * 0.5f);
+		Run->ChargeSpecial(1e9f);
+		TestEqual("Half the time is half the charge at most", Run->GetChargePart(), 0.5f, 0.01f);
+		Run->BeginRound(5);
+		Run->TickSpecial(Run->GetChargeSeconds());
 		TestFalse("Not ready too early", Run->ChargeSpecial(Run->GetChargeNeeded() * 0.5f) || Run->UseSpecial());
 		TestTrue("Damage charges it", Run->ChargeSpecial(Run->GetChargeNeeded() * 0.6f));
 		TestTrue("It can be used", Run->UseSpecial());
@@ -240,8 +308,17 @@ bool FScrapSpecialTest::RunTest(const FString&)
 		TestEqual("Speed special", Run->GetMoveSpeed() > Speed, S.Kind == EScrapSpecial::Speed);
 		TestEqual("Overclock special", Run->GetCooldownMultiplier() < Wait, S.Kind == EScrapSpecial::Overclock);
 		TestEqual("Shield special", Run->TakeHit(1.f, 50.f) == EScrapHitResult::Ignored, S.Kind == EScrapSpecial::Shield);
-		Run->TickSpecial(S.Duration + 1.f);
+		if (S.Duration > 0.f)
+		{
+			Run->TickSpecial(S.Duration * 0.5f);
+			Run->ChargeSpecial(1e9f);
+			TestEqual("It does not charge while it is working", Run->GetChargePart(), 0.f);
+			Run->TickSpecial(S.Duration);
+			Run->ChargeSpecial(1e9f);
+			TestEqual("The clock starts once it is over", Run->GetChargePart(), 0.f);
+		}
 		TestTrue("It wears off", Run->GetMoveSpeed() == Speed && Run->GetCooldownMultiplier() == Wait && Run->TakeHit(1.f, 60.f) != EScrapHitResult::Ignored);
+		Run->TickSpecial(Run->GetChargeSeconds());
 		Run->ChargeSpecial(1e9f);
 		Run->BeginRound(6);
 		TestEqual("Each round starts empty", Run->GetChargePart(), 0.f);
@@ -265,6 +342,8 @@ bool FScrapLuckyTest::RunTest(const FString&)
 		const EScrapStat Stat = static_cast<EScrapStat>(i);
 		const FString Name = UScrapRun::StatName(Stat);
 		const TArray<FScrapItemDef> Lucky = B.Items.FilterByPredicate([Stat](const FScrapItemDef& I) { return I.IsLucky() && I.LuckStat == Stat; });
+		if (Stat == EScrapStat::ExtraLives) { TestEqual("Nothing makes extra lives easier to find", Lucky.Num(), 0); continue; }
+		if (Stat == EScrapStat::Volatile) { TestEqual("Exploding enemies stay a rare sight", Lucky.Num(), 0); continue; }
 		if (!TestEqual(TEXT("One lucky item for ") + Name, Lucky.Num(), 1)) continue;
 
 		// Compare many shops with and without it.
@@ -272,7 +351,7 @@ bool FScrapLuckyTest::RunTest(const FString&)
 		for (int32 With = 0; With < 2; ++With)
 		{
 			UScrapRun* Run = NewRun(100 + i);
-			if (With) for (int32 n = 0; n < 3; ++n) { FScrapOffer O; O.Kind = EScrapOfferKind::Item; O.Id = Lucky[0].Id; Run->Grant(O); }
+			if (With) for (int32 n = 0; n < 2; ++n) { FScrapOffer O; O.Kind = EScrapOfferKind::Item; O.Id = Lucky[0].Id; Run->Grant(O); }
 			for (int32 Shop = 0; Shop < 3000; ++Shop)
 			{
 				Run->OpenShop(12);
@@ -280,7 +359,7 @@ bool FScrapLuckyTest::RunTest(const FString&)
 			}
 		}
 		TestTrue(FString::Printf(TEXT("%s turns up more often (%d, then %d)"), *Name, Found[0], Found[1]), Found[0] > 0 && Found[1] > Found[0] * 1.15f);
-		AddInfo(FString::Printf(TEXT("%s: %d, then %d with three %s"), *Name, Found[0], Found[1], *Lucky[0].DisplayName));
+		AddInfo(FString::Printf(TEXT("%s: %d, then %d with two %s"), *Name, Found[0], Found[1], *Lucky[0].DisplayName));
 	}
 
 	// The cheat that gives things never runs out of room.
@@ -308,6 +387,15 @@ bool FScrapLevelTest::RunTest(const FString&)
 	const int32 First = FMath::CeilToInt(Run->GetXPNeeded());
 	for (int32 i = 1; i < First; ++i) TestFalse("Not yet", Run->AddKill(false));
 	TestTrue("The last kill levels up", Run->AddKill(false));
+	{
+		UScrapRun* Over = NewObject<UScrapRun>();
+		Over->StartRun(5, UScrapBalance::Get().Characters[0].Id);
+		Over->bNoPauses = true;
+		for (int32 i = 0; i < First * 2; ++i) Over->AddKill(false);
+		TestTrue("No level ups in endless after a win", Over->Level == 0 && Over->PendingLevels == 0 && Over->Kills == First * 2);
+		Over->StartRun(5, UScrapBalance::Get().Characters[0].Id);
+		TestFalse("A new run has them again", Over->bNoPauses);
+	}
 	TestTrue("One level waits", Run->Level == 1 && Run->PendingLevels == 1 && Run->GetXPNeeded() > First);
 	for (int32 i = 0; i < 60; ++i)
 	{
@@ -447,7 +535,7 @@ bool FScrapSetTest::RunTest(const FString&)
 	for (int32 i = 0; i < 300; ++i)
 	{
 		Run->OpenShop(1 + i % 19);
-		for (const FScrapOffer& O : Run->Offers) if (O.Kind == EScrapOfferKind::Weapon) TestTrue("Only hand weapons for a brawler", B.FindWeapon(O.Id)->IsMelee());
+		for (const FScrapOffer& O : Run->Offers) if (O.Kind == EScrapOfferKind::Weapon) TestTrue("Only hand weapons for a brawler", B.FindWeapon(O.Id)->IsHand());
 	}
 	return true;
 }
@@ -457,10 +545,12 @@ bool FScrapSoldierTest::RunTest(const FString&)
 {
 	UScrapRun* Run = NewObject<UScrapRun>();
 	Run->StartRun(1, "Soldier");
-	TestEqual("80% more damage", Run->GetStat(EScrapStat::Damage), 80.f);
-	TestEqual("60% more attack speed", Run->GetStat(EScrapStat::AttackSpeed), 60.f);
+	TestTrue("Hits much harder than others", Run->GetStat(EScrapStat::Damage) >= 60.f && Run->GetStat(EScrapStat::Damage) == StartsWith(Run, EScrapStat::Damage));
+	TestTrue("And much faster", Run->GetStat(EScrapStat::AttackSpeed) >= 50.f && Run->GetStat(EScrapStat::AttackSpeed) == StartsWith(Run, EScrapStat::AttackSpeed));
 	TestEqual("10% more speed", Run->GetStat(EScrapStat::Speed), 10.f);
-	TestEqual("Three times the pickup range", Run->GetPickupRadius(), UScrapBalance::Get().PickupRadius * 3.f, 0.1f);
+	TestEqual("40% more pickup range", Run->GetPickupRadius(), UScrapBalance::Get().PickupRadius * 1.4f, 0.1f);
+	Run->AddStat(EScrapStat::Magnet, 60.f);
+	TestTrue("Which stops at 100%, when every bolt comes by itself", Run->IsCapped(EScrapStat::Magnet));
 	TestFalse("Cannot attack on the move", Run->CanAttack());
 	Run->bStandingStill = true;
 	TestTrue("Attacks when standing still", Run->CanAttack());
@@ -477,9 +567,10 @@ bool FScrapChungusTest::RunTest(const FString&)
 	const UScrapBalance& B = UScrapBalance::Get();
 	UScrapRun* Run = NewObject<UScrapRun>();
 	Run->StartRun(1, "Chungus");
-	TestEqual("20 more HP", Run->GetMaxHP(), B.BaseMaxHP + 20.f);
-	TestEqual("15 regen, not scaled", Run->GetStat(EScrapStat::Regen), 15.f);
-	TestEqual("10 armor", Run->GetStat(EScrapStat::Armor), 10.f);
+	const float Regen = StartsWith(Run, EScrapStat::Regen);
+	TestEqual("More HP", Run->GetMaxHP(), B.BaseMaxHP + StartsWith(Run, EScrapStat::MaxHP));
+	TestTrue("Regen, not scaled", Regen >= 8.f && Run->GetStat(EScrapStat::Regen) == Regen);
+	TestEqual("Armor", Run->GetStat(EScrapStat::Armor), StartsWith(Run, EScrapStat::Armor));
 	TestEqual("Explodes for 50", Run->GetHurtBlast(), 50.f, 0.01f);
 	Run->AddStat(EScrapStat::Damage, 20.f);
 	TestEqual("And 5 more for each 1% Damage", Run->GetHurtBlast(), 150.f, 0.01f);
@@ -492,11 +583,10 @@ bool FScrapChungusTest::RunTest(const FString&)
 		// He can be hurt without exploding, but never waits long.
 		UScrapRun* Hurt = NewObject<UScrapRun>();
 		Hurt->StartRun(3, "Chungus");
-		const float Wait = Hurt->GetCharacter().HurtBlastSeconds, Safe = B.InvulnerableSeconds + 0.01f;
-		TestTrue("The wait is longer than the time he cannot be hurt", Wait > Safe);
+		const float Wait = Hurt->GetCharacter().HurtBlastSeconds, Soon = Wait * 0.5f;
 		TestTrue("The first hit sets him off", Hurt->TakeHit(5.f, 10.f) == EScrapHitResult::Hurt && Hurt->TakeHurtBlast(10.f));
 		const float Before = Hurt->HP;
-		TestTrue("The next one only hurts", Hurt->TakeHit(5.f, 10.f + Safe) == EScrapHitResult::Hurt && Hurt->HP < Before && !Hurt->TakeHurtBlast(10.f + Safe));
+		TestTrue("The next one only hurts", Hurt->TakeHit(5.f, 10.f + Soon) == EScrapHitResult::Hurt && Hurt->HP < Before && !Hurt->TakeHurtBlast(10.f + Soon));
 		TestTrue("Then he is ready again", Hurt->TakeHurtBlast(10.f + Wait + 0.01f));
 	}
 	Run->AddStat(EScrapStat::Explosive, -50.f);
@@ -510,7 +600,8 @@ bool FScrapChungusTest::RunTest(const FString&)
 		UScrapRun* Shopper = NewObject<UScrapRun>();
 		Shopper->StartRun(5, "Chungus");
 		TestTrue("Range, pierce and attack speed do nothing for him", Shopper->IsWasted(EScrapStat::AttackSpeed) && Shopper->IsWasted(EScrapStat::Range) && Shopper->IsWasted(EScrapStat::Pierce) && !Shopper->IsWasted(EScrapStat::Damage));
-		TestTrue("So an item with only range is wasted", Shopper->IsWasted(*B.FindItem("UpRange")) && !Shopper->IsWasted(*B.FindItem("UpDamage")) && !Shopper->IsWasted(*B.FindItem("PocketTurret")));
+		TestTrue("So do Melee and Ranged Damage, as he holds nothing", Shopper->IsWasted(EScrapStat::Melee) && Shopper->IsWasted(EScrapStat::Ranged) && !Shopper->IsWasted(EScrapStat::Fire) && !Shopper->IsWasted(EScrapStat::Engineering));
+		TestTrue("So an item with only range is wasted", Shopper->IsWasted(*B.FindItem("UpRange")) && Shopper->IsWasted(*B.FindItem("UpDamage")) && !Shopper->IsWasted(*B.FindItem("PocketTurret")));
 		bool bWaste = false;
 		for (int32 i = 0; i < 200; ++i)
 		{
@@ -527,17 +618,17 @@ bool FScrapChungusTest::RunTest(const FString&)
 	FScrapOffer Boots;
 	Boots.Id = "MarchingBoots"; // +2 regen
 	Run->Grant(Boots);
-	TestEqual("+2 regen from an item becomes +3", Run->GetStat(EScrapStat::Regen), 18.f);
-	TestTrue("And the card says so", UScrapRun::DescribeItem(*B.FindItem("MarchingBoots"), 1, Run->GetCharacter().RegenScale).Contains(TEXT("+3 HP per 10 sec")));
+	TestEqual("+2 regen from an item becomes +3", Run->GetStat(EScrapStat::Regen), Regen + 3.f);
+	TestTrue("And the card says so", UScrapRun::DescribeItem(*B.FindItem("MarchingBoots"), Run->GetCharacter().RegenScale).Contains(TEXT("+3 HP Regen")));
 	Run->PendingLevels = 1;
 	Run->LevelChoices.Reset();
 	FScrapLevelChoice Choice;
 	Choice.Mod.Stat = EScrapStat::Regen; Choice.Mod.Amount = 2.f;
 	Run->LevelChoices.Add(Choice);
 	Run->PickLevelChoice(0);
-	TestEqual("So does +2 from a level up", Run->GetStat(EScrapStat::Regen), 21.f);
+	TestEqual("So does +2 from a level up", Run->GetStat(EScrapStat::Regen), Regen + 6.f);
 	Run->AddStat(EScrapStat::Regen, -2.f);
-	TestEqual("Losses are not made worse", Run->GetStat(EScrapStat::Regen), 19.f);
+	TestEqual("Losses are not made worse", Run->GetStat(EScrapStat::Regen), Regen + 4.f);
 	for (int32 i = 0; i < 300; ++i)
 	{
 		Run->OpenShop(1 + i % 19);
@@ -632,6 +723,24 @@ bool FScrapPerkTest::RunTest(const FString&)
 			Free->Bolts = 0;
 			TestTrue("Loyalty Card: one free reroll every round, then they cost again", Free->GetRerollCost() == 0 && Free->TryReroll() && Free->GetRerollCost() > 0 && !Free->TryReroll());
 		}
+		TestTrue("Takes a second Loyalty Card", Free->Grant(Card) == EScrapBuyResult::Bought);
+		Free->OpenShop(4);
+		Free->Bolts = 0;
+		TestEqual("Two cards give two free rerolls", Free->GetFreeRerolls(), 2);
+		TestTrue("Both work, and then they cost again", Free->TryReroll() && Free->TryReroll() && Free->GetRerollCost() > 0 && !Free->TryReroll());
+	}
+	{
+		// A coupon makes what is already on the shelf cheaper too, locked or not.
+		UScrapRun* Saver = NewRun(9);
+		Saver->OpenShop(10);
+		Saver->Offers.Reset();
+		FScrapOffer Coupon; Coupon.Id = "CrumpledCoupon"; Coupon.Price = 18;
+		FScrapOffer Dear; Dear.Id = "TinSoldier"; Dear.FullPrice = 200.f; Dear.Price = 200; Dear.bLocked = true;
+		Saver->Offers = { Coupon, Dear };
+		Saver->Bolts = 100;
+		const float Off = UScrapBalance::Get().FindItem("CrumpledCoupon")->PerkAmount;
+		TestTrue("Buys the coupon at the price shown", Saver->TryBuy(0) == EScrapBuyResult::Bought && Saver->Bolts == 82);
+		TestEqual("The shelf is cheaper right away", Saver->Offers[1].Price, FMath::RoundToInt(200.f * (1.f - Off / 100.f)));
 	}
 
 	Run->StartRun(1);
@@ -784,7 +893,7 @@ bool FScrapChickenTest::RunTest(const FString&)
 	for (int32 i = 0; i < 1500; ++i)
 	{
 		Run->OpenShop(12);
-		for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id); I && !I->bUpgrade) { ++Cards; Upgrades += I->bNeedsChicken; Chickens += I->Perk == EScrapPerk::Chicken; }
+		for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id); I) { ++Cards; Upgrades += I->bNeedsChicken; Chickens += I->Perk == EScrapPerk::Chicken; }
 	}
 	TestEqual("No chicken upgrades without a chicken", Upgrades, 0);
 	TestTrue("A chicken can turn up, but rarely", Chickens > 0 && Chickens < Cards / 40);
@@ -793,7 +902,7 @@ bool FScrapChickenTest::RunTest(const FString&)
 	for (int32 i = 0; i < 1500; ++i)
 	{
 		Run->OpenShop(12);
-		for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id); I && !I->bUpgrade) { ++CooperAll; CooperCards += I->bNeedsChicken; }
+		for (const FScrapOffer& O : Run->Offers) if (const FScrapItemDef* I = B.FindItem(O.Id); I) { ++CooperAll; CooperCards += I->bNeedsChicken; }
 	}
 	TestTrue("Cooper sees plenty of chicken upgrades", CooperCards > CooperAll / 10);
 
@@ -826,6 +935,17 @@ bool FScrapChickenTest::RunTest(const FString&)
 	const float Max = Run->GetMaxHP(), Trophy = Give(Run, EScrapPerk::KillHP);
 	for (int32 i = 0; i < B.KillsPerHP * 2; ++i) Run->AddKill(false);
 	TestEqual("Kills build Max HP", Run->GetMaxHP(), Max + 2.f * Trophy);
+
+	Run->EarnBolts(50);
+	Run->BeginRound(4);
+	const float Health = Run->GetMaxHP(), XP = Run->XP;
+	const int32 Bolts = Run->Bolts, Level = Run->Level, Waiting = Run->PendingLevels;
+	Run->EarnBolts(120);
+	for (int32 i = 0; i < 500; ++i) Run->AddKill(true);
+	TestTrue("A round brings in bolts, levels and health", Run->Bolts > Bolts && Run->Level > Level && Run->GetMaxHP() > Health);
+	Run->UndoRound();
+	TestTrue("Playing it again takes the bolts and levels back", Run->Bolts == Bolts && Run->Level == Level && Run->PendingLevels == Waiting && Run->XP == XP);
+	TestEqual("And the health from kills", Run->GetMaxHP(), Health, 0.01f);
 	return true;
 }
 
@@ -861,10 +981,36 @@ bool FScrapEnemyDamageTest::RunTest(const FString&)
 	TestEqual("Sievert hits harder in a crowd", Run->GetDamageMultiplier(), Alone + 0.05f * Run->GetPerk(EScrapPerk::Crowd), 0.001f);
 	Run->Nearby = 50;
 	TestEqual("The crowd counts up to a limit", Run->GetDamageMultiplier(), Alone + 0.01f * UScrapRun::MostNearby * Run->GetPerk(EScrapPerk::Crowd), 0.001f);
+	{
+		UScrapRun* Still = NewRun(22);
+		Still->StartRun(22, "Soldier");
+		for (const FScrapItemDef& I : B.Items) if (I.Perk == EScrapPerk::Momentum) TestTrue("Soldier is never offered " + I.DisplayName, Still->IsWasted(I));
+		TestFalse("But damage while standing still suits him", Still->IsWasted(*B.FindItem("ParkingBrake")));
+		Still->StartRun(22, "Pip");
+		TestFalse("Pip can use Roller Bearings", Still->IsWasted(*B.FindItem("RollerBearings")));
+	}
+	{
+		// Sievert glows already, so nothing offers him more of it. Someone else on the same map does see it.
+		auto SeesGlow = [this](const char* Who)
+		{
+			UScrapRun* Shopper = NewRun(21);
+			Shopper->StartRun(21, Who);
+			Shopper->MapId = "Reactor";
+			for (int32 i = 0; i < 600; ++i)
+			{
+				Shopper->OpenShop(1 + i % 20);
+				if (Shopper->Offers.ContainsByPredicate([](const FScrapOffer& O) { return O.Id == "GlowStickDiet"; })) return true;
+			}
+			return false;
+		};
+		TestFalse("Sievert is never offered the Glow Stick Diet", SeesGlow("Sievert"));
+		TestTrue("Pip is", SeesGlow("Pip"));
+	}
 	Run->StartRun(1, "Leo");
 	TestTrue("Leo is here", Run->CharacterId == "Leo");
 	TestEqual("Enemies hit Leo 25% softer", Hit(Run), 75);
-	TestEqual("Leo deals 42% less damage", Run->GetDamageMultiplier(), 0.58f, 0.001f);
+	TestTrue("Leo deals less damage", Run->GetDamageMultiplier() < 0.9f);
+	TestEqual("As much less as the card says", Run->GetDamageMultiplier(), 1.f + StartsWith(Run, EScrapStat::Damage) / 100.f, 0.001f);
 
 	Run->StartRun(1);
 	Run->AddStat(EScrapStat::EnemyDamage, -500.f);
@@ -887,12 +1033,12 @@ bool FScrapBuildTest::RunTest(const FString&)
 
 	// Counting weapons: it follows what is held, also when a weapon is sold.
 	Run->Weapons = { { "BigWrench", 1 }, { "Cleaver", 1 }, { "RivetGun", 1 } };
-	float Before = Run->GetStat(EScrapStat::Damage);
+	float Before = Run->GetStat(EScrapStat::Melee);
 	Give(Run, "Whetstone");
 	const float Each = B.FindItem("Whetstone")->ForMods[0].Amount;
-	TestEqual("Two hand weapons count twice", Run->GetStat(EScrapStat::Damage) - Before, Each * 2.f);
+	TestEqual("Two hand weapons count twice", Run->GetStat(EScrapStat::Melee) - Before, Each * 2.f);
 	Run->SellWeapon(1);
-	TestEqual("Selling one takes its bonus away", Run->GetStat(EScrapStat::Damage) - Before, Each);
+	TestEqual("Selling one takes its bonus away", Run->GetStat(EScrapStat::Melee) - Before, Each);
 
 	// One stat from another: it grows as that stat grows, and never goes below nothing.
 	Run->StartRun(1);
@@ -903,10 +1049,113 @@ bool FScrapBuildTest::RunTest(const FString&)
 	TestEqual("Armor becomes damage", Run->GetStat(EScrapStat::Damage) - Before, FMath::FloorToFloat(6.f / Ram.FromPer) * Ram.FromMods[0].Amount);
 	Run->AddStat(EScrapStat::Armor, -20.f);
 	TestEqual("Bad armor takes nothing", Run->GetStat(EScrapStat::Damage), Before);
+	{
+		// There is a limit, and every card shows what a link would change before you buy.
+		UScrapRun* Link = NewRun(6);
+		Link->AddStat(EScrapStat::Armor, 500.f);
+		const float Was = Link->GetStat(EScrapStat::Damage);
+		const TArray<FScrapStatMod> Own = Link->GetLinked(Ram.Mods, &Ram);
+		Give(Link, "RammingSpeed");
+		TestEqual("A link has a limit", Link->GetStat(EScrapStat::Damage) - Was, Ram.FromMost * Ram.FromMods[0].Amount);
+		TestTrue("Its own card shows the amount", Own.Num() == 1 && Own[0].Stat == EScrapStat::Damage && Own[0].Amount == Link->GetStat(EScrapStat::Damage) - Was);
+		TestTrue("At the limit more armor changes nothing", Link->GetLinked({ { EScrapStat::Armor, 5.f } }).IsEmpty());
+		Link->AddStat(EScrapStat::Armor, 5.f - Link->GetStat(EScrapStat::Armor));
+		const TArray<FScrapStatMod> More = Link->GetLinked({ { EScrapStat::Armor, 3.f } });
+		const float Now = Link->GetStat(EScrapStat::Damage);
+		Link->AddStat(EScrapStat::Armor, 3.f);
+		TestTrue("Below it the card shows exactly what you get", More.Num() == 1 && More[0].Amount == Link->GetStat(EScrapStat::Damage) - Now && More[0].Amount > 0.f);
+		int32 Links = 0;
+		for (const FScrapItemDef& I : B.Items) if (!I.FromMods.IsEmpty()) { ++Links; TestTrue(I.DisplayName + TEXT(" has a limit and says so"), I.FromMost > 0 && UScrapRun::DescribeItem(I).Contains(TEXT("at most"))); }
+		TestTrue("All of them are checked", Links >= 8);
+	}
 
 	int32 Builds = 0;
+	{
+		UScrapRun* Holder = NewRun(3);
+		Holder->Weapons = { { "ArcWelder", 1 }, { "FlameVent", 1 }, { "RivetGun", 1 } };
+		const FScrapWeaponDef& Rivet = *B.FindWeapon("RivetGun");
+		const float Hit = Holder->GetWeaponDamage(Rivet, 1), Rate = Holder->GetWeaponRate(Rivet);
+		Holder->AddStat(EScrapStat::Damage, 50.f);
+		Holder->AddStat(EScrapStat::AttackSpeed, 50.f);
+		TestTrue("The numbers of a weapon you hold count your stats", Holder->GetWeaponDamage(Rivet, 1) > Hit && Holder->GetWeaponRate(Rivet) > Rate);
+		const FScrapWeaponDef& Snips = *B.FindWeapon("Snips");
+		Holder->AddStat(EScrapStat::Range, 40.f - Holder->GetStat(EScrapStat::Range));
+		TestEqual("Range counts in full for guns", Holder->GetWeaponReach(Rivet), Rivet.Range * 1.4f, 0.1f);
+		TestEqual("And half for hand weapons", Holder->GetWeaponReach(Snips), Snips.Range * 1.2f, 0.1f);
+		const FScrapItemDef& SuitItem = *B.FindItem("HazmatSuit");
+		const FString Suit = Holder->DescribeForMe(SuitItem);
+		const TArray<FScrapStatMod> Worth = Holder->GetLinked(SuitItem.Mods, &SuitItem);
+		TestTrue("Build items name the badge: " + Suit, Suit.Contains(TEXT("the Hazards badge")));
+		TestTrue("And count what you hold", Worth.Num() == SuitItem.ForMods.Num() && Worth.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == SuitItem.ForMods[0].Stat && M.Amount == SuitItem.ForMods[0].Amount * 2.f; }));
+	}
 	for (const FScrapItemDef& I : B.Items) if (I.IsBuild()) { ++Builds; TestTrue(I.DisplayName + TEXT(" explains itself"), UScrapRun::DescribeItem(I).Contains(TEXT("for e"))); }
 	TestTrue("There are plenty of build items", Builds >= 15);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FScrapPointsTest, "Scrapheart.Run.MeleeRangedFireEngineering", ScrapFlags)
+bool FScrapPointsTest::RunTest(const FString&)
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	for (const EScrapStat Stat : { EScrapStat::Melee, EScrapStat::Ranged, EScrapStat::Fire, EScrapStat::Engineering })
+	{
+		const FString Name = UScrapRun::StatName(Stat);
+		int32 Users = 0;
+		for (const FScrapWeaponDef& W : B.Weapons)
+		{
+			UScrapRun* Run = NewRun(2);
+			Run->Weapons = { { W.Id, 1 } };
+			const float Share = UScrapRun::WeaponShare(W, 1, Stat), Plain = Run->GetBaseHit(W, 1), Asked = Run->GetBaseHit(W, 1, Stat, 10.f);
+			Run->AddStat(Stat, 10.f);
+			const float Got = Run->GetBaseHit(W, 1);
+			TestEqual(W.DisplayName + TEXT(" gets its share of ") + Name, Got - Plain, Share / 10.f, 0.01f);
+			TestEqual("Asking first gives the same answer", Asked, Got, 0.01f);
+			if (Share > 0.f) { ++Users; TestTrue("A better tier uses more of it", UScrapRun::WeaponShare(W, 4, Stat) > Share && Run->UsesStat(Stat)); }
+			Run->AddStat(Stat, -500.f);
+			TestTrue("And it never falls to nothing", Run->GetBaseHit(W, 1) > 0.f);
+		}
+		TestTrue(Name + FString::Printf(TEXT(" is used by several weapons (%d)"), Users), Users >= 7);
+		for (int32 Tier = 1; Tier <= UScrapRun::MaxTier; ++Tier) TestTrue(Name + FString::Printf(TEXT(" can be bought at rarity %d"), Tier), B.Items.ContainsByPredicate([&](const FScrapItemDef& I) { return I.Tier == Tier && I.Map.IsNone() && I.Mods.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == Stat && M.Amount > 0.f; }); }));
+		TestTrue(Name + TEXT(" comes at level ups"), B.LevelUps.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == Stat; }));
+	}
+	for (const FScrapWeaponDef& W : B.Weapons)
+	{
+		TestTrue(W.DisplayName + TEXT(" uses at least one of them"), W.Shares.Num() > 0);
+		TestTrue(W.DisplayName + TEXT(" uses the kind it is"), !W.IsMelee() || UScrapRun::WeaponShare(W, 1, EScrapStat::Melee) > 0.f);
+	}
+
+	// Turrets and mines grow with Engineering and nothing else.
+	UScrapRun* Run = NewRun(2);
+	const FScrapTurretDef& Gun = B.Turrets[static_cast<int32>(EScrapSentry::Gun)];
+	const float Hit = Run->GetTurretHit(Gun), Mine = Run->GetMineHit();
+	Run->AddStat(EScrapStat::Damage, 100.f);
+	Run->AddStat(EScrapStat::AttackSpeed, 100.f);
+	TestTrue("Damage does nothing for turrets and mines", Run->GetTurretHit(Gun) == Hit && Run->GetMineHit() == Mine);
+	Run->AddStat(EScrapStat::Engineering, 10.f);
+	TestEqual("Engineering does", Run->GetTurretHit(Gun) - Hit, Gun.Share / 10.f, 0.01f);
+	TestTrue("For mines too", Run->GetMineHit() > Mine);
+
+	// Level ups show more of what you can use.
+	int32 Seen[2] = {};
+	UScrapRun* Brawler = NewRun(8);
+	Brawler->Weapons = { { "Sledge", 1 } };
+	for (int32 i = 0; i < 2000; ++i) { Brawler->RollLevelChoices(false); for (const FScrapLevelChoice& C : Brawler->LevelChoices) { Seen[0] += C.Mod.Stat == EScrapStat::Melee; Seen[1] += C.Mod.Stat == EScrapStat::Ranged; } }
+	TestTrue(FString::Printf(TEXT("A brawler is offered Melee more than Ranged (%d and %d)"), Seen[0], Seen[1]), Seen[0] > Seen[1] * 2 && Seen[1] > 0);
+
+	// A mix pays off only when it is one.
+	const FScrapItemDef& Odd = *B.Items.FindByPredicate([](const FScrapItemDef& I) { return I.Perk == EScrapPerk::Mixed; });
+	UScrapRun* Mix = NewRun(2);
+	Mix->Weapons = { { "RivetGun", 1 }, { "RivetGun", 1 }, { "Cleaver", 1 } };
+	const float Alone = Mix->GetDamageMultiplier();
+	FScrapOffer O; O.Id = Odd.Id; Mix->Grant(O);
+	TestEqual("One melee weapon is not enough", Mix->GetDamageMultiplier(), Alone, 0.001f);
+	Mix->Weapons.Add({ "Cleaver", 1 });
+	TestEqual("Two of each are", Mix->GetDamageMultiplier(), Alone + Odd.PerkAmount / 100.f, 0.001f);
+
+	// What makes the shop: three quarters of all items cost you something.
+	int32 Bad = 0;
+	for (const FScrapItemDef& I : B.Items) Bad += I.Perk == EScrapPerk::StartHurt || I.Mods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); }) || I.FromMods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); }) || I.ForMods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); }) || I.RoundMods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); });
+	TestTrue(FString::Printf(TEXT("About three quarters of all items have a drawback (%d of %d)"), Bad, B.Items.Num()), Bad > B.Items.Num() * 0.68f && Bad < B.Items.Num() * 0.82f);
 	return true;
 }
 
@@ -924,7 +1173,7 @@ bool FScrapLootTest::RunTest(const FString&)
 		Run->PendingBoxes = 1;
 		if (!TestTrue("A box has something in it", Run->RollLoot(Round))) return false;
 		const FScrapItemDef* I = B.FindItem(Run->LootItem);
-		TestTrue("It is an item that may be owned", I && !I->bUpgrade && !I->bNeedsChicken);
+		TestTrue("It is an item that may be owned", I && !I->bNeedsChicken);
 		Rare[i / 200] += I->Tier >= 3;
 		const int32 Bolts = Run->Bolts, Value = Run->GetRecycleValue();
 		TestTrue("Recycling pays less than the shop asks", Value > 0 && Value < I->Price * 2 && Run->TakeLoot(false) && Run->Bolts == Bolts + Value && Run->PendingBoxes == 0 && Run->Items.IsEmpty());
@@ -941,7 +1190,7 @@ bool FScrapLootTest::RunTest(const FString&)
 	{
 		float Sum = 0.f;
 		int32 Many = 0;
-		for (const FScrapItemDef& I : B.Items) if (!I.bUpgrade && I.Tier == Tier) { Sum += I.Price; ++Many; }
+		for (const FScrapItemDef& I : B.Items) if (I.Tier == Tier) { Sum += I.Price; ++Many; }
 		TestTrue(FString::Printf(TEXT("%s has plenty of items (%d)"), UScrapRun::RarityName(Tier), Many), Many >= 8);
 		TestTrue("And costs more than the one below", Sum / Many > Last * 1.3f);
 		Last = Sum / FMath::Max(1, Many);
@@ -984,8 +1233,7 @@ bool FScrapAwardTest::RunTest(const FString&)
 	static const TCHAR* const Counted[] = { TEXT("Kills"), TEXT("Rounds"), TEXT("Wins"), TEXT("Badges"), TEXT("Clankers"), TEXT("BossOutlasted"), TEXT("BossClean"), TEXT("MiniBosses"), TEXT("Elites"), TEXT("Bandits"), TEXT("CleanRounds"),
 		TEXT("CloseShaves"), TEXT("WinMelee"), TEXT("WinFewWeapons"), TEXT("WinNoSpecial"), TEXT("WinNoRerolls"), TEXT("WinFirstPerson"), TEXT("WinOverhead"), TEXT("BestWeapons"), TEXT("BestTier"), TEXT("BestSet"), TEXT("BestBoltsHeld"), TEXT("BoltsEarned"),
 		TEXT("BestLevel"), TEXT("BestHit"), TEXT("BestEndless"), TEXT("BestNever"), TEXT("ChickenKills"), TEXT("BestChickens"), TEXT("Found:Items"), TEXT("Found:Weapons"), TEXT("Specials"), TEXT("Deaths"), TEXT("Metres"), TEXT("DataCenters"), TEXT("Boxes") };
-	int32 Items = 0;
-	for (const FScrapItemDef& I : B.Items) Items += !I.bUpgrade;
+	const int32 Items = B.Items.Num();
 	for (const FScrapAchievementDef& A : B.Achievements)
 	{
 		const FString Key = A.Key.ToString();

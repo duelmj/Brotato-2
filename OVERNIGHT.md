@@ -1,4 +1,76 @@
-# Morning report
+# Version 0.2: the night of 2026-12-31
+
+**Where:** on `main` and in `Dist/Windows`. Version 0.1 is kept in `Dist/Windows-0.1`.
+
+## What changed
+
+**Fights**
+- Every hit counts: there is no safe moment after one. Single hits are smaller, so crowds kill you and not one big blow. An ordinary bite takes about 5 to 15% of a normal build's health, a big one up to about 25%.
+- Rounds climb steadily, with calm ones at 4, 8, 12 and 16. Round 17 is no longer a wall, and 18 and 19 are harder than it.
+- The boss of round 20 is the hardest fight: on level 2 about 3 times the health of 0.1 and 1.5 times the damage, and it attacks more often. Fewer jump rings, far enough apart to jump.
+- Mini bosses have nearly twice the health in round 9 and about a quarter more in round 14.
+- Specials come once or twice a round and do not charge while they work. All five now help about equally.
+- Very strong builds are toned down: items that turn one stat into another have a limit, dodge stops at 50% (65% for Zipper), and regen, armor and less enemy damage no longer add up to standing still.
+
+**Shop and items**
+- The shop sells weapons and items only. 223 items, and 73% have a drawback.
+- Four new kinds of damage points, as in Brotato: Melee, Ranged, Fire and Engineering.
+- Engineering works for Tinker now: turrets that shoot, burn, laser, fire rockets or repair you. Two new weapons: Some Assembly builds a turret, Royal Flush leaves mines.
+- Thorns, Short Temper and Lucky Cat are gone. The other lucky items are weaker.
+- High level weapons turn up more often late in a run.
+- Some weapon sets cost a little of another stat.
+- Hold to reroll and to sell, half a second between purchases, and a popup with all the numbers of a weapon.
+
+**Everything else** from your notes, one by one with its status: `PLAYER_FEEDBACK.md`.
+
+## Bot results
+
+| Level | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Target | 90% | 60% | 30% | 10% | 5% |
+| Bot wins, 126 games each | 85% | 57% | 32% | 11% | 5% |
+
+- Wins by plan on levels 2 and 3, 42 games each: tank 55, melee 52, ranged 52, money 48, sets 40, no plan 38, damage 33, speed 33, gadgets 33%. The best plan differs by clanker.
+- All of these were played with the final numbers, except the games by plan: after those, the boss of round 20 lost 13% of its health.
+- The boss on level 2: 78 of 126 runs reached it. 20 destroyed it, 52 outlasted the clock and 6 died there.
+- Big Chungus won 6, 4, 3, 2 and 0 of 6 on levels 1 to 5, so he is strong on level 1 and about average above it. Cooper won 5, 2, 1, 0 and 0.
+- Two runs with the same clanker share 42% of their weapons and 51% of their items. In 0.1 that was 35% and 42%, so this got a little worse, although the bot now has a taste of its own in every run.
+
+## Small decisions made along the way
+- Plain guns go through one enemy. Without it ranged weapons fell far behind melee in late rounds.
+- Life steal really was weaker than HP regen for the same bolts. It now heals up to 7 HP a second instead of 4, and a level up gives 2 instead of 1.
+- Turrets and mines are 12 to 15% stronger, because gadget builds did worst.
+- Cooper: buying for the chicken is a plan that can win, but not better than others. He got more health and damage himself.
+- Money items cost more and give a little less, as buying money first was the best plan for a while.
+- Iron Bubble lasts 6 seconds, as it charges slowest and was no longer better than the others.
+
+## Still off
+- Soldier is the weakest for the bot: 3 of 6 on level 1 and 1 of 24 above that in the last games. The bot is bad at standing still at the right moment, so play him before changing him again.
+- Gadgets, speed and pure damage are the weakest plans, though each still wins a third of the time.
+- The bot mostly outlasts the boss instead of destroying it. People can build stronger than the bot, so this needs your verdict.
+- Dinner Gong is now very strong when you hold five of them early on. In full runs it is only a little better than others.
+- Levels 4 and 5 rest on few wins (14 and 6), so their numbers can be a few points off.
+
+## Tested and not tested
+All checks pass: every screen, a run on every map, bosses, endless, Never Ending, the new rules, saves and the play logs. The screenshots were looked at. About 5,200 full bot games and 17,900 short fights were played during the night.
+
+Speed in the busiest rounds, on average: round 13 at 59 to 63 frames a second, round 19 at 56 to 63, and 2x and 4x about the same. Hellforge in round 19 is the slowest. There are single short hitches, as before.
+
+**Not tested:** a real controller, how anything sounds, and whether it is fun. Bots dodge better than people and never get careless. First person was only checked for errors, not balanced.
+
+## Try first
+1. A run on level 2 in the overhead view: do crowds feel deadly but fair, and does a death feel like your own mistake?
+2. The boss of round 20: is it the hardest fight, and can you jump its rings?
+3. Your special after round 10: does once or twice a round feel right?
+4. With the controller: hold Y to reroll, hold A on Sell, and buy two cards quickly one after the other (half a second has to pass).
+5. Stand next to a data center: your weapons should break it at once (within about 2.5 m).
+6. Zipper, whose dodge now stops at 65%, and Tinker with his turrets.
+
+To decide some day, before a public release: the names Gonorrhea and Big Chungus.
+
+---
+
+# Report for version 0.1 (2026-12-30)
 
 **Where:** on `main` since 2026-12-30, and the playable copy is `Dist/Windows`. All checks passed before the last small easing of rounds 18 and 19; after that only the logic check was run.
 

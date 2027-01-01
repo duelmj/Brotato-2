@@ -17,7 +17,7 @@ H = html.escape
 LEVELS = ["Fresh Paint", "Loose Screws", "Rust Storm", "Meltdown", "Total Scrap"]
 MAPS = {"Yard": "The Scrapyard", "Hellforge": "Hellforge", "Reactor": "Reactor Nine"}
 RARITY = ["Common", "Uncommon", "Rare", "Legendary"]
-PLANS = {"balanced": "Bit of everything", "tank": "Tank", "damage": "Pure damage", "money": "Money first", "speed": "Fast and dodgy", "gadgets": "Gadgets and helpers", "melee": "Hand weapons", "guns": "Guns only", "sets": "Match weapon sets"}
+PLANS = {"balanced": "Bit of everything", "tank": "Tank", "damage": "Pure damage", "money": "Money first", "speed": "Fast and dodgy", "gadgets": "Gadgets and helpers", "melee": "Melee weapons", "guns": "Ranged weapons", "sets": "Match weapon sets"}
 
 
 def mean(x): return sum(x) / len(x) if x else 0.0
@@ -133,7 +133,7 @@ def for_game(plays, plans, five, earlier, eff):
     """The same advice as cards for the Help screen: section, picture, name, small line, main line, footnote, frame colour, id."""
     rows = []
     def card(section, image, name, kind, text, foot="", tier=1, id=""): rows.append((section, image, name, kind, text, foot, tier, id))
-    rule_pics = ["Stat_MaxHP", "Gun_RivetGun", "Stat_StartHurt", "Stat_Crowd", "Gun_DinnerGong", "Stat_Damage", "Stat_Dodge", "Stat_Interest", "Stat_Speed", field(SPECIALS["IronBubble"], "Picture"), "Stat_Rage", "Stat_Discount"]
+    rule_pics = ["Stat_MaxHP", "Gun_RivetGun", "Stat_Crowd", "Gun_Cleaver", "Gun_DinnerGong", "Stat_Damage", "Stat_Dodge", "Stat_Interest", "Stat_Regen", field(SPECIALS["IronBubble"], "Picture"), "Stat_StartHurt", "Enemy_Compactor"]
     for (a, b), pic in zip(NOTES["rules"], rule_pics, strict=True): card(0, pic, a, "", b)
     for l in range(1, 6):
         runs = [r for r in plays if r["level"] == l]; won = [r["bench"]["10"] for r in runs if r["won"] and "10" in r.get("bench", {})]
@@ -150,9 +150,9 @@ def for_game(plays, plans, five, earlier, eff):
     TIER = dict(S=4, A=3, B=2, C=1, D=1)
     for kind, section, table, cuts in (("w", 3, GUNS, NOTES["weapon_cuts"]), ("i", 4, ITEMS, NOTES["item_cuts"])):
         if kind == "w": card(3, "Gun_NukeLauncher", "", "Grade S", "", "Very rare. Buy it if you ever see it.", 4, "NukeLauncher")
-        for i in sorted((i for i in table if (kind, i) in eff and i != "NukeLauncher" and "bUpgrade=True" not in table[i] and not (kind == "i" and slow(i))), key=lambda i: -eff[kind, i][0]):
+        for i in sorted((i for i in table if (kind, i) in eff and i != "NukeLauncher" and not (kind == "i" and slow(i))), key=lambda i: -eff[kind, i][0]):
             g = grade(eff[kind, i][0], cuts); card(section, "", "", f"Grade {g}", "", lasted(kind, eff[kind, i], (kind, i) in NEEDS_BUILD), TIER[g], i)
-    for i in sorted((i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i] and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
+    for i in sorted((i for i in ITEMS if (("i", i) in eff or i in SLOW) and slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):
         card(4, "", "", "Investment, not graded", "", NOTES["slow"].get(i, NOTES["slow_lucky"] if "LuckStat=" in ITEMS[i] else ""), 1, i)
     for s in SPECIALS:
         e = with_special(plays + plans, s)
@@ -233,7 +233,7 @@ def main():
         if rows:
             rows.sort(key=lambda x: -x[0]); most = max(1.0, max(r[0] for r in rows) + 60)
             add('</div><div><h4>Plans, best first <small>rounds reached, wins</small></h4>')
-            for e, label, some in rows: add(f'<div class="row"><span>{label}</span>{bar(mean([r["round"] for r in some]), 20, f"{mean([r["round"] for r in some]):.1f}, {rate(some):.0f}%", chance(some) + " runs won on difficulties 2 to 4")}</div>')
+            for e, label, some in rows: add(f'<div class="row"><span>{label}</span>{bar(mean([r["round"] for r in some]), 20, f"{mean([r["round"] for r in some]):.1f}, {rate(some):.0f}%", chance(some) + " runs won on difficulties 2 and 3")}</div>')
         guns = collections.defaultdict(list)
         for r in mine + planned:
             for g in {k[1:].split(":")[0] for k in r["kit"] if k.startswith("#")}: guns[g].append(r["won"])
@@ -257,12 +257,12 @@ def main():
         add("</table></div>")
     section("weapons", "Weapons, ranked", H(NOTES["weapons_lead"]))
     tier_table("w", [i for i in GUNS if ("w", i) in eff], NOTES["weapon_cuts"], ("<th>Set</th><th>Kind</th><th>Price</th>",
-        lambda i: f'<td>{H(", ".join(NAME[s] for s in re.findall(r"\w+", (re.search(r"Sets=\(([^)]*)\)", GUNS[i]) or [0, ""])[1])))}</td><td>{"Hand" if "Melee=" in GUNS[i] else "Gun"}</td><td>{field(GUNS[i], "Price")}</td>'))
+        lambda i: f'<td>{H(", ".join(NAME[s] for s in re.findall(r"\w+", (re.search(r"Sets=\(([^)]*)\)", GUNS[i]) or [0, ""])[1])))}</td><td>{"Melee" if "Melee=" in GUNS[i] or "Shape=Fist" in GUNS[i] else "Ranged"}</td><td>{field(GUNS[i], "Price")}</td>'))
     add(f'<p class="note">{H(NOTES["nuke"])}</p></section>')
     section("items", "Items, ranked", H(NOTES["items_lead"]))
     add('<p><input id="find" type="search" placeholder="Search items, such as armor or legendary" aria-label="Search items"></p>')
     about = ("<th>What it does</th><th>Rarity</th><th>Price</th>", lambda i: f'<td>{H(TEXT.get(i, ""))}</td><td>{RARITY[int(field(ITEMS[i], "Tier", "1")) - 1]}</td><td>{field(ITEMS[i], "Price")}</td>')
-    ranked = [i for i in ITEMS if (("i", i) in eff or i in SLOW) and "bUpgrade=True" not in ITEMS[i]]
+    ranked = [i for i in ITEMS if (("i", i) in eff or i in SLOW)]
     tier_table("i", [i for i in ranked if not slow(i)], NOTES["item_cuts"], about)
     add(f'<h3>Investments, not ranked</h3><p>{H(NOTES["slow_lead"])}</p><div class="scroll"><table><tr><th></th><th>Name</th>{about[0]}<th>Advice</th></tr>')
     for i in sorted((i for i in ranked if slow(i)), key=lambda i: ("LuckStat=" in ITEMS[i], NAME[i])):

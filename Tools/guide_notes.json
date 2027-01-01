@@ -1,125 +1,125 @@
 {
  "rules": [
   [
-   "Being tough is the safest plan, but not for everyone.",
-   "Putting Max HP, Armor, Dodge and healing first won 56% of the test runs on difficulties 2 to 4, the most of nine plans. Fuse, Tallow and Magma Carter did better with something else, so look at your clanker's card."
+   "Have a plan, and almost any plan will do.",
+   "On difficulties 2 and 3, tank, melee and ranged builds each won a little over half of the test runs, and money first 48%. Taking a bit of everything won 38%. Your clanker matters more than the plan, so look at its card."
   ],
   [
    "Fill every weapon slot by round 5.",
    "Then combine pairs. By round 10, winning runs had about 10 weapon tiers in six slots."
   ],
   [
-   "Brace for rounds 5 to 11.",
-   "Most losses on the harder levels come there. On difficulty 5, rounds 7 and 9 end the most runs."
+   "Never let them surround you.",
+   "Every hit counts, with no safe moment after one. One evil clanker is harmless and ten are deadly, so lead the crowd around and fight it in bits."
   ],
   [
-   "Match your weapon sets.",
-   "On difficulty 4, sets and tank builds won about one run in four. Most other plans won one in ten or fewer."
+   "Match your weapon sets, but look at the price.",
+   "Sets add up with every weapon, but a plan built only on them won 40% of the test runs, hardly more than a bit of everything. Sharpshooters, Rattlers, Boomers and Heavy Hitters also take a little away with each weapon."
   ],
   [
-   "Hand weapons are safer, guns need a plan.",
-   "Runs that leaned on hand weapons won 51%, guns only 40%. Hoarder, Acres, Dukes and Lone Gear are the ones to try guns with. Build around one strong gun, such as Rail Spike, Barcode Zapper or Scatterpipe."
+   "Pick melee or ranged and feed it.",
+   "Both won 52% of the test runs. Each weapon shows which damage points it uses. Points on a weapon of a higher tier are worth more, so combine first."
   ],
   [
    "Damage has to grow late.",
-   "Winners had about +85% Damage after round 10 and +200% after round 15."
+   "Winners had about +35% Damage after round 10, +100% after round 15 and +150% before the boss, with almost as much attack speed."
   ],
   [
    "Do not skip Dodge or Armor.",
-   "By round 15 most runs that got that far were close to the Dodge limit of 70%, with 25 or more Armor."
+   "By round 15 most winning runs were close to the Dodge limit of 50%, with 20 or more Armor."
   ],
   [
    "Buy money items early or not at all.",
    "Bolts per round, luck and experience pay back over many shops. After about round 12, buy strength. The same goes for Harvest, your share of the bolts still on the floor when a round ends. It starts at 40% and stops at 100%, so do not buy past that."
   ],
   [
-   "Speed is a spice, not a plan.",
-   "All-in speed was the weakest plan overall, with 32% wins. A little helps everyone."
+   "Breathe in rounds 4, 8, 12 and 16.",
+   "They are easier and pay more bolts. The round after is not easy, so spend them."
   ],
   [
-   "After round 10 you choose one of three specials. Take the Iron Bubble if it is there.",
-   "It won 11 points more often than the others on the same difficulty. Save it for bosses, mini bosses and the rush at the end of a round."
+   "After round 10 you choose one of three specials. Take the one you like.",
+   "All five helped about equally in the tests. You get to use it once or twice a round, so save it for a mini boss, the boss or the moment the crowd closes in."
   ],
   [
    "Leave the Kick Me Sign alone early.",
    "Starting the next round with 1 HP ended several test runs in round 2. With good armor and healing it is a bargain."
   ],
   [
-   "Lock what you cannot afford yet.",
-   "A locked legendary waits for you in the next shop."
+   "Keep something for the boss.",
+   "On difficulty 2, more than half of the lost runs end in rounds 17 to 20. The big attacks of the boss are announced: leave the red circles and jump over the rings. If you cannot destroy it, staying alive until the clock runs out also wins."
   ]
  ],
- "honest": "How far to trust this: the bot aims perfectly, never gets tired and always sees everything, so expect to win less often than it does. Each plan for each clanker was only played about eight times, so read those as a lean, not a law. Item grades come from many short fights and are steadier.",
- "levels_lead": "A good bot played difficulties 1 and 2. A very experienced one, that reacts faster, plans its build and saves its special, played 3 to 5. The levels are meant to take several tries.",
+ "honest": "How far to trust this: the bot aims perfectly, never gets tired and always sees everything, but it is also bad at some things, such as standing still at the right moment. Each plan for each clanker was only played twice, so read those as a hint. Item grades come from many short fights and are steadier.",
+ "levels_lead": "A good bot played difficulty 1, which is made for newer players. A very experienced one, that reacts faster, plans its build and saves its special, played 2 to 5, sometimes boldly and sometimes carefully. The levels are meant to take several tries.",
  "levels": [
   "Learn the enemies and try odd builds. Almost any plan wins. This is the place for money items and pet projects.",
-  "Mini bosses arrive in rounds 9 and 14. Have your weapon slots full and the first pairs combined before round 9.",
-  "Junk falls from the sky from round 5 and mini bosses come four times. Defense starts to matter: aim for 10 or more Armor by round 10.",
-  "Rounds end in a rush, so keep a way out of the crowd. Tank plans and matching sets did best here. Keep the special for the last ten seconds.",
-  "Mini bosses hunt in pairs and the final boss arrives angry with a bodyguard. Expect to lose many times. Take every defensive item early, then chase damage from round 10."
+  "Made for players who know the game. Mini bosses arrive in rounds 9 and 14. Have your weapon slots full and the first pairs combined before round 9. The last rounds and the boss end the most runs.",
+  "Junk falls from the sky from round 5 and mini bosses come four times. Rounds 14 to 18 are the hard part, so keep buying health and armor next to your damage.",
+  "Rounds end in a rush, so keep a way out of the crowd. Rounds 10 and 13 end the most runs. Keep the special for the last ten seconds.",
+  "Mini bosses hunt in pairs and the final boss arrives angry with a bodyguard. Expect to lose many times, often in rounds 9 and 10. Take every defensive item early, then chase damage from round 10."
  ],
  "clankers_lead": "Strongest first, by the bot's average over all five difficulties. Not every clanker is meant to be equally strong.",
  "clankers": {
-  "Pip": "The best place to start. Tank, money first or a bit of everything all work. Only pure speed does badly.",
-  "Bulwark": "Slow and sturdy. Play the tank Bulwark was built to be: it won 7 of 8 test runs. Guns and speed did not win once.",
-  "Zipper": "Fast and fragile. Hand weapons, damage and speed all suit Zipper. A tank Zipper wastes what makes this one special.",
-  "Tallow": "Hand weapons first, with some HP and Armor. Spreading out over everything, gadgets or speed went badly.",
-  "Hoarder": "Rich and strong. Nearly every plan works, guns and tank best of all. Starts with extra Harvest, so skip most Harvest items.",
-  "Fuse": "Strong when flexible: take the best the shop offers, or build up money first. Betting everything on gadgets or hand weapons rarely worked.",
-  "LoneGear": "Only two weapons, so make them the best you can. Two strong guns or a tank build did best. Pure damage is too fragile.",
-  "Magpie": "Tank builds and matching sets work well. Life steal does the healing, so hitting harder keeps Magpie alive too.",
-  "Octave": "Up to twelve weapons. Damage makes up for what the extra weapons cost, and money pays for filling the slots. Sets work poorly.",
-  "Knuckles": "The boxer. Hand weapons and HP come first, but almost any plan can win.",
-  "Tinker": "Four slots and strong gadgets. Matching sets, guns and gadgets are all good. Hand weapons are hit or miss.",
-  "Gambit": "Likes a mix: taking the best of everything won 7 of 8 test runs. Gadgets and matching sets went badly.",
-  "Matchbox": "Be sturdy or mix freely. Speed did not win once and pure damage seldom did. Set bonuses count half again as much, so take them when they come along.",
-  "Cooper": "Stand firm while the chicken fights: hand weapons, HP and Armor. Buy every chicken upgrade you see.",
-  "Acres": "The big yard suits guns with a long reach. Guns, matching sets and money first all did very well. A bit of everything did not.",
-  "Sardine": "No room to run in the tin, so be tough: a tank build won 7 of 8 test runs. Hand weapons and matching sets work too.",
-  "Leo": "Safe but soft-hitting. Hand weapons or a tank build fix that. Guns alone do not hit hard enough.",
-  "Carter": "Keep running circles so enemies cross your burning footprints. Gadgets and damage help the fire along. Standing still as a tank wastes him.",
-  "Sievert": "Wants to be in the middle of the crowd, so build for HP and Armor, or match your sets. Guns are the weakest choice.",
-  "Chungus": "He holds no weapons: he explodes when he gets hurt, so walk into the crowd and let them bite. Max HP, Armor and healing keep him exploding, and Damage and Explosive Damage make it count. Damage alone gets him killed. Back off to heal when he gets low.",
-  "Soldier": "He only attacks while standing still, but then he hits very hard. Stop, shoot, and move on before they reach you. Long range guns suit him best, and hand weapons never won. The bot is bad at this, so he is stronger than his numbers."
+  "Pip": "The best place to start. Almost any plan works: matching sets, damage or ranged weapons did a little better than the rest.",
+  "Bulwark": "Slow and sturdy. Play the tank Bulwark was built to be, or fight with good ranged weapons. Matching sets did worst.",
+  "Zipper": "Fast, and the only one whose Dodge goes up to 65%. Nearly every plan won, so take what the shop gives you.",
+  "Tallow": "Fire from close up. Melee weapons or money first went best. A pure tank is too slow for the Flame Vent.",
+  "Hoarder": "Rich and strong. Turn the money into a tank or into damage. Starts with extra Harvest, so skip most Harvest items.",
+  "Fuse": "The only one whose enemies explode from the start. Ranged weapons, damage and crowds suit Fuse. Money first went badly.",
+  "LoneGear": "Only two weapons, so make them the best you can, then become a tank. Pure damage is too fragile.",
+  "Magpie": "Melee weapons or money first. Life steal does part of the healing, so hitting more often keeps Magpie alive.",
+  "Octave": "Up to twelve weapons. Every plan worked, as long as the slots get filled. Money helps with that.",
+  "Knuckles": "The boxer. Only melee weapons, so Melee Damage and Attack Speed are never wasted. The first round is the most dangerous one: step back after each swing.",
+  "Tinker": "Four slots, a turret from the start and more gadgets in the shop. Engineering makes them all stronger. Add some damage of your own.",
+  "Gambit": "Likes damage, speed and gadgets, and can use almost anything. One of the strongest.",
+  "Matchbox": "Set bonuses count half again as much, so take them when they come along, but stay flexible. Money first and pure speed went badly.",
+  "Cooper": "Comes with a robot chicken, and the shop offers more for it. Buy chicken items and gadgets, and stay sturdy yourself.",
+  "Acres": "The big yard gives you room. Ranged weapons with a long reach and matching sets did best.",
+  "Sardine": "No room to run in the tin, so be tough: HP and Armor first, or melee weapons. Ranged weapons and gadgets went badly.",
+  "Leo": "Enemies go easier on Leo, but Leo hits softly. Melee weapons, ranged weapons or speed all fix that. Do not spend it all on defense.",
+  "Carter": "Keep running circles so enemies cross your burning footprints. Melee weapons and damage help the fire along. Standing still as a tank wastes that.",
+  "Sievert": "Wants to be in the middle of the crowd. Ranged weapons or HP and Armor did best, gadgets worst.",
+  "Chungus": "He holds no weapons: he explodes when he gets hurt, so walk into the crowd and let them bite. Max HP, Armor and healing keep him exploding. Damage alone gets him killed. Back off to heal when he gets low.",
+  "Soldier": "He only attacks while standing still, but then he hits very hard. Stop, shoot, and move on before they reach you. Ranged weapons with a long reach suit him best. The bot is bad at this, so he is stronger than his numbers."
  },
  "weapons_lead": "Half of each grade comes from short fights with five copies at tier II, and half from how often full runs with the weapon were won. Some weapons are simply better than others. \"Needs the right build\" marks the ones that are only good with items that suit them.",
  "weapon_cuts": [
-  11.5,
-  6,
+  20,
+  9.5,
   -2.5,
-  -9
+  -15
  ],
  "items_lead": "Each item was given to eight different clankers with no shop, and compared with the same fights without it. The last column shows how much longer they lasted. Take a few percent as luck. S is worth buying in almost any run. \"Needs the right build\" marks items that were graded inside the build they are made for, and do little outside it.",
  "item_cuts": [
-  30,
-  18,
-  9,
-  3
+  20,
+  13,
+  6,
+  -2
  ],
  "sets_lead": "Two or more weapons from the same set give a bonus that grows with each one.",
  "sets": {
-  "Sharp": "Crits. Good with fast, accurate guns.",
-  "Rapid": "Attack speed helps every other weapon you hold.",
-  "Boom": "Scrapped enemies explode more often. Best against crowds.",
-  "Hazard": "Plain extra damage. Strongest with fire and electric gear.",
+  "Sharp": "Crits, for a little Max HP. Good with fast, accurate ranged weapons.",
+  "Rapid": "Attack Speed helps every other weapon you hold. It costs a little Damage.",
+  "Boom": "Explosive Damage, for a little Speed. Best with rockets, bombs and other blasts.",
+  "Hazard": "Fire Damage. Makes flames, burns and everything else that uses it stronger.",
   "Blades": "Life steal keeps a close fighter alive.",
-  "Blunt": "Extra HP for those who stand close.",
-  "Tools": "Armor. Good on harder levels, where every hit is big.",
+  "Blunt": "Extra HP for those who stand close. It makes you a little slower.",
+  "Tools": "Armor and Engineering. Good with turrets, and on harder levels.",
   "Kitchen": "Dodge. Pairs well with speed.",
   "Thrower": "Range lets you hit from safety."
  },
  "specials": {
-  "ScrapNuke": "Clears ordinary clankers off the screen. Use it when surrounded. Bosses and mini bosses shrug it off.",
-  "IronBubble": "Five safe seconds. The strongest special even though it charges slowest. Use it for the boss or when the rush at the end of a round closes in.",
-  "NitroLegs": "Charges fastest. Good for escaping and for collecting bolts.",
-  "StaticShock": "Stops the crowd while your guns keep working.",
-  "RedlineMode": "Doubles your rate of fire. Save it for the boss."
+  "ScrapNuke": "Heavy damage to everything on the screen. Small clankers are scrapped at once, big ones are only hurt. Use it when surrounded. Bosses and mini bosses shrug most of it off.",
+  "IronBubble": "Six safe seconds. It charges slowly. Use it for the boss, or when the rush at the end of a round closes in.",
+  "NitroLegs": "Much faster for twelve seconds, and it charges fast. Good for escaping and for collecting bolts.",
+  "StaticShock": "Freezes the crowd for six seconds while your weapons keep working.",
+  "RedlineMode": "More than doubles your attack speed for ten seconds. Save it for a boss."
  },
  "maps_lead": "All maps share the same difficulty numbers, but each has its own enemies, tricks and gear.",
  "maps": {
   "Yard": "No traps in the floor, so this is the place to learn. From difficulty 3, junk falls from the sky.",
   "Hellforge": "Fire vents glow before they burst, and enemies leave burning ground behind. The volcano erupts once a round from round 3. Fire weapons and items turn up a little more often here.",
-  "Reactor": "Geysers of waste leave toxic ground, so do not stand still. Slightly the hardest of the three on difficulties 3 and 4. Look out for the very rare Nuke Launcher."
+  "Reactor": "Geysers of waste leave toxic ground, so do not stand still. Slightly the hardest of the three on difficulty 3. Look out for the very rare Nuke Launcher."
  },
  "foes_by_brain": {
   "Chase": "When its eyes turn red, step aside and the bite misses. Nesters and their cousins split when scrapped, so finish them away from your feet.",
@@ -144,7 +144,7 @@
   "DataCenter": "Free loot. Break it."
  },
  "foes": {},
- "log_lead": "The 1,002 full runs behind this guide are listed one by one in \"Playtest Log.csv\" in the same folder. It opens in Excel. Earlier batches are only summed up here, because the game has changed since.",
+ "log_lead": "The 1,008 full runs behind this guide are listed one by one in \"Playtest Log.csv\" in the same folder. It opens in Excel. Earlier batches are only summed up here, because the game has changed since.",
  "log": [
   [
    "29 Dec, 01:30",
@@ -270,7 +270,25 @@
    "31 Dec, morning",
    "1,002 full runs: every clanker on every map and difficulty, and every plan on difficulties 3 and 4",
    "Win rates 90, 72, 40, 14 and 10%. Level 5 had first come out as easy as level 4.",
-   "Level 5 made harder and played again. These are the final numbers."
+   "Level 5 made harder and played again. These were the final numbers of version 0.1."
+  ],
+  [
+   "31 Dec, night",
+   "Version 0.2, about 3,000 full runs in ten batches, with every hit counting and four kinds of damage points",
+   "The first batch won 38, 38, 8, 0 and 0% on difficulties 1 to 5: far too hard. Single hits got smaller, crowds stayed deadly, and the boss of round 20 got tougher.",
+   "Every difficulty set again. Plain ranged weapons go through one enemy, as they fell behind in late rounds."
+  ],
+  [
+   "1 Jan, morning",
+   "1,008 full runs: every clanker on every map and difficulty, and every plan on difficulties 2 and 3",
+   "Win rates 85, 57, 32, 11 and 5%. Melee and ranged plans won equally often.",
+   "These are the final numbers of version 0.2."
+  ],
+  [
+   "1 Jan, morning",
+   "About 8,600 short fights: every weapon and every item",
+   "Dinner Gong and Persuader, once the first to be thrown away, now hold their own. Gadgets and chicken items came out strong.",
+   "Mini bosses got a little more health and the last bosses a little less, then the full runs were played again."
   ]
  ],
  "slow_lead": "These pay in bolts, Harvest, luck or slow growth. The test fights are too short to show that, so they have advice instead of a grade.",

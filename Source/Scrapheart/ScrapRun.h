@@ -15,7 +15,7 @@ class SCRAPHEART_API UScrapRun : public UObject
 public:
 	static constexpr int32 MaxTier = 4;
 	static constexpr float MaxSpeedScale = 1.9f;
-	static constexpr int32 MaxLeechPerSecond = 4; // health from life steal
+	static constexpr int32 MaxLeechPerSecond = 7; // health from life steal
 
 	void StartRun(int32 Seed, FName CharacterId = NAME_None);
 	const FScrapCharacterDef& GetCharacter() const;
@@ -46,6 +46,12 @@ public:
 	/** Share of the bolts left on the floor that you still get, 0 to 1. */
 	float GetHarvestPart() const { return FMath::Clamp(GetStat(EScrapStat::Harvest), 0.f, 100.f) / 100.f; }
 	float GetDamageMultiplier() const;
+	bool HoldsBoth() const;
+	int32 GetShopRound() const { return ShopRound; }
+	/** The kind of turret a weapon builds at this tier: gun, fire, laser, then rocket. */
+	static EScrapSentry TurretOfTier(int32 Tier);
+	/** Seconds between two mines of a weapon that leaves them. */
+	static float MineWait(const FScrapWeaponDef& Weapon, int32 Tier);
 	/** Every explosion of yours is multiplied by this once more, so it compounds with Damage. */
 	float GetExplosiveMultiplier() const { return FMath::Max(0.1f, 1.f + GetStat(EScrapStat::Explosive) / 100.f); }
 	float GetCooldownMultiplier() const;
@@ -58,11 +64,19 @@ public:
 	/** True when this much of a stat is a good thing. */
 	static bool IsGood(EScrapStat Stat, float Amount) { return Stat == EScrapStat::EnemyDamage ? Amount < 0.f : Amount > 0.f; }
 	/** Where more of a stat stops helping, if it ever does. */
-	static TOptional<float> GetStatCap(EScrapStat Stat);
+	TOptional<float> GetStatCap(EScrapStat Stat) const;
+	/** The most Dodge that counts for this clanker. */
+	float GetMaxDodge() const;
 	bool IsCapped(EScrapStat Stat) const;
 	/** What part of an item or a level up would be wasted, or nothing. */
 	FString CapWarning(const TArray<FScrapStatMod>& Mods, float Scale = 1.f) const;
-	FString CapWarning(const FScrapItemDef& Item, int32 Tier) const;
+	FString CapWarning(const FScrapItemDef& Item) const;
+	/** Melee, Ranged, Fire and Engineering: points that weapons and gadgets add to their hits. */
+	static bool IsPoints(EScrapStat Stat) { return Stat == EScrapStat::Melee || Stat == EScrapStat::Ranged || Stat == EScrapStat::Fire || Stat == EScrapStat::Engineering; }
+	/** Turrets, mines and everything else that Engineering makes stronger. */
+	static bool IsGadget(EScrapPerk Perk);
+	/** False when nothing you have would get stronger from it. */
+	bool UsesStat(EScrapStat Stat) const;
 	/** True when more of this stat does nothing for this clanker, such as Range without any weapons. */
 	bool IsWasted(EScrapStat Stat) const;
 	/** True when nothing this item gives is of any use to this clanker. */
@@ -103,8 +117,8 @@ public:
 	FName LootItem;
 	/** Common, Uncommon, Rare or Legendary. */
 	static const TCHAR* RarityName(int32 Tier);
-	/** A random item or upgrade that may be offered now, or null. */
-	const FScrapItemDef* PickItem(bool bUpgrade, int32 Tier, bool bSkipShelf);
+	/** A random item that may be offered now, or null. */
+	const FScrapItemDef* PickItem(int32 Tier, bool bSkipShelf);
 	bool PickLevelChoice(int32 Index);
 
 	// Special: charges with damage, starts empty each round, and can be used again and again.
@@ -112,9 +126,12 @@ public:
 	void BeginRound(int32 Round);
 	/** Makes the special need more damage as endless goes on, without losing the charge. */
 	void SetFightRound(int32 Round) { FightRound = Round; }
+	int32 GetFreeRerolls() const { return FreeRerolls; }
 	void GiveGrace(float Now, float Seconds) { InvulnerableUntil = FMath::Max(InvulnerableUntil, Now + Seconds); }
 	/** Damage that fills it this round. */
 	float GetChargeNeeded() const;
+	/** However much damage you do, charging takes at least this many seconds. */
+	float GetChargeSeconds() const;
 	/** 0 to 1. */
 	float GetChargePart() const;
 	bool IsSpecialReady() const { return !Special.IsNone() && Charge >= GetChargeNeeded(); }
@@ -125,7 +142,7 @@ public:
 	/** Three different ones, at random. There is no reroll. */
 	void RollSpecials();
 	bool PickSpecial(int32 Index);
-	void TickSpecial(float DeltaSeconds) { SpecialLeft = FMath::Max(0.f, SpecialLeft - DeltaSeconds); }
+	void TickSpecial(float DeltaSeconds) { if (SpecialLeft > 0.f) SpecialLeft = FMath::Max(0.f, SpecialLeft - DeltaSeconds); else ChargeTime += DeltaSeconds; }
 	bool IsSpecialActive(EScrapSpecial Kind) const;
 
 	// Shop. Round is 1-based and is the round just finished.
@@ -140,22 +157,44 @@ public:
 	/** Percent more often that cards raising this stat turn up. */
 	float GetFavor(EScrapStat Stat) const;
 	void ToggleLock(int32 OfferIndex);
+	/** Writes the shelf to the play log. */
+	void TellShelf() const;
 	bool SellWeapon(int32 WeaponIndex);
 	int32 GetSellValue(int32 WeaponIndex) const;
 	/** Two of the same weapon at the same tier become one of the next tier. */
 	bool CanCombine(int32 WeaponIndex) const;
 	bool TryCombine(int32 WeaponIndex);
-	/** Chance that a card is at least this tier. */
-	float GetTierChance(int32 Tier) const;
+	/** Chance that a card is at least this tier. Weapons have odds of their own. */
+	float GetTierChance(int32 Tier, bool bWeapon = false) const;
 
 	static FString FormatTime(float Seconds);
 	static FString StatName(EScrapStat Stat);
 	/** RegenScale is the clanker's own, for cards shown during a run. */
 	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f, float RegenScale = 1.f);
-	static FString DescribeItem(const FScrapItemDef& Item, int32 Tier = 1, float RegenScale = 1.f);
+	static FString DescribeItem(const FScrapItemDef& Item, float RegenScale = 1.f);
+	/** The same for this clanker, with how many weapons count for it right now. */
+	FString DescribeForMe(const FScrapItemDef& Item) const;
+	/** What else would change if you took this, because of items that turn one stat into another. */
+	TArray<FScrapStatMod> GetLinked(const TArray<FScrapStatMod>& Mods, const FScrapItemDef* Item = nullptr) const;
 	static FString DescribePerk(EScrapPerk Perk, float Amount);
 	static float WeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier);
-	static float UpgradeScale(const FScrapItemDef& Item, int32 Tier);
+	/** Percent of a stat that one hit of it gets. */
+	static float WeaponShare(const FScrapWeaponDef& Weapon, int32 Tier, EScrapStat Stat);
+	/** One hit before % Damage: the weapon and its share of your points. Plus asks what more of a stat would do. */
+	float GetBaseHit(const FScrapWeaponDef& Weapon, int32 Tier, EScrapStat Plus = EScrapStat::Count, float Amount = 0.f) const;
+	/** Fire each second on whoever it hits, also before % Damage. */
+	float GetBaseBurn(const FScrapWeaponDef& Weapon, int32 Tier, EScrapStat Plus = EScrapStat::Count, float Amount = 0.f) const;
+	/** One hit, or one repair, of a turret. Only Engineering and Fire count. */
+	float GetTurretHit(const FScrapTurretDef& Turret, float Strength = 1.f, EScrapStat Plus = EScrapStat::Count, float Amount = 0.f) const;
+	float GetMineHit(EScrapStat Plus = EScrapStat::Count, float Amount = 0.f) const;
+	/** % of its damage a shot loses with every enemy it goes through. */
+	float GetPierceLoss(const FScrapWeaponDef& Weapon) const { return FMath::Clamp(Weapon.PierceLoss * (1.f - GetPerk(EScrapPerk::PierceKeep) / 100.f), 0.f, 100.f); }
+	/** What one hit of it does with your stats, before crits. */
+	float GetWeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier) const;
+	/** How far it reaches with your stats. The Range stat counts half for hand weapons. */
+	float GetWeaponReach(const FScrapWeaponDef& Weapon) const { return Weapon.Range * (Weapon.IsMelee() ? FMath::Lerp(1.f, GetRangeMultiplier(), 0.5f) : GetRangeMultiplier()); }
+	/** Attacks a second with your stats. */
+	float GetWeaponRate(const FScrapWeaponDef& Weapon) const { return 1.f / FMath::Max(0.01f, Weapon.Cooldown * GetCooldownMultiplier()); }
 
 	FName CharacterId;
 	/** Decides which map-only things are for sale. */
@@ -166,6 +205,7 @@ public:
 	int32 Level = 0;
 	float XP = 0.f; // towards the next level
 	int32 PendingLevels = 0;
+	bool bNoPauses = false; // in endless after a win: no level ups and no mystery boxes. Never Ending mode keeps both
 	TArray<FScrapLevelChoice> LevelChoices;
 	int32 BoltsEarned = 0;
 	float DamageDealt = 0.f;
@@ -177,6 +217,8 @@ public:
 	int32 GetRoundKills() const { int32 Sum = OtherKills; for (const FScrapOwnedWeapon& W : Weapons) Sum += W.RoundKills; return Sum; }
 	TArray<FScrapOwnedWeapon> Weapons;
 	TMap<FName, int32> Items;
+	/** The same items, the one you got last at the end. Another copy moves its item to the end. */
+	TArray<FName> ItemOrder;
 	TArray<FScrapOffer> Offers;
 	FName Special;
 	/** What the pick after round 10 offers. */
@@ -196,6 +238,8 @@ public:
 	void Count(FName What, double Amount = 1.0) { Tally.FindOrAdd(What) += Amount; }
 	void Best(FName What, double Value) { double& V = Tally.FindOrAdd(What); V = FMath::Max(V, Value); }
 	int32 RoundHits = 0; // times hurt this round
+	/** Takes back the bolts, experience and health that this round brought in, for when it is played again. */
+	void UndoRound();
 	int32 RunRerolls = 0; // paid ones, this run
 	int32 GetEmptySlots() const { return FMath::Max(0, GetMaxWeapons() - Weapons.Num()); }
 	/** Told about every choice in the shop and between rounds, for the play log. Gets a name and the inside of a JSON object. */
@@ -204,9 +248,9 @@ public:
 
 private:
 	void Tell(const TCHAR* What, const FString& Fields = FString()) const { if (OnNote) OnNote(What, Fields); }
-	void TellShelf() const;
 	void RefreshSets() const;
 	mutable float SetStats[static_cast<int32>(EScrapStat::Count)] = {};
+	mutable float Unlinked[static_cast<int32>(EScrapStat::Count)] = {}; // every stat before items that turn one into another
 	mutable TArray<FScrapOwnedWeapon> SetsFor;
 	mutable FName SetsForCharacter;
 	mutable bool bSetsOld = true;
@@ -216,14 +260,23 @@ private:
 	void PayReroll(int32 Cost);
 	float RerollBonus = 0.f; // % damage until the end of the next round
 	int32 KillsTowardsHP = 0;
+	struct FRoundStart { int32 Bolts = 0, BoltsEarned = 0, Level = 0, PendingLevels = 0, KillsTowardsHP = 0; float XP = 0.f; };
+	FRoundStart Before; // as it was when the round began
+	float RoundKillHP = 0.f; // max health from kills this round
 	void RollOffers();
-	int32 RollTier();
+	int32 RollTier(bool bWeapon = false);
+	/** Adds up every owned item that turns one thing into another. Base is every stat without them. */
+	void AddBuilds(const TMap<FName, int32>& Owned, const float* Base, float* Out) const;
+	int32 CountBuild(const FScrapItemDef& Item, const float* Base) const;
 	float CardWeight(const FScrapItemDef& Item) const;
-	int32 ScalePrice(float Base) const;
+	float FullPrice(float Base) const;
+	int32 Discounted(float Full) const;
+	int32 ScalePrice(float Base) const { return Discounted(FullPrice(Base)); }
 	int32 FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) const;
 
 	float Stats[static_cast<int32>(EScrapStat::Count)] = {};
 	float Charge = 0.f;
+	float ChargeTime = 0.f; // seconds it has been charging, which starts once the last use is over
 	int32 FightRound = 1;
 	float InvulnerableUntil = -1.f;
 	float HurtBlastAt = -1.f; // not before this time

@@ -23,7 +23,6 @@ UScrapSave& UScrapSave::Get()
 			Save = NewObject<UScrapSave>();
 			Save->ResetSettings();
 		}
-		if (Save->Version < 1) { Save->Version = 1; Save->bStartFirstPerson = true; }
 		if (Save->Version < 2)
 		{
 			// Lifetime stats are newer than the records, so start them from what the records know.
@@ -38,6 +37,7 @@ UScrapSave& UScrapSave::Get()
 				for (const TPair<FName, int32>& W : R.Value.RoundBy) Save->Totals.FindOrAdd(FName(TEXT("As:") + W.Key.ToString())) += 1.0;
 			}
 		}
+		if (Save->Version < 3) { Save->Version = 3; Save->bStartFirstPerson = false; } // overhead became the normal view
 		Save->AddToRoot();
 		Loaded = Save;
 	}
@@ -53,7 +53,7 @@ void UScrapSave::ResetSettings()
 	bFullscreen = true;
 	bInvertY = false;
 	bDamageNumbers = true;
-	bStartFirstPerson = true;
+	bStartFirstPerson = false;
 	bAutoFire = true;
 	StickSpeed = 1.f;
 	bCameraShake = true;

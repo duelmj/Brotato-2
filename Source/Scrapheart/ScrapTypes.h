@@ -10,6 +10,10 @@ enum class EScrapStat : uint8
 	Regen,       // HP per 10 seconds
 	LifeSteal,   // % chance per hit to heal 1
 	Damage,      // %
+	Melee,       // points added to each hit, as far as the weapon uses them. The same goes for the next three
+	Ranged,
+	Fire,
+	Engineering, // turrets and mines grow with nothing else
 	AttackSpeed, // %
 	CritChance,  // %
 	Range,       // %
@@ -20,7 +24,6 @@ enum class EScrapStat : uint8
 	Luck,        // % better shop tiers
 	Salvage,     // bolts at the end of each round
 	Harvest,     // % of the bolts still on the floor that you get when a round ends
-	Thorns,      // damage to whatever hits you
 	Volatile,    // % chance a scrapped enemy explodes
 	Explosive,   // % on all your explosions, on top of Damage
 	Pierce,      // extra enemies each shot passes through
@@ -37,7 +40,9 @@ UENUM()
 enum class EScrapMode : uint8 { Rounds, NeverEnding };
 
 UENUM()
-enum class EScrapOfferKind : uint8 { Weapon, Item, Upgrade, Special };
+enum class EScrapOfferKind : uint8 { Weapon, Item, Special };
+/** Kinds of turrets, in the order of UScrapBalance::Turrets. */
+enum class EScrapSentry : uint8 { Gun, Fire, Medic, Laser, Rocket };
 
 /** What a special does once it is charged. */
 UENUM()
@@ -72,8 +77,7 @@ enum class EScrapPerk : uint8
 	FreeReroll, // free rerolls in each shop
 	Discount,   // % off in the shop
 	Learning,   // % more experience
-	BigGame,    // % damage to elites and bosses
-	Gadget,     // % damage from sentries, mines, orbiting blades and chickens
+	BigGame,    // % damage to elites and mini bosses, but not to the boss
 	Chicken,       // robot chickens that fight with you
 	ChickenDamage, // % more chicken damage, and a bigger chicken
 	ChickenSpeed,  // % faster running and pecking
@@ -88,9 +92,8 @@ enum class EScrapPerk : uint8
 	BoltZap,    // % chance a picked up bolt zaps something
 	Hoard,      // % damage for bolts held, up to this much
 	Loner,      // % damage for each empty weapon slot
-	Retaliate,  // explosion when hurt
 	Momentum,   // % damage while moving
-	FirstBlood, // % damage to undamaged enemies
+	FirstBlood, // % damage to undamaged enemies, but not to bosses and mini bosses
 	SlowHit,    // % chance to slow
 	DoubleBolt, // % chance a bolt counts twice
 	CritBlast,  // % chance a critical hit explodes
@@ -108,6 +111,16 @@ enum class EScrapPerk : uint8
 	Trail,        // burning footprints that hurt enemies
 	Crowd,        // % damage for each enemy near you
 	ChickenGold,  // a golden chicken that drops this many bolts a second
+	Unplug,       // data centers break in one hit
+	Medic,        // turrets that repair you when you are near
+	FireSentry,   // turrets with a short reach that set fires
+	LaserSentry,  // turrets with a beam that goes through everything
+	RocketSentry, // turrets with slow rockets
+	TurretCrit,   // % chance for a turret or a mine to hit twice as hard
+	TurretSpeed,  // % faster turrets
+	PierceKeep,   // piercing shots lose this many % less of their damage
+	Bounce,       // shots jump on to this many more enemies
+	Mixed,        // % damage while holding melee and ranged weapons
 	Count UMETA(Hidden)
 };
 
@@ -115,7 +128,7 @@ UENUM()
 enum class EScrapGunShape : uint8 { Rifle, Smg, Shotgun, Sniper, Launcher, Welder, Saw, Flame, Fist, Needle,
 	Revolver, Minigun, Laser, Cooler, Bow, Hubcap, Rocket,
 	Wrench, Blade, Snips, Sledge, Chainsaw, Prod, Poker, Pan, Flail, Mallet, Drill,
-	Eruptor, Ladle, Nuke, Gamma, FuelRod };
+	Eruptor, Ladle, Nuke, Gamma, FuelRod, Spanner, Plunger };
 
 UENUM()
 enum class EScrapBrain : uint8 { Chase, Shooter, Charger, Bomber, Flyer, Healer, Lobber, Boss, Magnet, Saw, Siren, Boiler, Runner, Cloaker, Guard, Oiler, Sniper, Spawner, Roller, DataCenter };
@@ -181,6 +194,14 @@ struct FScrapWeaponDef
 	UPROPERTY(EditAnywhere, Category = "Weapon") float SpreadDegrees = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Weapon") float CritChance = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Weapon") float CritMultiplier = 2.f;
+	/** How much of Melee, Ranged, Fire and Engineering each hit gets, in percent. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") TArray<FScrapStatMod> Shares;
+	/** % of its damage a shot loses with every enemy it goes through. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float PierceLoss = 50.f;
+	/** From this tier on every blow also pushes and slows everyone around you. 0 is never. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") int32 WaveTier = 0;
+	/** Every second hit on the same enemy does this many times the damage. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float SecondHit = 1.f;
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 Pellets = 1;
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 Pierce = 0;
 	UPROPERTY(EditAnywhere, Category = "Weapon") float Knockback = 200.f;
@@ -202,6 +223,8 @@ struct FScrapWeaponDef
 	/** The sets it belongs to. */
 	UPROPERTY(EditAnywhere, Category = "Weapon") TArray<FName> Sets;
 	bool IsMelee() const { return Melee != EScrapMelee::None; }
+	/** A weapon for close up. The Pneumatic Fist is one too, although its punch flies like a shot. */
+	bool IsHand() const { return IsMelee() || Shape == EScrapGunShape::Fist; }
 	/** First shop that may sell it. */
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MinRound = 1;
 	/** Only sold on this map. Empty is everywhere. */
@@ -214,6 +237,10 @@ struct FScrapWeaponDef
 	UPROPERTY(EditAnywhere, Category = "Weapon") int32 MaxOwned = 0;
 	/** Seconds an explosion keeps burning the ground. Only enemies are hurt. */
 	UPROPERTY(EditAnywhere, Category = "Weapon") float GroundFire = 0.f;
+	/** Above 0 it leaves a mine behind you every so many seconds, quicker at higher tiers. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float MineSeconds = 0.f;
+	/** Above 0 it also puts a turret in the arena, of another kind at each tier. 1 is as strong as one from an item. */
+	UPROPERTY(EditAnywhere, Category = "Weapon") float Turret = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Weapon") FLinearColor Color = FLinearColor::White;
 };
 
@@ -236,7 +263,6 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") FName Id;
 	UPROPERTY(EditAnywhere, Category = "Item") FString DisplayName;
 	UPROPERTY(EditAnywhere, Category = "Item") FString Description;
-	UPROPERTY(EditAnywhere, Category = "Item") bool bUpgrade = false;
 	UPROPERTY(EditAnywhere, Category = "Item") int32 Price = 10;
 	UPROPERTY(EditAnywhere, Category = "Item") int32 Tier = 1;
 	UPROPERTY(EditAnywhere, Category = "Item") int32 MaxOwned = 0;
@@ -250,6 +276,8 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat FromStat = EScrapStat::Count;
 	UPROPERTY(EditAnywhere, Category = "Item") float FromPer = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> FromMods;
+	/** No more than this many times. 0 is no limit. */
+	UPROPERTY(EditAnywhere, Category = "Item") int32 FromMost = 0;
 	bool IsBuild() const { return !ForMods.IsEmpty() || !FromMods.IsEmpty(); }
 	/** Lucky items: cards that raise this stat turn up this many percent more often. */
 	UPROPERTY(EditAnywhere, Category = "Item") EScrapStat LuckStat = EScrapStat::Count;
@@ -266,6 +294,7 @@ struct FScrapItemDef
 	UPROPERTY(EditAnywhere, Category = "Item") FName Map;
 	/** Gained again at the end of every round. */
 	UPROPERTY(EditAnywhere, Category = "Item") TArray<FScrapStatMod> RoundMods;
+	bool GivesLife() const { return Mods.ContainsByPredicate([](const FScrapStatMod& M) { return M.Stat == EScrapStat::ExtraLives && M.Amount > 0.f; }); }
 	bool IsLucky() const { return LuckAmount > 0.f && LuckStat != EScrapStat::Count; }
 };
 
@@ -379,6 +408,8 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") FName StartingWeapon;
 	/** 0 uses the normal limit. */
 	UPROPERTY(EditAnywhere, Category = "Character") int32 MaxWeapons = 0;
+	/** The most Dodge that counts. 0 is the same as for everyone. */
+	UPROPERTY(EditAnywhere, Category = "Character") float MaxDodge = 0.f;
 	UPROPERTY(EditAnywhere, Category = "Character") int32 StartingBolts = 0;
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FName> StartingItems;
 	/** Things it can do without owning an item for them. */
@@ -395,6 +426,8 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") float ArenaScale = 1.f;
 	/** The shop only offers hand weapons. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bMeleeOnly = false;
+	/** Multiplies how far its turrets stand apart. */
+	UPROPERTY(EditAnywhere, Category = "Character") float TurretSpread = 1.f;
 	/** Never holds a weapon, and is never offered one. */
 	UPROPERTY(EditAnywhere, Category = "Character") bool bNoWeapons = false;
 	/** Its weapons only work while it stands still. */
@@ -411,6 +444,24 @@ struct FScrapCharacterDef
 	UPROPERTY(EditAnywhere, Category = "Character") TArray<FScrapStatMod> Mods;
 	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Shell = FLinearColor::White;
 	UPROPERTY(EditAnywhere, Category = "Character") FLinearColor Trim = FLinearColor::White;
+};
+
+/** What a turret does. They come in the order of EScrapSentry. */
+USTRUCT()
+struct FScrapTurretDef
+{
+	GENERATED_BODY()
+	/** One hit, or what one repair gives back. */
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float Damage = 10.f;
+	/** How much of Engineering and of Fire is added to it, in percent. */
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float Share = 100.f;
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float FireShare = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float Cooldown = 0.7f;
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float Range = 1000.f;
+	/** Fire each second, for every point of damage. */
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float Burn = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Gadgets") float Explosion = 0.f;
+	UPROPERTY(EditAnywhere, Category = "Gadgets") int32 Pierce = 0;
 };
 
 USTRUCT()
@@ -538,6 +589,7 @@ struct FScrapOffer
 	EScrapOfferKind Kind = EScrapOfferKind::Item;
 	FName Id;
 	int32 Price = 0;
+	float FullPrice = 0.f; // before the shop discount
 	int32 Tier = 1;
 	bool bSold = false;
 	bool bLocked = false;

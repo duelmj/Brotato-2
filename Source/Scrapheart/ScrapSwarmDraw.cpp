@@ -97,8 +97,8 @@ void AScrapSwarm::DrawGun(const FTransform& Base, const FScrapWeaponDef& W, int3
 		{ EScrapModel::Gun_Revolver, 36, 13 }, { EScrapModel::Gun_Minigun, 50, 15 }, { EScrapModel::Gun_Laser, 46, 12 }, { EScrapModel::Gun_Cooler, 38, 15 }, { EScrapModel::Gun_Bow, 0, 9 }, { EScrapModel::Gun_Hubcap, 0, 10 }, { EScrapModel::Gun_Rocket, 52, 18 },
 		{ EScrapModel::Gun_Wrench, 0, 5 }, { EScrapModel::Gun_Blade, 0, 5 }, { EScrapModel::Gun_Snips, 0, 5 }, { EScrapModel::Gun_Sledge, 0, 5 }, { EScrapModel::Gun_Chainsaw, 0, 12 }, { EScrapModel::Gun_Prod, 0, 6 },
 		{ EScrapModel::Gun_Poker, 0, 5 }, { EScrapModel::Gun_Pan, 0, 5 }, { EScrapModel::Gun_Flail, 0, 5 }, { EScrapModel::Gun_Mallet, 0, 5 }, { EScrapModel::Gun_Drill, 0, 12 },
-		{ EScrapModel::Gun_Eruptor, 44, 27 }, { EScrapModel::Gun_Ladle, 0, 5 }, { EScrapModel::Gun_Nuke, 62, 30 }, { EScrapModel::Gun_Gamma, 46, 14 }, { EScrapModel::Gun_FuelRod, 0, 6 } };
-	static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EScrapGunShape::FuelRod) + 1);
+		{ EScrapModel::Gun_Eruptor, 44, 27 }, { EScrapModel::Gun_Ladle, 0, 5 }, { EScrapModel::Gun_Nuke, 62, 30 }, { EScrapModel::Gun_Gamma, 46, 14 }, { EScrapModel::Gun_FuelRod, 0, 6 }, { EScrapModel::Gun_Spanner, 0, 5 }, { EScrapModel::Gun_Plunger, 0, 5 } };
+	static_assert(UE_ARRAY_COUNT(Looks) == static_cast<int32>(EScrapGunShape::Plunger) + 1);
 	const FGunLook& Look = Looks[static_cast<int32>(W.Shape)];
 	const float Now = GetWorld()->GetTimeSeconds();
 	FScrapPaint P;
@@ -193,7 +193,7 @@ void AScrapSwarm::DrawChickens()
 		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), CrowdRadius * 2.f * Click, FLinearColor(0.45f, 1.f, 0.1f), (0.10f + 0.28f * Hot2) * (1.f - Click), 0.f, true);
 	}
 	if (Game->GetPhase() == EScrapPhase::Combat && Run->GetPerk(EScrapPerk::Aura) > 0.f)
-		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), AuraRadius * 2.f, FLinearColor(0.3f, 0.7f, 1.f), 0.16f, 0.f, true);
+		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), AuraRadius * 2.f, FLinearColor(0.3f, 0.7f, 1.f), 0.04f, 0.f, true); // barely visible, on purpose
 }
 
 void AScrapSwarm::DrawBoss(const FScrapEnemy& E, const FTransform& Base)
@@ -570,11 +570,19 @@ void AScrapSwarm::DrawGadgets()
 	P.Accent = Cyan;
 	for (const FScrapSentry& S : Sentries)
 	{
-		P.Paint = S.bServer ? FLinearColor(0.35f, 0.12f, 0.6f) : Mine;
+		// Each kind has colors of its own, in the order of EScrapSentry.
+		static const FLinearColor Paints[] = { Mine, { 0.6f, 0.12f, 0.03f }, { 0.75f, 0.75f, 0.72f }, { 0.08f, 0.08f, 0.1f }, { 0.22f, 0.3f, 0.08f } };
+		static const FLinearColor Accents[] = { Cyan, { 1.f, 0.4f, 0.05f }, { 0.2f, 1.f, 0.35f }, { 1.f, 0.1f, 0.35f }, { 1.f, 0.8f, 0.1f } };
+		const int32 Kind = static_cast<int32>(S.Kind);
+		P.Paint = S.bServer ? FLinearColor(0.35f, 0.12f, 0.6f) : Paints[Kind];
+		P.Accent = Accents[Kind];
+		if (S.Kind == EScrapSentry::Medic) DrawMark(EScrapSprite::Ring, S.Pos + FVector(0, 0, 3), UScrapBalance::Get().Turrets[Kind].Range, P.Accent, 0.18f); // stand in here
 		DrawModel(EScrapModel::SentryBase, FTransform(FRotator(0, 45, 0), S.Pos), P);
 		DrawModel(EScrapModel::SentryHead, FTransform(FRotator(0, S.Yaw, 0), S.Pos + FVector(0, 0, 88) - FRotator(0, S.Yaw, 0).Vector() * 8.f * S.Recoil), P);
-		if (S.Recoil > 0.7f) DrawLight(EScrapSprite::Star, S.Pos + FVector(0, 0, 90) + FRotator(0, S.Yaw, 0).Vector() * 62.f, 100, Cyan, 1.f);
+		if (S.Recoil > 0.7f) DrawLight(EScrapSprite::Star, S.Pos + FVector(0, 0, 90) + FRotator(0, S.Yaw, 0).Vector() * 62.f, 100, P.Accent, 1.f);
 	}
+	P.Paint = Mine;
+	P.Accent = Cyan;
 	for (const FScrapMine& M : Mines)
 	{
 		DrawModel(EScrapModel::Mine, FTransform(FRotator::ZeroRotator, M.Pos), P);

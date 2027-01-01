@@ -14,6 +14,7 @@ void AScrapPilot::BeginPlay() { AActor::BeginPlay(); } // none of the test bot's
 void AScrapPilot::Begin(int32 Level)
 {
 	Skill = Level >= 2 ? AllHabits : 0;
+	Nerve = 0.f;
 	Care = Saver = 1.f;
 	Style = NAME_None;
 	LastPhase = EScrapPhase::MainMenu;
@@ -63,7 +64,7 @@ void AScrapPilot::Tick(float Dt)
 	{
 		if (Quiet < 1.6f || Run->LevelChoices.IsEmpty()) break;
 		int32 Pick = 0;
-		auto Gain = [this, RoundsLeft](int32 i) { const FScrapStatMod& M = Run->LevelChoices[i].Mod; return WorthOfStat(*Run, M.Stat, M.Amount, RoundsLeft); };
+		auto Gain = [this, RoundsLeft](int32 i) { return WorthOfMod(*Run, Run->LevelChoices[i].Mod, RoundsLeft); };
 		for (int32 i = 1; i < Run->LevelChoices.Num(); ++i) if (Gain(i) > Gain(Pick)) Pick = i;
 		Quiet = 0.f;
 		Game->PickLevelUp(Pick);

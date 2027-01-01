@@ -207,17 +207,6 @@ def PiggyTank(m):
     m.cyl((17, -9, 26), 3.4, 26, GRY, "x", seg=12)
 
 
-@picture
-def SpikedBumper(m):
-    m.poly((0, 0, 0), arc(0, -52, 62, 58, 122, 12) + arc(0, -52, 46, 122, 58, 12), 13, SIL, bevel=2)
-    for a in (62, 76, 90, 104, 118):
-        y, z = 60 * math.cos(math.radians(a)), -52 + 60 * math.sin(math.radians(a))
-        m.cone((3, y, z + 6), 5, 20, C(.45, .47, .52, .8), (a - 90, 0, 0), seg=8)
-    for s in SIDES:
-        m.cyl((7, s * 18, -1), 4.4, 4, YL, "x", seg=14)
-    m.box((7, 0, 1), (3, 18, 7), CR, bevel=.7)
-
-
 # --- uncommon
 @picture
 def HotCapacitor(m):
@@ -265,13 +254,6 @@ def CrackedScope(m):
     m.cyl((0, 0, 13), 5, 8, GRY, seg=12)
     m.box((0, 0, -11), (24, 6, 8), GRY, bevel=1)
     m.pop()
-
-
-@picture
-def PorcupinePlate(m):
-    m.poly((0, 0, 0), [(-20, 20), (20, 20), (22, -2), (0, -26), (-22, -2)], 8, C(.36, .22, .12, .3), bevel=2)
-    for i, (y, z) in enumerate(((-13, 13), (0, 15), (13, 13), (-15, 1), (-5, 3), (6, 3), (15, 1), (-7, -9), (7, -9), (0, -18))):
-        m.cone((14, y * 1.15, z * 1.15), 3, 24, CR if i % 2 else SIL, (z * 1.4, 90 - 0, y * 1.6), seg=7)
 
 
 @picture
@@ -467,6 +449,32 @@ def OpenTill(m):
         m.cyl((8.4, -9 + 9 * (i % 3), 19 + 7 * (i // 3)), 2.6, 4, CR if i % 2 else RD, (0, 72, 0), seg=10)
     m.box((-8, 0, 40), (6, 28, 12), INK, bevel=1)
     m.box((-4.6, 0, 40), (1, 22, 6), LIME, bevel=0)
+
+
+def tripod(m):
+    for a in (30, 150, 270):
+        x, y = math.cos(math.radians(a)), math.sin(math.radians(a))
+        m.pipe([(0, 0, 4), (x * 22, y * 22, -26)], 3, GRY, seg=8)
+
+
+@picture
+def NurseBolts(m):  # a white turret with a green cross and a little cap
+    tripod(m)
+    m.box((0, 0, 14), (30, 34, 26), SIL, bevel=4)
+    m.box((16, 0, 13), (2, 20, 6), C(.05, .7, .15, glow=.3), bevel=.5)
+    m.box((16, 0, 13), (2, 6, 20), C(.05, .7, .15, glow=.3), bevel=.5)
+    m.box((0, 0, 31), (18, 24, 8), SIL, bevel=2)
+    m.box((10, 0, 31), (1.5, 9, 3), RD, bevel=.3)
+
+
+@picture
+def GrillSergeant(m):  # a round grill on legs that shoots flames
+    tripod(m)
+    m.ball((0, 0, 14), 34, RD)
+    m.ring((0, 0, 15), 17.5, 2.4, 3, INK, seg=26)
+    m.cyl((20, 0, 14), 6, 20, INK, "x", seg=14)
+    m.ball((34, 0, 14), 12, C(1, .3, .03, glow=.6))
+    m.cyl((0, 0, 33), 3, 7, INK, seg=12)
 
 
 @picture
@@ -1172,6 +1180,20 @@ def TheBigRedButton(m):
 
 
 @picture
+def OffSwitch(m):  # a big lever on a wall plate, pulled down, with the light out
+    m.box((0, 0, 0), (6, 40, 56), SIL, bevel=3)
+    for s in SIDES:
+        for t in SIDES:
+            m.cyl((3.6, s * 15, t * 23), 2.2, 2, INK, "x", seg=10)
+    m.box((4, 0, -2), (4, 14, 30), INK, bevel=1.5)
+    m.push((7, 0, -2), (0, 34, 0))
+    m.box((6, 0, 0), (16, 7, 7), GRY, bevel=1.5)
+    m.ball((17, 0, 0), 7.5, RD)
+    m.pop()
+    m.ball((4, 0, 21), 5, C(.25, .03, .03))
+
+
+@picture
 def ExtensionCord(m):
     for r, z in ((19, 0), (17, 5), (15, 10)):
         m.ring((0, -6, z), r, 4.4, 5, OR, seg=26)
@@ -1502,21 +1524,6 @@ def RabbitsFoot(m):
 
 
 @picture
-def Pincushion(m):
-    m.ball((0, 0, 0), (40, 42, 30), RD, seg=22, rings=14)
-    for i in range(6):
-        a = 60 * i
-        m.pipe([(0, 0, 15.6), (14 * math.cos(math.radians(a)), 14 * math.sin(math.radians(a)), 11), (20.6 * math.cos(math.radians(a)), 21 * math.sin(math.radians(a)), 0)], 1, C(.40, .02, .03), seg=5)
-    for i in range(5):
-        m.ball((8 * math.cos(1.256 * i), 8 * math.sin(1.256 * i), 16), (12, 5, 3), LEAF, (0, 0, 72 * i), seg=8, rings=6)
-    for i, (y, a, c) in enumerate(((-15, 34, SUN), (-8, 14, BL), (3, -4, WH), (10, -20, PK), (17, -40, LEAF))):
-        m.push((8, y, 10), (a, 12, 0))
-        m.cyl((0, 0, 10), .8, 20, SIL, seg=6, bevel=0)
-        m.ball((0, 0, 21), 6, c, seg=12, rings=9)
-        m.pop()
-
-
-@picture
 def OverflowValve(m):
     m.cyl((0, 0, -6), 9, 50, GRY, "y", seg=18, bevel=0)
     for s in SIDES:
@@ -1664,37 +1671,6 @@ def LuckySalvage(m):
 
 
 @picture
-def LuckyThorns(m):
-    m.lathe((0, 0, 0), [(10, 0), (13, 13), (15, 13), (15, 17)], C(.62, .25, .11), seg=20)
-    m.ball((0, 0, 34), (22, 22, 42), GR, seg=18, rings=14)
-    for s, z in ((1, 32), (-1, 37)):
-        m.pipe([(0, s * 9, z), (0, s * 19, z), (0, s * 19, z + 12)], 4.4, GR, seg=10)
-        m.ball((0, s * 19, z + 12), 9, GR, seg=10, rings=8)
-    for z in range(22, 52, 7):
-        for a in (-50, -15, 20, 55):
-            r = 10.4 * (1 - ((z - 34) / 23) ** 2) ** .5
-            m.cone((r * math.cos(math.radians(a)) + 1, r * math.sin(math.radians(a)), z), .8, 5, CR, (0, 90, a), seg=5)
-    for i in range(5):
-        m.ball((3 * math.cos(1.256 * i), 5 * math.sin(1.256 * i), 56), 6, PK, seg=8, rings=6)
-    clover(m, (15, 0, 8), 5)
-
-
-@picture
-def LuckyVolatile(m):
-    m.push((0, 0, 0), (-20, 0, 0))
-    m.cyl((0, 0, 0), 9, 34, RD, seg=18, bevel=.6)
-    m.cone((0, 0, 24), 12, 15, GOLD, seg=18)
-    for z in (-13, 13):
-        m.ring((0, 0, z), 9.8, 2, 4, GOLD, seg=18)
-    m.cyl((-2, -9, -20), 1.4, 44, TAN, seg=7, bevel=0)
-    m.push((0, 0, -17), (180, 0, 0))
-    m.flame((0, 0, 0), 7, 18, FIRE, SUN, 3)
-    m.pop()
-    m.pop()
-    clover(m, (10, 0, 0), 7)
-
-
-@picture
 def LuckyExplosive(m):
     m.box((0, 0, 0), (13, 40, 26), C(.10, .30, .16), bevel=1)
     m.box((0, 0, 3), (14, 40.6, 2), GOLD, bevel=0)
@@ -1722,24 +1698,6 @@ def LuckyPierce(m):
 
 
 @picture
-def LuckyExtraLives(m):
-    m.ball((0, 0, 13), (28, 30, 30), WH, seg=18, rings=12)
-    m.ball((3, 0, 36), (25, 30, 24), WH, seg=18, rings=12)
-    for s in SIDES:
-        m.cone((2, s * 9, 49), 5.4, 11, WH, (s * -10, 0, 0), seg=8, tip=.1)
-        m.cone((4, s * 9, 48), 3.4, 8, PK, (s * -10, 0, 0), seg=8, tip=.1)
-        m.box((14.6, s * 6, 38), (2, 6, 1.6), INK, (s * 12, 0, 0), bevel=0)
-        m.ball((12, s * 7, 2), (12, 10, 7), WH, seg=10, rings=7)
-        for z in (31, 34):
-            m.box((14, s * 11, z), (1, 9, .8), INK, (s * 4, 0, 0), bevel=0)
-    m.ball((16, 0, 34), 2.8, PK, seg=8, rings=6)
-    m.cyl((4, 17, 36), 4.4, 20, WH, (-8, 0, 0), seg=12)
-    m.ball((5, 18, 47), 11, WH, seg=12, rings=9)
-    m.ring((3, 0, 25), 12.6, 2.4, 3.4, RD, seg=20)
-    m.ball((15, 0, 23), 6, GOLD, seg=10, rings=8)
-    clover(m, (15, -2, 11), 6)
-
-
 @picture
 def LuckyEnemyDamage(m):
     m.lathe((0, 0, 0), [(20, 0), (22, 4), (18, 4)], GOLD, seg=22)
@@ -1750,3 +1708,419 @@ def LuckyEnemyDamage(m):
     m.cyl((0, 0, 38), .8, 5, INK, seg=6, bevel=0)
     m.flame((0, 0, 38), 6, 22, FIRE, SUN, 3)
     clover(m, (11, 0, 16), 7)
+
+
+# --- what used to be plain upgrades
+@picture
+def UpPlating(m):  # three plates bolted on top of each other
+    for i in range(3):
+        m.push((-7 + 7 * i, 5 - 5 * i, 5 - 5 * i), (6 - 6 * i, 0, 0))
+        m.box((0, 0, 0), (6, 42, 42), (RUST, GRY, SIL)[i], bevel=2)
+        m.bolts([(4, y * 16, z * 16) for y in SIDES for z in SIDES], 2.6, GOLD if i == 2 else INK, "x")
+        m.pop()
+    m.box((11, -5, -5), (2, 22, 5), YL, (45, 0, 0), bevel=.4)
+
+
+@picture
+def UpDamage(m):  # fat rivets
+    for y, z, a, s in ((-15, -4, 14, 1), (14, -6, -12, 1), (0, 12, 2, 1.15)):
+        m.push((z * .3, y, z), (a, 0, 0), s)
+        m.cyl((0, 0, -8), 6, 26, SIL, seg=16, bevel=1)
+        m.dome((0, 0, 5), (26, 26, 18), COP)
+        m.cyl((0, 0, 4), 13, 3, COP, seg=20, bevel=.8)
+        m.pop()
+
+
+@picture
+def UpTrigger(m):  # a trigger with a drop of oil
+    m.box((0, 2, 20), (12, 46, 12), GRY, bevel=2)
+    m.ring((0, 2, 2), 17, 3.4, 7, GRY, "x", seg=24)
+    m.pipe([(0, 6, 15), (0, 9, 6), (0, 4, -7)], 3.4, SIL, seg=10)
+    m.ball((6, -13, 5), (8, 9, 13), C(.90, .60, .05, .2), seg=12, rings=9)
+    m.cone((6, -13, 15), 3, 9, C(.90, .60, .05, .2), seg=10)
+
+
+@picture
+def UpServos(m):  # a servo with its horn
+    m.box((0, -2, -8), (22, 40, 28), BL, bevel=2)
+    m.box((0, -2, -2), (24, 54, 4), BL, bevel=1)
+    m.cyl((0, 9, 9), 8, 8, GOLD, seg=18)
+    m.box((0, 9, 15), (9, 44, 4), WH, (0, 0, 24), bevel=1.6)
+    m.cyl((0, 9, 18), 4, 3, SIL, seg=6)
+    for i, c in enumerate((RD, OR, BR)):
+        m.pipe([(6, -20, -16 + 4 * i), (8, -31, -18 + 4 * i), (8, -34, -27 + 3 * i)], 1.5, c, seg=6)
+
+
+@picture
+def UpArmor(m):  # a welded patch
+    m.poly((0, 0, 0), [(-22, 20), (20, 24), (24, -16), (4, -24), (-24, -18)], 6, RUST, bevel=1.4)
+    m.box((5, 0, 1), (5, 28, 26), SIL, (12, 0, 0), bevel=1.2)
+    for i in range(7):
+        for s in SIDES:
+            t = -12 + 4 * i
+            m.ball((7, t * .98 - s * 13 * .2, s * 13 + t * .2 + 1), 4.2, OR, seg=8, rings=6)
+            m.ball((7, s * 14 - t * .2, t * .9 + s * 3 + 1), 4.2, OR, seg=8, rings=6)
+    zap(m, (11, 2, 2), 10, SUN, 2)
+
+
+@picture
+def UpRepair(m):  # a checklist with a plaster
+    m.box((0, 0, 0), (4, 38, 50), BR, bevel=2)
+    paper(m, (4, 0, -2), 32, 42, CR, None, 0)
+    m.box((5, 0, 24), (6, 16, 6), SIL, bevel=1)
+    for i, z in enumerate((11, 0, -11)):
+        m.box((6, 5, z), (1, 16, 3), INK, bevel=0)
+        m.pipe([(7, -12, z), (7, -9, z - 3), (7, -4, z + 5)], 1.3, GR, seg=6)
+    m.box((8, 12, -19), (3, 9, 26), C(.80, .52, .36), (55, 0, 0), bevel=1.4)
+    m.box((9.5, 12, -19), (2, 8, 8), CR, (55, 0, 0), bevel=.6)
+
+
+@picture
+def UpOptics(m):  # a lens and a cloth
+    m.poly((-6, 7, -10), [(-22, -12), (-8, -18), (6, -12), (20, -17), (22, 6), (8, 12), (-10, 8), (-22, 12)], 4, C(.20, .48, .72), (10, 0, 0), bevel=1.2)
+    m.ring((2, -3, 5), 21, 4, 8, INK, "x", seg=30)
+    m.cyl((2, -3, 5), 18, 5, GLASS, "x", seg=30, bevel=1.5)
+    m.pipe([(6, -14, 9), (6, -10, 15), (6, -4, 18)], 1.6, C(1, 1, 1, glow=1), seg=6)
+    m.star((8, 12, 20), 9, 1.6, C(1, 1, .9, glow=1), "x", points=4, inner=.2)
+
+
+@picture
+def UpRange(m):  # a very long barrel with a ruler
+    m.push((0, 0, 4), (38, 0, 0))
+    m.cyl((0, 0, 4), 5, 68, GRY, seg=18, bevel=1)
+    m.cyl((0, 0, 36), 7.4, 11, INK, seg=18, bevel=1.4)
+    m.cyl((0, 0, -25), 9, 14, WOOD, seg=18, bevel=1.4)
+    m.pop()
+    m.push((7, 9, -8), (38, 0, 0))
+    m.box((0, 0, 0), (2.4, 9, 54), YL, bevel=.5)
+    for i in range(9):
+        m.box((1.6, -2.4 + (i % 2), -23 + 5.8 * i), (.8, 4 - 2 * (i % 2), 1), INK, bevel=0)
+    m.pop()
+
+
+@picture
+def UpDodge(m):  # a bearing that lost its balls
+    m.ring((0, -4, 6), 22, 4, 9, SIL, "x", seg=30)
+    m.ring((0, -4, 6), 10, 3.4, 9, SIL, "x", seg=24)
+    for a in (20, 80, 150, 215):
+        m.ball((2, -4 + 15.6 * math.cos(math.radians(a)), 6 + 15.6 * math.sin(math.radians(a))), 8.4, GOLD, seg=14, rings=10)
+    for y, z, d in ((15, -19, 9), (24, -11, 9), (4, -26, 9)):
+        m.ball((6, y, z), d, GOLD, seg=14, rings=10)
+
+
+@picture
+def UpLeech(m):  # a hose that drinks
+    red = C(.55, .03, .03)
+    m.pipe([(0, -26, 22), (0, -12, 25), (0, 2, 18), (0, 2, 4), (0, -12, -2), (0, -18, -12), (0, -8, -20), (0, 8, -18)], 5, INK, seg=12)
+    for p, r in (((0, -5, 23), 20), ((0, -5, 0), -25), ((0, -17, -15), 60)):
+        m.ring(p, 5.4, 1.6, 4, SIL, (0, 90, r), seg=12)
+    m.cyl((0, -28, 22), 6.5, 8, GOLD, "y", seg=14)
+    m.cyl((0, 14, -17), 6.5, 10, GOLD, "y", seg=14)
+    m.ball((2, 25, -17), (12, 13, 12), red, seg=14, rings=10)
+    m.ball((3, 20, 6), (10, 11, 15), red, seg=14, rings=10)
+    m.cone((3, 20, 17), 3.6, 11, red, seg=10)
+
+
+@picture
+def UpLuck(m):  # a washer with a clover cut into it
+    m.ring((0, 0, 0), 19, 9, 7, GOLD, "x", seg=32)
+    for i in range(8):
+        a = math.radians(45 * i)
+        m.ball((4, 19 * math.cos(a), 19 * math.sin(a)), 2.6, COP, seg=8, rings=6)
+    clover(m, (2, 0, 1), 10)
+
+
+@picture
+def UpSalvage(m):  # a stamped permit with a bolt
+    paper(m, (0, -2, 2), 40, 50, CR, (6, 0, 0), 4)
+    seal(m, (5, 10, -13), 10, RD)
+    m.cyl((7, -14, -15), 9, 7, SIL, "x", seg=6, bevel=1)
+    m.cyl((11, -14, -15), 4.6, 5, INK, "x", seg=14, bevel=0)
+
+
+@picture
+def UpHarvest(m):  # a rake with bolts in its teeth
+    m.push((0, 0, 0), (28, 0, 0))
+    m.cyl((0, 0, 14), 2.4, 52, WOOD, seg=10)
+    m.box((0, 0, -13), (5, 42, 5), RD, bevel=1)
+    for i in range(7):
+        m.pipe([(0, -18 + 6 * i, -14), (3, -18 + 6 * i, -24), (8, -18 + 6 * i, -27)], 1.3, SIL, seg=6)
+    m.pop()
+    for y, z in ((2, -25), (16, -19), (23, -28)):
+        m.cyl((10, y, z), 5, 4, GOLD, (20, 70, 0), seg=6, bevel=.6)
+
+
+@picture
+def UpExplosive(m):  # a small keg with a spoon of powder
+    m.lathe((0, 0, -22), [(13, 0), (17, 10), (18, 20), (17, 30), (13, 40)], WOOD, seg=24)
+    for z in (-15, 11):
+        m.ring((0, 0, z), 16.6, 2, 3, INK, seg=24)
+    m.star((17, 0, -2), 11, 2.5, OR, "x", points=8, inner=.5)
+    m.ball((0, 0, 19), (22, 22, 9), INK, seg=14, rings=8)
+    m.pipe([(4, 8, 20), (4, 15, 27), (4, 22, 30)], 1.6, CR, seg=6)
+    m.star((4, 24, 31), 8, 3, SUN, "x", points=8, inner=.45)
+
+
+# --- melee, ranged, fire and engineering
+@picture
+def WorkGloves(m):
+    for s in SIDES:
+        g = YL if s > 0 else OR
+        m.push((s * 5, s * 12, -s * 2), (s * -12, 0, 0))
+        m.box((0, 0, 0), (10, 21, 20), g, bevel=4)
+        for i in range(4):
+            m.cyl((0, -7.6 + 5.1 * i, 15 - abs(i - 1.5) * 1.5), 2.9, 17, g, seg=10, bevel=1.4)
+        m.cyl((0, -s * 13, 1), 3, 15, g, (s * 38, 0, 0), seg=10, bevel=1.4)
+        m.box((0, 0, -14), (12, 22, 9), BL, bevel=1.6)
+        m.box((5, 0, 1), (2, 13, 12), BR, bevel=.6)
+        m.pop()
+
+
+@picture
+def HotSauce(m):
+    m.lathe((0, 0, -28), [(11, 0), (12, 3), (12, 28), (5, 38), (5, 48)], C(.80, .07, .02), seg=24)
+    m.cyl((0, 0, 24), 6, 10, GR, seg=16, bevel=1)
+    m.cyl((0, 0, -12), 12.5, 20, CR, seg=24, bevel=.4)
+    m.flame((13, 0, -19), 4.4, 15, FIRE, SUN, 3)
+
+
+@picture
+def DuctTape(m):
+    m.ring((0, -3, 4), 15, 10, 16, GRY, "x", seg=32)
+    m.ring((0, -3, 4), 9.4, 2, 17, TAN, "x", seg=28)
+    for r in (14, 17):
+        m.ring((8.2, -3, 4), r, .6, .8, SIL, "x", seg=30)
+    m.box((0, 17, -17), (16, 30, 1.6), GRY, (-14, 0, 0), bevel=.3)
+    for i in range(4):
+        m.box((-6 + 4 * i, 33, -21), (3, 4, 1.6), GRY, (-14, 0, 45), bevel=0)
+
+
+@picture
+def BrassKnuckles(m):
+    for i in range(4):
+        y = -18 + 12 * i
+        z = 7 - abs(i - 1.5) * 2.4
+        m.ring((0, y, z), 7, 3.4, 9, GOLD, "x", seg=20)
+        m.cone((0, y, z + 12), 4, 8, GOLD, seg=10)
+    m.pipe([(0, -21, -3), (0, -15, -15), (0, 0, -19), (0, 15, -15), (0, 21, -3)], 4.6, GOLD, seg=12)
+    m.star((7, 12, 15), 8, 1.4, C(1, 1, .9, glow=1), "x", points=4, inner=.2)
+
+
+@picture
+def Sandbag(m):
+    for y, z, a in ((-13, -14, 4), (14, -14, -4), (0, 4, 2)):
+        m.push((z * .2, y, z), (a, 0, 0))
+        m.ball((0, 0, 0), (26, 33, 19), TAN, seg=18, rings=12)
+        m.box((0, 16, 0), (10, 5, 10), TAN, bevel=1.6)
+        m.ring((0, 14, 0), 5, 1.4, 2, BR, "y", seg=12)
+        m.pop()
+    for i in range(4):
+        m.ball((12 + i, 21 + 2 * i, -25), (5, 6, 3), SUN if i == 1 else YL, seg=8, rings=5)
+
+
+@picture
+def CampfireStories(m):
+    for i in range(3):
+        m.cyl((0, 0, -19), 4.6, 46, WOOD, (78, 0, 60 * i + 20), seg=12, bevel=1)
+    m.flame((0, 0, -16), 13, 40, FIRE, SUN, 5)
+    m.pipe([(12, 30, -12), (10, 16, 4), (9, 9, 12)], 1.1, BR, seg=6)
+    m.cyl((9, 8, 13), 5, 9, WH, (50, 0, 0), seg=14, bevel=1.6)
+
+
+@picture
+def Blueprints(m):
+    m.box((0, 0, 0), (3, 46, 36), BL, (6, 0, 0), bevel=.6)
+    m.cyl((3, -3, 20), 4, 48, BL, (96, 0, 0), seg=14, bevel=.6)
+    m.push((3, 0, -2), (6, 0, 0))
+    m.ring((0, -9, 1), 8, .9, 1, WH, "x", seg=24)
+    m.ring((0, -9, 1), 3, .9, 1, WH, "x", seg=16)
+    for z in (9, 1, -7):
+        m.box((0, 12, z), (1, 15, 1.2), WH, bevel=0)
+    m.box((0, 5, 1), (1, 1.2, 17), WH, bevel=0)
+    m.box((0, 19, 1), (1, 1.2, 17), WH, bevel=0)
+    m.box((1, 2, -9), (1.6, 24, 11), INK, (25, 0, 0), bevel=4)
+    m.pop()
+
+
+@picture
+def TeflonCoating(m):  # a pan with an egg that will not stay
+    m.cyl((0, -6, -4), 21, 6, INK, "x", seg=30, bevel=2)
+    m.cyl((3, -6, -4), 18, 3, GRY, "x", seg=30, bevel=1)
+    m.box((0, 24, 12), (6, 30, 7), BR, (30, 0, 0), bevel=2.4)
+    m.ball((7, -9, 1), (4, 24, 20), WH, seg=18, rings=8)
+    m.ball((9, -8, 2), (6, 10, 10), SUN, seg=14, rings=10)
+    for i in range(3):
+        m.pipe([(9, -24 + 7 * i, 24 - 2 * i), (9, -22 + 7 * i, 17 - 2 * i)], 1, C(.6, .9, 1, glow=1), seg=5)
+
+
+@picture
+def OddCouple(m):  # a hammer and a gun, arm in arm
+    m.push((3, 0, 0), (38, 0, 0))
+    m.cyl((0, 0, -4), 2.8, 50, WOOD, seg=10)
+    m.box((0, 0, 20), (13, 30, 13), SIL, bevel=2)
+    m.pop()
+    m.push((-3, 0, 0), (-38, 0, 0))
+    m.box((0, 0, 9), (10, 11, 38), BL, bevel=2)
+    m.cyl((0, 0, 31), 3, 10, INK, seg=12)
+    m.box((0, 9, -12), (8, 20, 10), WOOD, (-14, 0, 0), bevel=2)
+    m.pop()
+    heart(m, (12, 0, 0), 9, RD, 4)
+
+
+@picture
+def UnionContract(m):
+    paper(m, (0, 0, 2), 42, 52, CR, (-5, 0, 0), 3)
+    m.cyl((4, 0, -12), 9, 3, GOLD, "x", seg=24, bevel=.6)
+    m.gear((6, 0, -12), 8, 2.4, BL, "x", teeth=9)
+    m.push((7, 15, -14), (-40, 0, 0))
+    m.cyl((0, 0, 8), 2, 26, NAVY, seg=10)
+    m.cone((0, 0, -8), 2, 7, GOLD, (180, 0, 0), seg=8)
+    m.pop()
+
+
+@picture
+def Anvil(m):
+    m.box((0, 0, 13), (17, 38, 12), GRY, bevel=2)
+    m.cone((0, 29, 13), 7, 24, GRY, (-90, 0, 0), seg=14)
+    m.box((0, 0, 1), (11, 18, 16), GRY, bevel=2, taper=(.8, .8))
+    m.box((0, 0, -12), (20, 32, 10), GRY, bevel=2)
+    m.pipe([(0, -14, 18), (0, -11, 31), (0, 8, 31), (0, 11, 18)], 2.6, RD, seg=10)
+
+
+@picture
+def CameraTripod(m):
+    for a in (90, 210, 330):
+        m.pipe([(0, 0, 2), (20 * math.cos(math.radians(a)) + 4, 20 * math.sin(math.radians(a)), -31)], 2.3, GRY, seg=9)
+    m.cyl((0, 0, 3), 6, 6, INK, seg=16)
+    m.box((0, 0, 16), (16, 34, 21), INK, bevel=2.4)
+    m.box((0, -6, 28), (10, 12, 5), GRY, bevel=1.2)
+    m.cyl((11, 2, 16), 9, 10, GRY, "x", seg=22, bevel=1)
+    m.cyl((16, 2, 16), 6.6, 3, GLASS, "x", seg=20, bevel=1)
+    m.ball((9, -12, 23), 4, RD, seg=10, rings=7)
+
+
+@picture
+def EngineeringDegree(m):  # a rolled degree and a cap
+    m.cyl((0, 0, -15), 7, 44, CR, (90, 0, 0), seg=18, bevel=.6)
+    m.ring((0, 2, -15), 7.2, 2, 6, RD, "y", seg=18)
+    seal(m, (8, 2, -15), 7, GOLD)
+    m.cyl((0, 0, 4), 12, 10, NAVY, seg=18)
+    m.box((0, 0, 12), (36, 36, 3), NAVY, (0, 0, 45), bevel=.8)
+    m.pipe([(0, 0, 14), (14, 12, 14), (17, 15, 1)], 1.1, GOLD, seg=6)
+    m.ball((17, 15, -2), 6, GOLD, seg=10, rings=7)
+
+
+@picture
+def LaserLevel(m):
+    m.box((0, -6, 0), (15, 40, 17), YL, bevel=2)
+    m.box((8, -10, 2), (2, 18, 8), INK, bevel=.6)
+    m.cyl((9, -10, 2), 3, 16, LIME, "y", seg=12)
+    m.ball((11.6, -9, 3), 3, WH, seg=8, rings=6)
+    m.cyl((0, 15, 0), 5, 4, INK, "y", seg=14)
+    m.cyl((0, 27, 0), 1.4, 22, C(1, .05, .03, glow=1), "y", seg=8, bevel=0)
+    m.star((1, 37, 0), 8, 2, C(1, .25, .15, glow=1), "x", points=8, inner=.4)
+
+
+@picture
+def BackyardRocketry(m):  # a homemade rocket on a stick
+    m.push((0, 0, 2), (-20, 0, 0))
+    m.cyl((0, 0, 2), 8, 34, WH, seg=20, bevel=.6)
+    m.ring((0, 0, 9), 8, 1.2, 5, BL, seg=20)
+    m.cone((0, 0, 27), 9, 18, RD, seg=20)
+    for a in (0, 90, 180, 270):
+        m.push((0, 0, -12), (0, 0, a))
+        m.poly((0, 0, 0), [(7, 9), (18, -7), (18, -13), (7, -5)], 2.4, RD, bevel=.5)
+        m.pop()
+    m.flame((0, 0, -16), 5.6, -18, FIRE, SUN, 3)
+    m.pop()
+
+
+@picture
+def PinballLicense(m):  # a flipper and a ball that has been everywhere
+    m.push((0, 0, 0))
+    m.box((-4, 0, 0), (4, 50, 54), PU, bevel=3)
+    for y, z, c in ((-13, 14, RD), (13, 16, YL)):
+        m.cyl((0, y, z), 8, 5, c, "x", seg=20, bevel=1)
+        m.cyl((3, y, z), 5, 4, WH, "x", seg=18, bevel=.6)
+    for s in SIDES:
+        m.box((1, s * 10, -18), (5, 18, 6), OR, (s * 26, 0, 0), bevel=2.6)
+    m.pipe([(3, -6, -14), (3, -18, 0), (3, -3, 10), (3, 18, 1), (3, 2, -5)], .8, ICE, seg=6)
+    m.ball((6, 2, -5), 10, SIL, seg=18, rings=12)
+    m.pop()
+
+
+@picture
+def LetterOpener(m):  # a sword in an envelope
+    m.push((-3, 0, 4), (24, 0, 0))
+    m.poly((0, 0, 11), [(-4, -28), (4, -28), (4, 20), (0, 28), (-4, 20)], 3, SIL, bevel=1)
+    m.box((0, 0, -19), (6, 24, 5), GOLD, bevel=1.4)
+    m.cyl((0, 0, -27), 3, 12, BR, seg=12)
+    m.ball((0, 0, -34), 8, RD, seg=12, rings=8)
+    m.pop()
+    m.box((5, -2, -4), (4, 44, 27), CR, bevel=.8)
+    for s in SIDES:
+        m.pipe([(8, -2 + s * 21, 8), (8, -2, -5)], .7, TAN, seg=5)
+    seal(m, (8, -2, -4), 6, RD)
+
+
+@picture
+def TankBarrel(m):
+    m.push((0, 0, 0), (52, 0, 0))
+    m.cyl((0, 0, 4), 8, 54, GR, seg=22, bevel=1)
+    m.cyl((0, 0, 32), 12, 15, GR, seg=22, bevel=2)
+    m.cyl((0, 0, 41), 6, 4, INK, seg=18, bevel=0)
+    for s in SIDES:
+        m.box((9, 0, 32), (8, 6, 6), INK, bevel=.5)
+    m.cyl((0, 0, -23), 13, 11, GRY, seg=22, bevel=1.4)
+    m.ring((0, 0, 8), 8, 1.6, 4, YL, seg=22)
+    m.pop()
+
+
+@picture
+def PocketSun(m):  # a sun peeking out of a jeans pocket
+    for i in range(7):
+        a = math.radians(-20 + 36.6 * i)
+        m.cone((0, 23 * math.cos(a), 8 + 23 * math.sin(a)), 4.4, 12, OR, (math.degrees(a) - 90, 0, 0), seg=8)
+    m.ball((0, 0, 8), 34, SUN, seg=24, rings=16)
+    m.poly((9, 0, -13), [(-20, 15), (20, 15), (20, -8), (0, -18), (-20, -8)], 12, BL, bevel=2)
+    m.pipe([(16, -17, 11), (16, -17, -5), (16, 0, -14), (16, 17, -5), (16, 17, 11)], .8, OR, seg=5)
+    for s in SIDES:
+        m.cyl((16, s * 17, -1), 1.8, 2, GOLD, "x", seg=10, bevel=0)
+
+
+@picture
+def LuckyMelee(m):  # a boxing glove
+    m.ball((0, 0, 8), (26, 34, 32), RD, seg=20, rings=14)
+    m.ball((6, -15, 3), (16, 13, 22), RD, seg=14, rings=10)
+    m.cyl((0, 2, -13), 11, 18, RD, seg=18, bevel=1.4)
+    m.cyl((0, 2, -20), 12, 7, WH, seg=18, bevel=1.4)
+    clover(m, (14, 3, 9), 8)
+
+
+@picture
+def LuckyRanged(m):  # a big bullet
+    m.push((0, 0, 0), (-18, 0, 0))
+    m.cyl((0, 0, -11), 11, 30, GOLD, seg=22, bevel=1)
+    m.cyl((0, 0, -26), 12.4, 4, GOLD, seg=22, bevel=1)
+    m.lathe((0, 0, 4), [(10, 0), (10, 9), (7, 20), (1, 27)], COP, seg=22)
+    m.pop()
+    clover(m, (13, 2, -8), 8)
+
+
+@picture
+def LuckyFire(m):  # a chili
+    m.horn([(0, -14, 20), (0, -6, 12), (0, 2, 0), (0, 4, -14), (0, -4, -28)], 11, C(.82, .05, .02), seg=14)
+    m.ball((0, -14, 21), (19, 19, 11), GR, seg=14, rings=8)
+    m.pipe([(0, -14, 24), (0, -17, 31), (0, -24, 34)], 2.2, GR, seg=8)
+    clover(m, (11, 3, 1), 8)
+
+
+@picture
+def LuckyEngineering(m):  # a screwdriver
+    m.push((0, 0, 0), (40, 0, 0))
+    m.cyl((0, 0, -16), 8, 28, OR, seg=10, bevel=2.4)
+    m.cyl((0, 0, 0), 5, 5, INK, seg=14)
+    m.cyl((0, 0, 17), 2.5, 32, SIL, seg=12, bevel=0)
+    m.box((0, 0, 35), (2, 8, 6), SIL, bevel=.5)
+    m.pop()
+    clover(m, (10, 9, -11), 8)

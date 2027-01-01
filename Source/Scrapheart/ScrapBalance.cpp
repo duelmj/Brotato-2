@@ -1,4 +1,6 @@
 #include "ScrapBalance.h"
+#include "ScrapRun.h"
+#include "Misc/ConfigCacheIni.h"
 
 const FScrapWeaponDef* UScrapBalance::FindWeapon(FName Id) const
 {
@@ -23,6 +25,13 @@ const FScrapSpecialDef* UScrapBalance::FindSpecial(FName Id) const
 float UScrapBalance::ForTier(const TArray<float>& Values, int32 Tier)
 {
 	return Values.IsEmpty() ? 1.f : Values[FMath::Clamp(Tier - 1, 0, Values.Num() - 1)];
+}
+
+FString UScrapBalance::GetVersion()
+{
+	FString Out;
+	GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"), TEXT("ProjectVersion"), Out, GGameIni);
+	return Out;
 }
 
 int32 UScrapBalance::FindEnemyIndex(FName Id) const
@@ -61,7 +70,7 @@ TArray<FString> UScrapBalance::Validate() const
 	for (const FScrapCharacterDef& C : Characters)
 		for (const FName& I : C.StartingItems) if (!FindItem(I)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown item '%s'"), *C.Id.ToString(), *I.ToString()));
 	if (FindEnemyIndex(BanditEnemy) == INDEX_NONE) Problems.Add(TEXT("BanditEnemy is unknown"));
-	if (SentryCooldown <= 0 || MineSeconds <= 0) Problems.Add(TEXT("A gadget has a zero or negative number"));
+	if (Turrets.Num() != 5 || Turrets.ContainsByPredicate([](const FScrapTurretDef& T) { return T.Cooldown <= 0.f || T.Range <= 0.f || T.Damage <= 0.f; }) || MineSeconds <= 0) Problems.Add(TEXT("A gadget has a zero or negative number"));
 	for (const FScrapSetDef& S : Sets)
 	{
 		int32 Members = 0;
@@ -97,7 +106,7 @@ TArray<FString> UScrapBalance::Validate() const
 	for (const FScrapSpecialDef& D : Specials)
 	{
 		Unique(D.Id);
-		if (D.ChargeScale <= 0 || D.Price <= 0 || (D.Kind != EScrapSpecial::Bomb && D.Duration <= 0)) Problems.Add(FString::Printf(TEXT("Special '%s' has a zero or negative number"), *D.Id.ToString()));
+		if (D.ChargeScale <= 0 || D.Price <= 0 || (D.Kind == EScrapSpecial::Bomb ? D.Power : D.Duration) <= 0) Problems.Add(FString::Printf(TEXT("Special '%s' has a zero or negative number"), *D.Id.ToString()));
 	}
 	if (LevelUps.Num() < 5) Problems.Add(TEXT("There are too few LevelUps"));
 	if (DifficultyLevels.IsEmpty()) Problems.Add(TEXT("There are no DifficultyLevels"));
@@ -137,17 +146,20 @@ TArray<FString> UScrapBalance::Validate() const
 		}
 	}
 	if (Rounds.IsEmpty()) Problems.Add(TEXT("There are no Rounds"));
-	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return D.bUpgrade; })) Problems.Add(TEXT("There are no upgrades"));
-	if (!Items.ContainsByPredicate([](const FScrapItemDef& D) { return !D.bUpgrade; })) Problems.Add(TEXT("There are no items"));
+	if (Items.IsEmpty()) Problems.Add(TEXT("There are no items"));
 	for (const FScrapWeaponDef& W : Weapons)
 	{
 		if (W.Sets.IsEmpty()) Problems.Add(FString::Printf(TEXT("Weapon '%s' has no set"), *W.Id.ToString()));
+		if (W.Shares.IsEmpty() || W.Shares.ContainsByPredicate([](const FScrapStatMod& M) { return M.Amount <= 0.f || !UScrapRun::IsPoints(M.Stat); })) Problems.Add(FString::Printf(TEXT("Weapon '%s' needs a share of Melee, Ranged, Fire or Engineering"), *W.Id.ToString()));
 		for (const FName& S : W.Sets) if (!FindSet(S)) Problems.Add(FString::Printf(TEXT("Weapon '%s' has unknown set '%s'"), *W.Id.ToString(), *S.ToString()));
 		if (W.Damage <= 0 || W.Cooldown <= 0 || W.Range <= 0 || W.ProjectileSpeed <= 0 || W.Pellets < 1)
 			Problems.Add(FString::Printf(TEXT("Weapon '%s' has a zero or negative number"), *W.Id.ToString()));
 	}
 	for (const FScrapItemDef& I : Items)
 	{
+		// Half a link is a typing mistake in the ini.
+		if ((I.FromPer > 0.f) != !I.FromMods.IsEmpty() || (I.FromMost > 0) != !I.FromMods.IsEmpty() || (I.FromStat != EScrapStat::Count) != !I.FromMods.IsEmpty() || I.ForEach.IsNone() != I.ForMods.IsEmpty())
+			Problems.Add(FString::Printf(TEXT("Item '%s' has half a build rule"), *I.Id.ToString()));
 		if (I.Mods.IsEmpty() && !I.IsLucky() && I.RoundMods.IsEmpty() && !I.IsBuild() && I.Perk == EScrapPerk::None) Problems.Add(FString::Printf(TEXT("Item '%s' does nothing"), *I.Id.ToString()));
 	}
 	for (int32 R = 0; R < Rounds.Num(); ++R)

@@ -23,3 +23,4 @@ foreach ($s in $scripts) {
 	Get-Content $log | Select-String 'LogPython: (SCRAP|Error|Warning)|: Error:|error X' | ForEach-Object { $_.Line -replace '^\[.*?\]\[.*?\]', '' }
 	if (Select-String -Path $log -Pattern 'LogPython: Error' -Quiet) { 'FAILED'; exit 1 }
 }
+python "$PSScriptRoot\CleanPaths.py"  # the full path of every picture is stored in it, user name included

@@ -64,10 +64,11 @@ void AScrapSwarm::AddRing(const FVector& Pos, float Damage, float Speed)
 {
 	FScrapRing R;
 	R.Pos = FVector(Pos.X, Pos.Y, 0);
-	R.Damage = Damage;
+	R.Damage = Damage * UScrapBalance::Get().ShockwaveDamage;
 	R.Speed = Speed;
 	R.Source = Acting;
 	Rings.Add(R);
+	++RingsMade;
 	AScrapAudio::PlayAt(this, "Slam", Pos);
 	Puff(R.Pos + FVector(0, 0, 30), 9, 520.f, 90.f, FLinearColor(0.17f, 0.13f, 0.10f));
 	Player->AddShake(0.65f);
@@ -235,7 +236,7 @@ void AScrapSwarm::TickEnemies(float Dt)
 				E.AttackCooldown = B.EnemyAttackCooldown;
 				E.Lunge = 1.f;
 			}
-			Game->HitPlayer(E.Damage, E.Pos, E.Uid, E.Type);
+			Game->HitPlayer(E.Damage, E.Pos, E.Type);
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}
 	}
@@ -279,14 +280,6 @@ void AScrapSwarm::TickEnemies(float Dt)
 
 	// Things that can remove enemies happen last.
 	for (int32 i = Enemies.Num() - 1; i >= 0; --i) if (Enemies[i].bSpent) KillEnemy(i, false);
-	const TArray<TPair<uint32, float>> Pricks = MoveTemp(Thorns);
-	Thorns.Reset();
-	for (const TPair<uint32, float>& T : Pricks)
-	{
-		const int32 Index = FindByUid(T.Key);
-		if (Index != INDEX_NONE) HurtEnemy(Index, T.Value, false, (Enemies[Index].Pos - PlayerPos).GetSafeNormal2D() * 500.f, FLinearColor(0.8f, 0.8f, 0.8f));
-		if (Game->GetPhase() != EScrapPhase::Combat) return;
-	}
 	for (int32 i = Enemies.Num() - 1; i >= 0 && Enemies.IsValidIndex(i); --i)
 	{
 		FScrapEnemy& E = Enemies[i];
@@ -753,7 +746,7 @@ void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, c
 {
 	const bool bAngry = Game->GetLevel().bAngryBoss || E.HP < E.MaxHP * 0.5f;
 	const bool bEnraged = E.Age > UScrapBalance::Get().BossEnrageSeconds;
-	const float Haste = bEnraged ? 1.7f : bAngry ? 1.25f : 1.f;
+	const float Haste = bEnraged ? 1.7f : bAngry ? 1.4f : 1.1f;
 	E.StateTime += Dt * (Haste - 1.f);
 	if (bAngry && !E.bAngered)
 	{
@@ -789,14 +782,14 @@ void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float 
 		if (E.StateTime > (E.Pattern == 0 ? 3.f : 2.f)) Go(Order[E.Pattern++ % UE_ARRAY_COUNT(Order)]);
 		break;
 
-	case Slam: // shockwaves to jump over
-		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
+	case Slam: // a shockwave to jump over, two when angry, with time to land in between
+		E.Charge = FMath::Clamp(E.StateTime / 0.9f, 0.f, 1.f);
 		if (E.StateTime < 0.9f) break;
 		AddRing(E.Pos, E.Damage * 0.8f, 780.f);
 		Burst(E.Pos + FVector(0, 0, 20), FLinearColor(0.4f, 0.35f, 0.3f), 20, 700.f);
 		E.Lunge = 1.f;
-		if (++E.Count >= (bAngry ? 3 : 1)) Go(Walk);
-		else E.StateTime = 0.1f;
+		if (++E.Count >= (bAngry ? 2 : 1)) Go(Walk);
+		else E.StateTime = 0.9f - RingGap * Haste;
 		break;
 
 	case Rev:
@@ -810,7 +803,6 @@ void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float 
 		E.Vel = E.Aim * 1500.f;
 		if (E.StateTime > 1.1f || FMath::Max(FMath::Abs(E.Pos.X), FMath::Abs(E.Pos.Y)) > Limit)
 		{
-			if (bAngry) AddRing(E.Pos, E.Damage * 0.8f, 780.f);
 			Go(Walk);
 		}
 		break;

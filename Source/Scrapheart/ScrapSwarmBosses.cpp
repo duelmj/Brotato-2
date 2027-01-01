@@ -56,13 +56,13 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		if (E.StateTime > 2.f) Go(E, Order[E.Pattern++ % UE_ARRAY_COUNT(Order)]);
 		break;
 
-	case Slam: // two shockwaves close together: jump twice
-		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
+	case Slam: // a shockwave to jump over, two when angry, with time to land in between
+		E.Charge = FMath::Clamp(E.StateTime / 0.9f, 0.f, 1.f);
 		if (E.StateTime < 0.9f) break;
 		AddRing(E.Pos, E.Damage * 0.8f, 760.f);
 		E.Lunge = 1.f;
-		if (++E.Count >= (bAngry ? 4 : 2)) Go(E, Walk);
-		else E.StateTime = 0.f;
+		if (++E.Count >= (bAngry ? 2 : 1)) Go(E, Walk);
+		else E.StateTime = 0.9f - RingGap * Haste;
 		break;
 
 	case SpinUp:
@@ -145,8 +145,7 @@ void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 		if (E.StateTime < 0.7f) break;
 		AddRing(E.Pos, E.Damage * 0.8f, 800.f);
 		E.Lunge = 1.f;
-		if (++E.Count >= (bAngry ? 2 : 1)) Go(E, Walk);
-		else E.StateTime = 0.f;
+		Go(E, Walk);
 		break;
 
 	case Dig: // the ground opens in a line towards you. Step sideways.
@@ -219,12 +218,12 @@ void AScrapSwarm::ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, co
 		break;
 
 	case Stomp:
-		E.Charge = FMath::Min(1.f, E.StateTime / 0.6f);
+		E.Charge = FMath::Clamp(E.StateTime / 0.6f, 0.f, 1.f);
 		if (E.StateTime < 0.6f) break;
 		AddRing(E.Pos, E.Damage * 0.75f, 850.f);
 		E.Lunge = 1.f;
-		E.StateTime = -0.1f;
-		if (++E.Count >= (bAngry ? 4 : 3)) Go(E, Walk);
+		E.StateTime = 0.6f - RingGap * Haste;
+		if (++E.Count >= (bAngry ? 2 : 1)) Go(E, Walk);
 		break;
 
 	case Crouch:
@@ -253,8 +252,8 @@ void AScrapSwarm::ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, co
 			break;
 		}
 		E.Lunge = 1.f;
-		AddRing(E.Pos, E.Damage * 0.75f, 760.f);
 		const int32 Leaps = E.Count + 1;
+		if (Leaps >= (bAngry ? 3 : 1)) AddRing(E.Pos, E.Damage * 0.75f, 760.f); // only the last landing
 		Go(E, Leaps < (bAngry ? 3 : 1) ? Crouch : Walk);
 		if (E.State == Crouch) E.Count = Leaps;
 		break;
@@ -316,13 +315,13 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		if (E.StateTime > 2.1f - 0.35f * Part) Go(E, Order[E.Pattern++ % UE_ARRAY_COUNT(Order)]);
 		break;
 
-	case Cane: // shockwaves of different speeds, so the gaps change
-		E.Charge = FMath::Min(1.f, E.StateTime / 0.8f);
+	case Cane: // a shockwave, and later a second, faster one
+		E.Charge = FMath::Clamp(E.StateTime / 0.8f, 0.f, 1.f);
 		if (E.StateTime < 0.8f) break;
 		AddRing(E.Pos, E.Damage * 0.75f, 650.f + 130.f * E.Count);
 		E.Lunge = 1.f;
-		E.StateTime = -0.05f;
-		if (++E.Count >= 2 + Part) Go(E, Walk);
+		E.StateTime = 0.8f - RingGap * Haste;
+		if (++E.Count >= (Part > 0 ? 2 : 1)) Go(E, Walk);
 		break;
 
 	case Wind:

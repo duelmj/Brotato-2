@@ -85,6 +85,31 @@ def Gun_FuelRod(m):
 
 
 @model(ground=False)
+def Gun_Spanner(m):  # a spanner with a little turret growing out of its head
+    handle(m, -16, 10, 3.4, INK)
+    m.box((26, 0, 0), (36, 4, 8), LEAD, bevel=1.4)
+    m.cyl((48, 0, 0), 11, 6, YELLOW, "y", seg=8)
+    for s in (-1, 1):
+        m.box((60, 0, s * 8), (18, 5.4, 6), LEAD, rot=(0, -s * 14, 0), bevel=1.2)
+    m.cyl((44, 0, 13), 5, 6, INK, seg=10)
+    m.box((44, 0, 21), (20, 15, 11), Mat((1, 1, 1), paint=1), bevel=2)
+    for s in (-1, 1):
+        m.cyl((60, s * 4.5, 20), 2, 18, INK, "x", seg=8, bevel=0)
+
+
+@model(ground=False)
+def Gun_Plunger(m):  # a plunger with a mine stuck to it
+    handle(m, -14, 46, 2.6, Mat((0.55, 0.30, 0.10)))
+    m.cyl((46, 0, 0), 4.5, 6, INK, "x", seg=12)
+    m.lathe((48, 0, 0), [(4, 0), (11, 6), (15, 16), (16, 20), (13, 20)], Mat((1, 1, 1), paint=1), "x", seg=20)
+    m.cyl((70, 0, 0), 10, 6, LEAD, "x", seg=16)
+    m.cyl((74, 0, 0), 4, 3, Mat((1, 0.08, 0.03), glow=1), "x", seg=12, bevel=0)
+    for i in range(4):
+        a = 2 * pi * i / 4 + .6
+        m.cyl((70, 11 * cos(a), 11 * sin(a)), 1.6, 6, INK, "x", seg=6, bevel=0)
+
+
+@model(ground=False)
 def NukeShell(m):  # 40 long, flies along x
     m.ball((2, 0, 0), (36, 24, 24), Mat((0.20, 0.27, 0.10), wear=1.5), seg=14, rings=9)
     m.ring((4, 0, 0), 12.6, 3, 3, SAFETY, "x", seg=14)

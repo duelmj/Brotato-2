@@ -17,18 +17,22 @@ BOTS = os.path.join(ROOT, "Saved", "PlayLogBot")
 def load(path):
     events = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
     run = dict(name=os.path.basename(path)[:-6], start=events[0], events=events, rounds=[], shops=[], ends=[], paused=0.0, picks=[], boxes=[], cheats=False, continued=0)
-    fight, shop, build, paused_at = None, None, None, None
+    fight, shop, build, paused_at, speed = None, None, None, None, 1
+    changed = collections.Counter() # what changed in the build since the last round
     for e in events:
         kind = e["e"]
         # A pause also ends when the game moves on, as after Restart.
         if paused_at is not None and kind not in ("pause", "s", "hit"):
             run["paused"] += e["t"] - paused_at; paused_at = None
+        if kind in ("buy", "sell", "combine", "level_up"): changed[kind] += 1
         if kind == "pause": paused_at = e["t"]
         elif kind == "build": build = e
         elif kind == "round":
             if shop: shop["seconds"] = e["t"] - shop["t"]; shop = None
-            fight = dict(e, samples=[], hit_list=[], build=build, specials=0, end=None); run["rounds"].append(fight)
-        elif kind == "s" and fight: fight["samples"].append(e)
+            fight = dict(e, samples=[], hit_list=[], build=build, specials=0, end=None, speeds=collections.Counter(), again=run["continued"], changed=changed); run["rounds"].append(fight)
+            changed = collections.Counter()
+        elif kind == "speed": speed = e["x"]
+        elif kind == "s" and fight: fight["samples"].append(e); fight["speeds"][speed] += 1; fight["last_speed"] = speed
         elif kind == "hit" and fight: fight["hit_list"].append(e)
         elif kind == "special" and fight: fight["specials"] += 1
         elif kind == "round_end" and fight: fight["end"] = e
@@ -40,13 +44,34 @@ def load(path):
         elif kind == "box": run["boxes"].append(e)
         elif kind == "end": run["ends"].append(dict(e, build=build))
         elif kind == "cheats": run["cheats"] = True
-        elif kind == "continue": run["continued"] += 1
+        elif kind == "continue": run["continued"] += 1; changed = collections.Counter()
     return run
 
 
 def result(run):
     """The first ending counts. What follows a win is endless, and what follows a loss was continued."""
     return run["ends"][0]["result"] if run["ends"] else "unfinished"
+
+
+def version(run):
+    """Logs name their version from 0.2 on. The copy called 0.1 was put in place on 2026-12-31 at 6:03."""
+    s = run["start"]
+    return s.get("version") or ("0.1" if s["date"] >= "2026-12-31 06:03" else "older")
+
+
+def speeds(r):
+    """How much of a round was played at which speed, such as 4x 80%, 1x 20%."""
+    return ", ".join(f"{x:g}x" + (f" {pct(n, sum(r['speeds'].values()))}" if len(r["speeds"]) > 1 else "") for x, n in r["speeds"].most_common()) or "-"
+
+
+def retries(run):
+    """Every lost round that was played again after Continue: was it the speed, or the round?"""
+    out = []
+    for a, b in zip(run["rounds"], run["rounds"][1:]):
+        if b["again"] > a["again"] and a["end"] and b["end"]:
+            out.append(f"round {a['round']}: died at {a.get('last_speed', 1):g}x after {a['end']['seconds']:.0f} s, then {b['end']['how']} at {speeds(b)}" + (f" after {b['end']['seconds']:.0f} s" if b["end"]["how"] == "died" else f" with lowest HP {100 * b['end']['lowest']:.0f}%")
+                       + (" (same build)" if not b["changed"] else " (NOT the same build: " + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in b["changed"].items()) + ")"))
+    return out
 
 
 def last_round(run): return run["ends"][0]["round"] if run["ends"] else max((r["round"] for r in run["rounds"]), default=0)
@@ -56,10 +81,20 @@ def guns(build): return " ".join(f"{w[0]}{w[1]}" for w in build["weapons"]) or "
 def pct(a, b): return f"{100 * a / b:.0f}%" if b else "-"
 
 
+def kept_bolts(run):
+    """Up to version 0.1, a lost try kept its bolts when the round was played again, so later rounds were richer than normal."""
+    if version(run) not in ("older", "0.1"): return 0
+    lost = total = 0
+    for e in run["events"]:
+        if e["e"] == "round_end": lost = e["earned"] if e["how"] == "died" else 0
+        elif e["e"] == "continue": total += lost; lost = 0
+    return total
+
+
 def line(run):
     s = run["start"]; r = result(run); e = run["ends"][0] if run["ends"] else {}
-    extra = (" CHEATS" if run["cheats"] else "") + (f" continued x{run['continued']}" if run["continued"] else "") + (" bot" if s["watched"] else "")
-    return f"{run['name']}  level {s['levelIndex']} {s['map']} {s['view']} {s['mode']}: {r} in round {last_round(run)}" + (f" by {e['by']}" if e.get("by") else "") + f", {run['events'][-1]['t'] / 60:.0f} min{extra}"
+    extra = (" CHEATS" if run["cheats"] else "") + (f" continued x{run['continued']}" if run["continued"] else "") + (f" (+{kept_bolts(run)} bolts from lost tries)" if kept_bolts(run) else "") + (" bot" if s["watched"] else "")
+    return f"{run['name']}  version {version(run)}  level {s['levelIndex']} {s['map']} {s['view']} {s['mode']}: {r} in round {last_round(run)}" + (f" by {e['by']}" if e.get("by") else "") + f", {run['events'][-1]['t'] / 60:.0f} min{extra}"
 
 
 def one(run):
@@ -72,8 +107,11 @@ def one(run):
         n = max(1, len(r["samples"])); b = r["build"]
         print(f"ROUND {r['round']}{' endless' if r['endless'] else ''}: {e['how']} after {e['seconds']:.0f} s, lowest HP {100 * e['lowest']:.0f}% of {e['maxhp']}, {e['hits']} hits, kills {e['kills']}, earned {e['earned']}, bolts left {e['left']} (harvested {e['harvested']})")
         print(f"   guns  " + (", ".join(f"{w[0]}{w[1]} {pct(w[2], e['dealt'])}" for w in e["weapons"]) or "none") + f", other {pct(e['other'][0], e['dealt'])}   damage {e['dealt']}")
+        # How the round was played: a defensive round has few kills a second and many left alive.
+        left = r["samples"][-1]["n"] if r["samples"] else 0
+        print(f"   pace  {e['kills'] / max(1, e['seconds']):.1f} kills a second, {e['dealt'] / max(1, e['seconds']):.0f} damage a second, {e['dealt'] / max(1, e['kills']):.0f} damage a kill, {left} still alive at the end, moving {pct(n - sum(s['still'] for s in r['samples']), n)}")
         print(f"   hurt  {top(e['hurt'])}   standing still {pct(sum(s['still'] for s in r['samples']), n)}, near {sum(s['near'] for s in r['samples']) / n:.1f} on average, most enemies {e['most_enemies']}, specials {r['specials']}")
-        print(f"   speed {e['frame_ms']} ms a frame, worst {e['worst_ms']} ms, {e['slow_frames']} slow frames, {'controller' if e['pad'] else 'keyboard'}")
+        print(f"   speed {e['frame_ms']} ms a frame, worst {e['worst_ms']} ms, {e['slow_frames']} slow frames, {'controller' if e['pad'] else 'keyboard'}, played at {speeds(r)}{', after a continue' if r['again'] else ''}")
         print(f"   stats {' '.join(f'{k}:{v:g}' for k, v in b['stats'].items())}")
         for s in shops.pop(r["round"], []):
             print(f"  SHOP {s['bolts']} bolts, {s['seconds']:.0f} s, {len(s['shelves']) - 1} rerolls")
@@ -89,12 +127,14 @@ def one(run):
 def together(runs):
     done = [r for r in runs if result(r) in ("won", "died")]
     print(f"\n{len(runs)} runs, {len(done)} played to an end, {sum(result(r) == 'won' for r in done)} won")
-    for what, key in (("clanker", "who"), ("level", "levelIndex"), ("map", "map"), ("view", "view")):
+    for what, key in (("clanker", "who"), ("level", "levelIndex"), ("map", "map"), ("view", "view"), ("version", None)):
         groups = collections.defaultdict(list)
-        for r in done: groups[r["start"][key]].append(r)
+        for r in done: groups[r["start"][key] if key else version(r)].append(r)
         print(f"by {what}: " + "; ".join(f"{k} {sum(result(r) == 'won' for r in g)}/{len(g)} won, round {sum(map(last_round, g)) / len(g):.1f} on average" for k, g in sorted(groups.items(), key=lambda x: str(x[0]))))
     print("killed by: " + top(collections.Counter(r["ends"][0]["by"] for r in done if result(r) == "died")))
     print("quit in round: " + top(collections.Counter(str(last_round(r)) for r in runs if result(r) == "quit")))
+    again = [(run["name"], t) for run in runs for t in retries(run)]
+    if again: print("played again after dying:\n" + "\n".join(f"  {n} {t}" for n, t in again))
     hurt, dealt, by_round = collections.Counter(), collections.Counter(), collections.defaultdict(list)
     for run in runs:
         for r in run["rounds"]:

@@ -21,12 +21,15 @@ EScrapPool AScrapSwarm::MapPool() const
 void AScrapSwarm::HazardHit(float Damage, const FVector& From, int32 Source)
 {
 	const float Proof = FMath::Clamp(Game->GetRun()->GetPerk(EScrapPerk::HazardProof), 0.f, 85.f);
-	Game->HitPlayer(Damage * (1.f - Proof / 100.f), From, 0, Source);
+	Game->HitPlayer(Damage * (1.f - Proof / 100.f), From, Source);
 }
 
 void AScrapSwarm::AddPool(const FVector& Pos, float Radius, EScrapPool Kind, float Damage, int32 Source, float Seconds, bool bMine)
 {
 	if (Kind == EScrapPool::None) return;
+	// What the machines leave never lies on top of each other, so there is always floor in between.
+	if (!bMine && Kind != EScrapPool::Oil)
+		for (const FScrapPuddle& P : Puddles) if (!P.bMine && P.Kind != EScrapPool::Oil && P.Age < P.Seconds - 0.5f && FVector::Dist2D(P.Pos, Pos) < (P.Radius + Radius) * 0.95f) return;
 	if (Puddles.Num() >= 70) Puddles.RemoveAt(0);
 	FScrapPuddle P;
 	P.Pos = FVector(Pos.X, Pos.Y, 0);
@@ -61,7 +64,7 @@ void AScrapSwarm::TickPools(float Dt)
 		}
 		// It takes a moment to get going, and its edge is safe.
 		if (PoolHitIn > 0.f || P.Age < 0.45f || P.Age > P.Seconds - 0.4f || Feet > 25.f || FVector::Dist2D(P.Pos, Me) > P.Radius * 0.85f) continue;
-		PoolHitIn = 0.75f;
+		PoolHitIn = 1.f; // once a second, however many pools you stand in
 		HazardHit(P.Damage, P.Pos, P.Source);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;
 	}
@@ -132,7 +135,7 @@ void AScrapSwarm::TickTraps(float Dt)
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}
 	}
-	const float Power = GadgetDamage(3.f, 2.2f) * (1.f + Run->GetPerk(EScrapPerk::TrapPower) / 100.f);
+	const float Power = GadgetDamage(3.f, 1.1f, EScrapStat::Engineering) * (1.f + Run->GetPerk(EScrapPerk::TrapPower) / 100.f);
 	for (const uint32 Uid : Caught)
 	{
 		const int32 Index = FindByUid(Uid);

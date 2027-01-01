@@ -58,6 +58,7 @@ struct FScrapEnemy
 	float BiteTime = 0.f;
 	float Rear = 0.f; // 0 to 1 while it rears back for a bite
 	bool bBit = false; // this lunge has already hit
+	uint32 Tapped = 0; // one bit for each weapon slot whose next hit counts for more
 };
 
 struct FScrapShot
@@ -73,7 +74,9 @@ struct FScrapShot
 	float Homing = 0.f;
 	int32 Chains = 0;
 	int32 PierceLeft = 0;
+	float PierceLoss = 0.f; // share of its damage lost with every enemy it goes through
 	int32 BouncesLeft = 0;
+	int32 WeakBounces = 0; // the last of them, which come from an item, and lose as much as piercing does
 	float Slow = 0.f;
 	float Speed = 0.f; // kept, so a bounce can turn it
 	float GroundFire = 0.f; // seconds its explosion keeps burning
@@ -150,6 +153,7 @@ struct FScrapDrop
 	float Pull = 0.f;
 	bool bRepair = false;
 	bool bBox = false; // a mystery box, opened after the round
+	bool bRolled = false; // pickup range had its chance to call it
 	bool bLost = false; // not harvested, so it stays behind when the round ends
 };
 
@@ -182,8 +186,18 @@ struct FScrapSlash
 	EScrapMelee Kind = EScrapMelee::Swing;
 	bool bLeft = false;
 };
-struct FScrapSentry { FVector Pos; float Yaw = 0.f; float Wait = 0.f; float Recoil = 0.f; bool bServer = false; /* was a data center */ };
-struct FScrapMine { FVector Pos; float Age = 0.f; };
+struct FScrapSentry
+{
+	FVector Pos = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Wait = 0.f;
+	float Recoil = 0.f;
+	bool bServer = false; // was a data center
+	EScrapSentry Kind = EScrapSentry::Gun;
+	float Strength = 1.f; // 1 is one from an item
+	int32 Weapon = INDEX_NONE; // the weapon slot that built it
+};
+struct FScrapMine { FVector Pos; float Age = 0.f; int32 Weapon = INDEX_NONE; };
 /** A robot chicken. Nothing can hurt it, and it knows. */
 struct FScrapChicken
 {
@@ -271,6 +285,10 @@ public:
 
 	void Clear();
 	void WarnThenSpawn(int32 Type, const FVector& Pos, bool bElite = false);
+	/** The full health of an evil clanker that would arrive now. */
+	float FullHealth(const struct FScrapEnemyDef& Def, float Round, bool bElite) const;
+	/** What the Scrap Nuke does: a fixed number of times the health of the most ordinary evil clanker, so it keeps up with the rounds and not with your build. */
+	float GetNukeDamage() const;
 	void SpawnEnemy(int32 Type, const FVector& Pos, float Round, bool bElite);
 	void DestroyAllEnemies();
 	void Fire(const FVector& Pos, const FVector& Dir, const FScrapWeaponDef& Weapon, int32 Tier, float RangeScale, int32 Slot = INDEX_NONE);
@@ -280,7 +298,7 @@ public:
 	float GetPlayerSlow() const;
 	int32 BanditsCaught = 0; // for tests
 	/** The explosion of an item that pays back damage. */
-	void Retaliate(const FVector& Pos);
+	void HurtBlast(const FVector& Pos);
 	void Burst(const FVector& Pos, const FLinearColor& Color, int32 Count, float Force, float Glow = 0.f);
 	void Puff(const FVector& Pos, int32 Count, float Force, float Size, const FLinearColor& Color = FLinearColor(0.085f, 0.075f, 0.075f));
 	void Shockwave(const FVector& Pos, float Radius, const FLinearColor& Color);
@@ -303,19 +321,24 @@ public:
 	int32 CountType(int32 Type) const;
 	int32 TimesFired = 0; // for tests
 	int32 BitesLanded = 0, BitesMissed = 0, BitesStopped = 0; // for tests
+	static constexpr float RingGap = 1.6f; // seconds between two shockwaves of one attack, however angry the boss is
 	bool bNoSpawns = false; // for tests: nothing arrives by itself
+	int32 RingsMade = 0; // for tests
+	void HurtBossTo(float Part) { for (FScrapEnemy& E : Enemies) if (DefOf(E).Brain == EScrapBrain::Boss) E.HP = E.MaxHP * Part; } // for tests
+	const TArray<FScrapSentry>& GetSentries() const { return Sentries; }
+	const TArray<FScrapMine>& GetMines() const { return Mines; }
 	/** Seconds it rears back before a lunge. Bigger machines take longer. */
 	float BiteWindup(const FScrapEnemy& E) const;
 	/** Rolling, ramming and leaping machines, and the big bosses, hurt on touch. */
 	bool HurtsOnTouch(const FScrapEnemy& E) const;
 	/** Hurts one enemy back once it is safe to do so. */
-	void QueueThorns(uint32 Uid, float Damage) { Thorns.Emplace(Uid, Damage); }
 
 	/** The round is over: brings in every box and kit, and this share of the bolts nobody picked up. Out come the bolts found and the ones that were left. */
 	void Harvest(float Part, int32& OutGot, int32& OutLeft);
 	int32 TakeLeftoverBolts();
 
-	const FScrapEnemy* FindNearest(const FVector& From, float Range) const;
+	/** Data centers come last, unless one is within PropNear and closer than every evil clanker. */
+	const FScrapEnemy* FindNearest(const FVector& From, float Range, float PropNear = 0.f) const;
 	const FScrapEnemy* FindBoss() const;
 	/** Distance along the ray to the first enemy, or MaxDist. */
 	float RayToEnemy(const FVector& Origin, const FVector& Dir, float MaxDist, bool& bHit) const;
@@ -408,7 +431,10 @@ private:
 	void DrawChickens();
 	/** Lightning to the nearest enemy. */
 	void Zap(const FVector& From, float Range, float Damage, const FLinearColor& Color);
-	float GadgetDamage(float Base, float PerRound) const;
+	/** What blades, shells, zaps, traps and glowing do. They grow a little each round, and the rest comes from Points. */
+	float GadgetDamage(float Base, float PerRound, EScrapStat Points) const;
+	void DropMine(int32 Weapon);
+	TArray<float> WeaponMineIn;
 	/** Fire, slowing and other things that come with a hit. */
 	void AddHitEffects(FScrapEnemy& E, float Burn, float Slow, float Damage);
 	void TickEffects(float Dt);
@@ -477,7 +503,6 @@ private:
 	float BoltStreakTime = 0.f;
 	/** Enemies waiting to join, so nothing is added to the list while it is being walked. */
 	TArray<TPair<int32, FVector>> SpawnQueue;
-	TArray<TPair<uint32, float>> Thorns;
 	/** The kind of enemy whose turn it is, so its attacks can be blamed on it. */
 	int32 Acting = INDEX_NONE;
 	uint32 NextUid = 1;

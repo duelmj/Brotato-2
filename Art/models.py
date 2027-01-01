@@ -1081,16 +1081,6 @@ def Stat_Salvage(m):
 
 
 @picture
-def Stat_Thorns(m):
-    m.ball((0, 0, 0), 38, DARK)
-    for i in range(14):
-        z = 1 - 2 * (i + 0.5) / 14
-        a = i * 2.39996
-        d = Vector((math.sqrt(1 - z * z) * cos(a), math.sqrt(1 - z * z) * sin(a), z))
-        m.cone(d * 26, 6, 24, PALE, d.to_track_quat("Z", "Y").to_matrix().to_4x4(), seg=6)
-
-
-@picture
 def Stat_Volatile(m):
     m.ball((0, 0, -5), 48, DARK, seg=18, rings=12)
     m.cyl((4, 6, 20), 9, 9, STEEL, (-14, 10, 0))
@@ -1656,6 +1646,35 @@ def Stat_Sentry(m):
         m.cyl((28, s * 12, 3), 4.5, 34, DARK, "x")
         m.pipe([(0, s * 4, -4), (0, s * 26, -38)], 4, STEEL, seg=6)
     m.pipe([(0, 0, -4), (22, 0, -38)], 4, STEEL, seg=6)
+
+
+@picture
+def Stat_Medic(m):  # a turret with a green cross
+    m.box((0, 0, 10), (34, 38, 30), PALE, bevel=5)
+    m.box((18, 0, 10), (3, 22, 7), GREEN, bevel=0.5)
+    m.box((18, 0, 10), (3, 7, 22), GREEN, bevel=0.5)
+    for s in SIDES:
+        m.pipe([(0, s * 4, -6), (0, s * 26, -38)], 4, STEEL, seg=6)
+    m.pipe([(0, 0, -6), (22, 0, -38)], 4, STEEL, seg=6)
+
+
+@picture
+def Stat_FireSentry(m):  # a turret with a hot muzzle
+    m.box((0, 0, 10), (34, 36, 26), Mat((0.6, 0.12, 0.03), wear=1.3), bevel=5)
+    m.cyl((26, 0, 10), 8, 26, DARK, "x", seg=12)
+    m.ball((42, 0, 10), 15, HOT)
+    for s in SIDES:
+        m.pipe([(0, s * 4, -4), (0, s * 26, -38)], 4, STEEL, seg=6)
+    m.pipe([(0, 0, -4), (22, 0, -38)], 4, STEEL, seg=6)
+
+
+@picture
+def Stat_Unplug(m):  # a plug pulled out of its socket
+    m.box((0, 16, 0), (12, 26, 34), PALE, bevel=3)
+    m.box((0, -18, 0), (16, 22, 22), DARK, bevel=4)
+    for s in SIDES:
+        m.box((0, -3, s * 6), (3, 10, 4), BRASS, bevel=0)
+    m.pipe([(0, -29, 0), (0, -38, -8), (0, -34, -26)], 3.4, DARK, seg=6)
 
 
 @picture
@@ -2436,14 +2455,6 @@ def Stat_Loner(m):  # an empty holster
 
 
 @picture
-def Stat_Retaliate(m):  # a cracked parcel, bursting
-    m.star((-6, 0, 0), 42, 5, HOT, "x", points=12, inner=0.62)
-    m.box((4, 0, -2), (28, 38, 34), WOOD, rot=(8, 0, 0), bevel=3)
-    m.box((19, 0, -2), (2, 8, 35), RED, rot=(8, 0, 0), bevel=0)
-    m.box((19, 0, 0), (3, 39, 7), RED, rot=(8, 0, 0), bevel=0)
-
-
-@picture
 def Stat_Momentum(m):  # a ball bearing
     m.ring((0, 0, 0), 36, 7, 15, STEEL, "x", seg=26)
     m.ring((0, 0, 0), 18, 7, 15, STEEL, "x", seg=20)
@@ -2606,3 +2617,120 @@ def Lock_Open(m):
     m.pipe([(0, 14, 0), (0, 14, 22), (0, 9, 32), (0, 0, 35), (0, -9, 32), (0, -14, 22), (0, -14, 14)], 4.2, PALE, seg=10)
     m.cyl((9, 0, -11), 5.5, 3, DARK, "x", seg=14)
     m.box((9, 0, -20), (3, 5, 14), DARK, bevel=0.5)
+
+
+# ------------------------------------------------------------------ the four kinds of damage, and what goes with them
+
+
+@picture
+def Stat_Melee(m):  # a fist
+    c = Mat((0.85, 0.20, 0.06), wear=1.3)
+    m.box((0, 0, 2), (34, 44, 34), c, bevel=8)
+    for i in range(4):
+        m.box((16, -16.5 + 11 * i, 7), (18, 10, 20), c, bevel=3.5)
+    m.box((22, -6, -11), (16, 32, 11), c, rot=(8, 0, 0), bevel=4)
+    m.cyl((0, 0, -25), 17, 20, STEEL, seg=18)
+    m.cyl((0, 0, -34), 19, 7, DARK, seg=18)
+
+
+@picture
+def Stat_Ranged(m):  # two bullets
+    for s in SIDES:
+        m.push((s * 4, s * 13, s * 4), (-16, 0, 0))
+        m.cyl((0, 0, -12), 10, 36, BRASS, seg=18)
+        m.cyl((0, 0, -31), 11.5, 5, BRASS, seg=18)
+        m.lathe((0, 0, 6), [(9, 0), (9, 9), (6, 22), (1, 29)], Mat((0.10, 0.40, 0.80), wear=1.3), seg=18)
+        m.pop()
+
+
+@picture
+def Stat_Fire(m):  # a flame
+    o = Mat((1.0, 0.26, 0.02), glow=0.7, wear=1.1)
+    m.flame((0, 0, -32), 26, 72, o, HOT, 6)
+    m.ball((4, 0, -20), (38, 46, 30), o, seg=20, rings=14)
+    m.ball((18, 0, -20), (16, 20, 18), Mat((1.0, 0.80, 0.25), glow=1), seg=14, rings=10)
+
+
+@picture
+def Stat_Engineering(m):  # a wrench over a cog
+    m.gear((-4, 0, 0), 30, 10, Mat((0.30, 0.34, 0.40), wear=1.3), "x", teeth=10)
+    m.cyl((2, 0, 0), 12, 4, DARK, "x", seg=18)
+    m.push((9, 0, 0), (42, 0, 0))
+    y = Mat((0.95, 0.60, 0.05), wear=1.2)
+    m.box((0, 0, -4), (8, 11, 54), y, bevel=2)
+    for s in SIDES:
+        m.box((0, s * 10, 32), (8, 8, 20), y, rot=(s * 12, 0, 0), bevel=2)
+    m.box((0, 0, 24), (8, 24, 10), y, bevel=2)
+    m.ring((0, 0, -32), 8, 5, 8, y, "x", seg=16)
+    m.pop()
+
+
+def little_turret(m, mat):
+    m.box((0, 0, 10), (34, 36, 26), mat, bevel=5)
+    for s in SIDES:
+        m.pipe([(0, s * 4, -4), (0, s * 26, -38)], 4, STEEL, seg=6)
+    m.pipe([(0, 0, -4), (22, 0, -38)], 4, STEEL, seg=6)
+
+
+@picture
+def Stat_LaserSentry(m):
+    little_turret(m, Mat((0.38, 0.10, 0.62), wear=1.3))
+    m.cyl((24, 0, 10), 9, 20, DARK, "x", seg=14)
+    m.ball((36, 0, 10), 16, Mat((1.0, 0.25, 0.85), glow=1))
+    m.cyl((0, 0, 30), 3, 18, STEEL, seg=8)
+    m.ball((0, 0, 41), 9, Mat((1.0, 0.25, 0.85), glow=1), seg=10, rings=7)
+
+
+@picture
+def Stat_RocketSentry(m):
+    little_turret(m, Mat((0.16, 0.36, 0.12), wear=1.3))
+    for s in SIDES:
+        m.box((6, s * 15, 32), (34, 18, 18), DARK, bevel=3)
+        m.cyl((24, s * 15, 32), 6.5, 10, WHITE, "x", seg=14)
+        m.cone((34, s * 15, 32), 6.5, 13, RED, "x", seg=14)
+
+
+@picture
+def Stat_TurretCrit(m):  # a turret in the crosshairs
+    little_turret(m, Mat((0.12, 0.42, 0.65), wear=1.3))
+    m.ring((24, 0, 12), 24, 4, 5, Mat((0.9, 0.1, 0.05), wear=1.2), "x", seg=26)
+    m.ball((26, 0, 12), 11, HOT, seg=12, rings=8)
+    for i in range(4):
+        m.push((24, 0, 12), (90 * i, 0, 0))
+        m.box((0, 0, 24), (5, 5, 13), PALE, bevel=0.6)
+        m.pop()
+
+
+@picture
+def Stat_TurretSpeed(m):  # a turret with a bolt of lightning
+    little_turret(m, Mat((0.12, 0.42, 0.65), wear=1.3))
+    m.poly((24, 0, 12), [(4, 27), (-15, -3), (-3, -3), (-8, -27), (15, 5), (3, 5), (12, 27)], 8, Mat((1.0, 0.62, 0.04), glow=0.5, wear=1.2), bevel=1.6)
+
+
+@picture
+def Stat_PierceKeep(m):  # an arrow through three plates
+    for i in range(3):
+        m.box((0, -20 + 18 * i, 0), (26, 5, 46), STEEL if i % 2 else Mat((0.50, 0.55, 0.60), wear=1.3), bevel=1.4)
+    m.cyl((10, 0, 0), 4, 74, Mat((0.95, 0.60, 0.05), wear=1.2), "y", seg=12)
+    m.cone((10, 43, 0), 11, 22, HOT, (-90, 0, 0), seg=10)
+
+
+@picture
+def Stat_Bounce(m):  # a ball going from wall to wall
+    for s in SIDES:
+        m.box((0, s * 34, 0), (20, 6, 66), DARK, bevel=2)
+    m.pipe([(6, -14, -34), (6, 28, -14), (6, -28, 8), (6, 8, 24)], 2.2, HOT, seg=8)
+    m.ball((6, 11, 26), 22, Mat((0.55, 0.60, 0.68), metal=0.6, wear=1.2), seg=18, rings=12)
+
+
+@picture
+def Stat_Mixed(m):  # half a hammer, half a gun
+    m.push((4, 0, 0), (40, 0, 0))
+    m.cyl((0, 0, -6), 4, 62, WOOD)
+    m.box((0, 0, 24), (18, 38, 18), STEEL, bevel=4)
+    m.pop()
+    m.push((-6, 0, 0), (-40, 0, 0))
+    m.box((0, 0, 8), (14, 15, 48), Mat((0.10, 0.40, 0.80), wear=1.3), bevel=3)
+    m.cyl((0, 0, 37), 4.5, 14, DARK, seg=12)
+    m.box((0, 11, -18), (12, 24, 13), WOOD, rot=(-14, 0, 0), bevel=3)
+    m.pop()

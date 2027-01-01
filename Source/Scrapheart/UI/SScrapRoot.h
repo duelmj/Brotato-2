@@ -52,6 +52,8 @@ public:
 
 	virtual bool SupportsKeyboardFocus() const override { return true; }
 	virtual FReply OnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+	virtual FReply OnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event) override;
+	virtual void OnFocusLost(const FFocusEvent& Event) override;
 	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnAnalogValueChanged(const FGeometry& Geometry, const FAnalogInputEvent& Event) override;
@@ -118,6 +120,9 @@ private:
 	bool bStatGrid = false;
 	/** Shows what the stat under the mouse or the selection does, next to the list. */
 	void UpdateTip(const FGeometry& Geometry);
+	/** The weapons you hold in the shop, by the name their popup goes by. */
+	TMap<FString, TWeakPtr<SWidget>> GunCards;
+	TSharedRef<SWidget> GunTip(const FString& Name) const;
 	static bool IsStatRow(const FString& Name) { return Name.StartsWith(TEXT("Stat ")); }
 	/** Lists scroll, so a row can be out of sight. */
 	TSharedPtr<SScrollBox> StatList;
@@ -137,6 +142,15 @@ private:
 	void Buy(int32 Index);
 	void Reroll();
 	void RerollLevelUp();
+	/** Y, or A on the button itself, has to be held this long, so nobody rerolls by accident. Selling takes it too, with the mouse as well. The button fills up meanwhile. */
+	static constexpr double HoldSeconds = 1.0;
+	void HoldReroll(const FString& Name, const FKey& Key);
+	static bool IsSell(const FString& Name) { return Name.StartsWith(TEXT("Sell ")); }
+	void HoldSell(const FString& Name, const FKey& Key);
+	void TickHold();
+	FString HoldName; // the button being held, or nothing
+	FKey HoldKey;
+	double HoldFrom = 0.0;
 	/** Locks or unlocks the card the controller is on. */
 	void LockSelected();
 	void ToggleLock(int32 Index);
@@ -145,6 +159,8 @@ private:
 	void ChooseCharacter(FName Id);
 	/** Does nothing until a clanker is chosen. */
 	void StartChosen();
+	/** From the last screen: after a win back to choosing a clanker, after a loss the same run again. */
+	void RunAgain();
 	/** True when the key was a controller button and has been dealt with. */
 	bool OnPadKey(const FKey& Key, bool bRepeat);
 	void MoveSelection(const FVector2D& Way, bool bWrap);
@@ -204,5 +220,6 @@ private:
 	EScrapPage LastPage = EScrapPage::None;
 	TMap<int32, FString> LeftBy; // the button last selected on each screen
 	bool bGoingBack = false;
+	double BoughtAt = 0.0; // when a card was last bought
 	double OpenedAt = 0.0;
 };

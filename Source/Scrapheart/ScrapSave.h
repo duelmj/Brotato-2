@@ -85,9 +85,9 @@ public:
 	UPROPERTY() bool bFullscreen = true;
 	UPROPERTY() bool bInvertY = false;
 	UPROPERTY() bool bDamageNumbers = true;
-	/** Saves from before version 1 started runs from above. */
+	/** Raised when an old save needs changing once, see Get. */
 	UPROPERTY() int32 Version = 0;
-	UPROPERTY() bool bStartFirstPerson = true;
+	UPROPERTY() bool bStartFirstPerson = false;
 	UPROPERTY() bool bAutoFire = true;
 	UPROPERTY() float StickSpeed = 1.f;
 	UPROPERTY() bool bCameraShake = true;

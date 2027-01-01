@@ -62,8 +62,8 @@ void FScrapJournal::Begin(const AScrapGameMode& Game, bool bWatched)
 	bFighting = bEnded = false;
 	Counted.Reset();
 	HurtBefore.Reset();
-	Note(TEXT("start"), FString::Printf(TEXT("\"v\":1,\"date\":\"%s\",\"who\":\"%s\",\"mode\":\"%s\",\"level\":\"%s\",\"levelIndex\":%d,\"map\":\"%s\",\"view\":\"%s\",\"watched\":%s,\"autofire\":%s"),
-		*Now.ToString(TEXT("%Y-%m-%d %H:%M:%S")), *Run.CharacterId.ToString(), Game.GetMode() == EScrapMode::NeverEnding ? TEXT("never") : TEXT("rounds"), *Game.GetLevel().Id.ToString(), Game.GetLevelIndex() + 1,
+	Note(TEXT("start"), FString::Printf(TEXT("\"v\":1,\"version\":\"%s\",\"date\":\"%s\",\"who\":\"%s\",\"mode\":\"%s\",\"level\":\"%s\",\"levelIndex\":%d,\"map\":\"%s\",\"view\":\"%s\",\"watched\":%s,\"autofire\":%s"),
+		*UScrapBalance::GetVersion(), *Now.ToString(TEXT("%Y-%m-%d %H:%M:%S")), *Run.CharacterId.ToString(), Game.GetMode() == EScrapMode::NeverEnding ? TEXT("never") : TEXT("rounds"), *Game.GetLevel().Id.ToString(), Game.GetLevelIndex() + 1,
 		*Game.GetMap().Id.ToString(), Save.bStartFirstPerson ? TEXT("first") : TEXT("top"), bWatched ? TEXT("true") : TEXT("false"), Save.bAutoFire ? TEXT("true") : TEXT("false")));
 }
 

@@ -137,10 +137,18 @@ int32 SScrapHud::OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRe
 	P.Box(FVector2D(38, 38), FVector2D(336 * Fill, 32), Fill > 0.5f ? ScrapStyle::Teal : Fill > 0.3f ? ScrapStyle::Orange : ScrapStyle::Red);
 	++P.Layer;
 	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Run.HP), FMath::RoundToInt(Run.GetMaxHP())), FVector2D(206, 40), 17, ScrapStyle::Cream, 0.5f);
-	if (Run.Bubbles > 0) P.Text(FString::Printf(TEXT("Blocks %d"), Run.Bubbles), FVector2D(392, 42), 17, FLinearColor(0.6f, 0.8f, 1.f));
+	// An extra life: only a small picture next to the health it brings back, gone once it is used up.
+	const int32 Lives = FMath::FloorToInt(Run.GetStat(EScrapStat::ExtraLives));
+	if (Lives > 0)
+	{
+		const FSlateBrush* Icon = ScrapStyle::Picture(TEXT("Stat_ExtraLives"), 26.f);
+		FSlateDrawElement::MakeBox(Out, P.Layer, Geo.ToPaintGeometry(FVector2f(Icon->ImageSize), FSlateLayoutTransform(FVector2f(390.f, 41.f))), Icon, ESlateDrawEffect::None, FLinearColor(1.f, 1.f, 1.f, 0.8f));
+		if (Lives > 1) P.Text(FString::Printf(TEXT("x%d"), Lives), FVector2D(422, 44), 14, ScrapStyle::Cream.CopyWithNewOpacity(0.8f));
+	}
+	if (Run.Bubbles > 0) P.Text(FString::Printf(TEXT("Blocks %d"), Run.Bubbles), FVector2D(392, Lives > 0 ? 80 : 42), 17, FLinearColor(0.6f, 0.8f, 1.f));
 	// Kills fill the level bar.
-	P.Box(FVector2D(32, 78), FVector2D(348, 12), ScrapStyle::Panel);
-	P.Box(FVector2D(38, 80), FVector2D(336 * FMath::Clamp(Run.XP / Run.GetXPNeeded(), 0.f, 1.f), 8), ScrapStyle::Green);
+	if (!Run.bNoPauses) P.Box(FVector2D(32, 78), FVector2D(348, 12), ScrapStyle::Panel);
+	if (!Run.bNoPauses) P.Box(FVector2D(38, 80), FVector2D(336 * FMath::Clamp(Run.XP / Run.GetXPNeeded(), 0.f, 1.f), 8), ScrapStyle::Green);
 	P.Text(Run.PendingLevels > 0 ? FString::Printf(TEXT("Level %d   +%d"), Run.Level, Run.PendingLevels) : FString::Printf(TEXT("Level %d"), Run.Level), FVector2D(376, 96), 17, Run.PendingLevels > 0 ? ScrapStyle::Green : ScrapStyle::Cream, 1.f);
 	const bool bEndless = Game->IsEndless(); // no more shops, so bolts do not matter
 	P.Text(bEndless ? FString::Printf(TEXT("Score %d"), Game->GetScore()) : Game->HasFreeMoney() ? FString(TEXT("Unlimited bolts")) : FString::Printf(TEXT("%d bolts"), Run.Bolts), FVector2D(36, 92), 22, ScrapStyle::Gold);

@@ -19,15 +19,13 @@ These notes come before the general habits of any skill or plugin. For example, 
 - **"Add", "change" or "fix"**: do it all the way, through testing, packaging and pushing.
 - **"The instructions" or "the notes"**: this file.
 
-## Where things stand (2026-12-31)
+## Where things stand (2027-01-01)
 
-- The overnight work is on `main` since 2026-12-30: new shop, level up, mystery box and special screens, new item pictures, and rounds that get steadily harder with calm rounds in between. The owner has not played it yet. Its report is at the top of `OVERNIGHT.md`.
-- New since the night of 2026-12-31, not tried by the owner yet: menus that no longer shake, a weapon box that keeps one size, stronger guns and build items, a harder level 5, and a strategy guide made from fresh games. Report at the top of `OVERNIGHT.md`.
-- New and hardly tried by the owner: Big Chungus and his explosion, the Explosive Damage stat with its upgrade and items (Short Fuse, Demolition Permit, Lucky Matchbox) and the Golden Cock. Magma Carter's maroon footprints were approved from pictures.
-- New and not tried by the owner yet: Soldier. The bot rarely wins with him, as it is bad at standing still.
-- New and not tried by the owner yet: evil clankers rear back, lunge and can miss (see Design decisions), and 2x and 4x speed in their own runs.
-- A new balance pass is done (2026-12-31): weak guns, gadgets and gun items are better, bolts pay a little less, levels 2 to 5 are harder. The owner has not played it yet. Numbers are under "Balance pass 2" in `OVERNIGHT.md`.
-- A full review of the code is done (2026-12-30). Round 13 runs at 61 to 68 fps on every map at 1x, and about the same at 2x and 4x.
+- **Version 0.2 is on `main`** and in `Dist/Windows`. It answers almost 90 notes the owner gave after playing version 0.1 for a day. The report is at the top of `OVERNIGHT.md`, and every note with its status is in `PLAYER_FEEDBACK.md`. The owner has not played it yet.
+- Version 0.1 is kept in `Dist/Windows-0.1`, so the owner can go back.
+- Next to judge by playing 0.2: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, and how the specials feel now that they come once or twice a round.
+- Hardly tried by the owner yet: the Golden Cock, and items for Explosive Damage (Short Fuse, Demolition Permit, Lucky Matchbox). Magma Carter's maroon footprints were approved from pictures.
+- A full review of the code is done (2026-12-30). In 0.2, round 13 runs at 59 to 63 fps and round 19 at 56 to 63 on every map, and about the same at 2x and 4x.
 - The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
 - The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards.
 - The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
@@ -39,18 +37,18 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Left and right stay in the row you are on. Going back from a screen lands on the button it was opened with.
   - Clanker screen: X (M on the keyboard) switches the map. The game mode has no shortcut, on purpose.
   - Mystery box: A takes the item, Y recycles it.
-  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, Y rerolls, B opens and closes the items list, the right stick scrolls the items from anywhere, and View starts the next round. The shop button shows the View icon, two stacked squares, and no longer says "Timeout". Combining has no controller shortcut any more, only its buttons.
+  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for a second rerolls (the button fills up, also at a level up; R and clicks work at once), B opens and closes the items list, the right stick scrolls the items from anywhere, and View starts the next round. The shop button shows the View icon, two stacked squares, and no longer says "Timeout". Combining has no controller shortcut any more, only its buttons.
   - After buying with a controller, the selection goes to the next card that can be bought, then to Reroll.
   - Only the main direction of a stick counts, and lists scroll smoothly.
   - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 
 ## Next steps
 
-- Ask the owner whether the Big Chungus explosion and its cooldown feel right, once they have played him for more than a couple of rounds.
-- Open after balance pass 2: the owner still has to try the harder rounds 13 to 20 and the calm rounds. Soldier is far behind for the bot, which is bad at standing still, so wait for the owner's view before changing him. A plan built on speed and dodge is the weakest for the bot.
+- The owner plays 0.2 and says how it feels. Write it down in `PLAYER_FEEDBACK.md` and go from there.
+- The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
 
 Set aside by the owner for later:
-- New items, weapons and clankers: none for now, as more is harder to test and balance. Add one only when it fills a real gap or makes balancing easier. The one gap found (2026-12-31) is a clanker built around guns, the opposite of Knuckles.
+- New clankers: none for now, as more is harder to test and balance. New weapons and items are fine since 2026-12-31 where you see a gap or a balance problem. Add one only when it fills a real gap or makes balancing easier. The one gap found (2026-12-31) is a clanker built around guns, the opposite of Dukes (`Knuckles` in the code).
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
 - More work on sound.
 - A public version 1.0 release. Before it, decide with the owner whether the play log is turned off or asks players first. The game is still in development, so wait until the owner brings it up.
@@ -88,6 +86,7 @@ Set aside by the owner for later:
 - Work on `main`, commit after every working step, and push to `main` on GitHub when the work is finished and the checks it needs pass. This is standing permission: do not ask each time.
 - Do not make a branch or a pull request unless the owner asks for one.
 - If the owner says to hold something back or wants to test first, do not push it until they say so.
+- Every update of the game on `main` gets a new version: raise `ProjectVersion` in `Config/DefaultGame.ini` by 0.1 once per push, before packaging, and start that commit's message with "Version 0.3:". 0.9 is followed by 0.10, as 1.0 is kept for the public release. Changes to notes or tools alone get no new version.
 - If something could not be fully tested, it can still go to `main`, but say so in the reply.
 - Never force push, and never push builds that do not compile. Check that no personal details are in what you push.
 
@@ -96,6 +95,10 @@ Set aside by the owner for later:
 
 **Speed**
 - Keep it quick. Small fixes have taken too long before. Do what was asked, without extra features or clean-up.
+
+**The owner's feedback: `PLAYER_FEEDBACK.md`**
+- Whenever the owner says something about how the game plays, add it there in the same turn, under the version they played. Update the status when something is done about it.
+- Read it before any balancing, and check what changed since the version a note is about.
 
 **Keeping these notes current**
 - Update "Where things stand" and "Next steps" when a piece of work is finished. Add lasting decisions and costly mistakes here without being asked, and remove what is no longer true. Keep it short.
@@ -116,8 +119,9 @@ When the owner asks for this, do it right away, without questions or an estimate
 
 Reading the logs correctly:
 - Say how many runs a trend rests on. Something seen once is not a trend, and a handful of runs is not proof of a balance problem.
-- Runs that were quit are not losses. Leave out or point out runs with cheats or continues.
-- Compare like with like: maps, levels and clankers differ, and the logs do not record the game version, so check Git for balance changes between runs.
+- Runs that were quit are not losses. Leave out or point out runs with cheats.
+- After dying at 2x or 4x, the owner often continues and plays the round again at a lower speed, to see whether rushing was the cause. The result of the run is its first death, but use what comes after it too: `PlayLog.py` lists these under "played again after dying". Survived at a lower speed points to rushing, dying again points to the round or the build. A continue gives full health and, from version 0.2 on, a visit to the shop first, so the build may be stronger too. In version 0.1 a lost try also kept its bolts and experience, so rounds after a continue were easier than they should be. From 0.2 on it brings in nothing. It is one hint, not proof.
+- Compare like with like: maps, levels and clankers differ. `PlayLog.py` shows the version of each run. Put the most weight on the newest version. Runs marked "older" still count, but less, as the balance has changed since.
 - "Killed by" is only the last blow. "Hurt" shows what really did the damage.
 - "Other" damage comes from things that are not weapons, such as robot chickens, items and Big Chungus's explosion.
 - Clankers hold different numbers of weapons (`MaxWeapons`, normally 6), so check before calling a slot empty.
@@ -128,13 +132,31 @@ Reading the logs correctly:
 
 - Balance for the overhead view first. First person is meant to be the harder mode. The view is chosen before a run and locked during it.
 - Weapons aim themselves only in the overhead view. In first person the player aims, with an auto-fire toggle.
+- Every hit does damage, except a dodged one. One enemy is fair, being surrounded is deadly, so the player leads the crowd around and fights it in bits.
+- A death should feel fair: with a good health build, no ordinary evil clanker kills from full health in one hit. Skipping health is still punished. Losing often is fine.
+- The shop sells weapons and items only, and "upgrade" means a level up. About three quarters of the items have a drawback (a check wants 68 to 82%). An item that turns one stat into another has a limit, and the card shows the real amount you would get.
+- Four kinds of damage points, as in Brotato: Melee, Ranged, Fire and Engineering (`Shares` of a weapon). A weapon adds its share of them to its base damage, then % Damage multiplies. Points from items are worth more on weapons of a higher level (`WeaponTierShare`). Turrets, mines and other gadgets grow with Engineering only, not with % Damage.
+- Life steal gives back at most 7 HP a second (`MaxLeechPerSecond`), so that it keeps up with HP regen for the same bolts.
+- Plain guns go through one enemy. In late rounds ranged weapons were far behind melee without it. Going through more than that hardly helps.
+- Some Assembly builds another kind of turret at each level: gun, flame, laser, rocket. The Royal Flush (a plunger) leaves mines. Tinker starts with a turret and the lucky item for Engineering, which also brings more gadgets to the shop.
+- A piercing shot loses half its damage with each enemy it goes through, a quarter or nothing for weapons made for it (`PierceLoss`). The card says so.
+- Weapon levels have shop odds of their own that keep rising to the last round (`WeaponTierChances`). Level I is under 10% in the last shops.
+- There are no Thorns any more.
+- Every hit counts: no protection after one. Pools hurt once a second and never lie on top of each other. So damage is balanced by the size of hits (`Tools/Hits.py` prints them) and by how often evil clankers attack, and crowds are what kills.
+- Specials are for once or twice a round, and do not charge while they work.
+- An extra life works once a run, and a run has at most one. No item makes them easier to find.
+- The boss of round 20 is the hardest fight of a run. Its danger comes from attacks you can avoid by moving.
+- Exploding enemies are something special: from a few rarer items and Fuse, never from a level up.
+- A lost round that is played again brings in nothing from the lost try.
+- Nothing pauses the fight in endless after round 20 is won: no level ups and no mystery boxes. Never Ending mode keeps both.
 - Different plans (tank, money, guns, hand weapons, gadgets, sets) should all be able to win, and having a plan should beat having none. No plan should be the safe choice every time.
 - Clankers and evil clankers should differ in strength. Every clanker can beat every difficulty, but level 5 should be extremely hard, and the harder levels should not fall on a first try.
 - Rarer means more useful. A few rare items are worth buying every time; others only suit certain builds.
-- Do not even everything out. Some weapons, items and clankers should be plainly better or worse picks, and many should be good or bad depending on the play style, the clanker, the map and what the shop happens to offer. Keep a mix: a few must buys and weapons that are always good, many that only shine in certain situations, and some that are just not very good. No whole plan may be foolproof: the best plan should differ by clanker. Step in when one plan wins almost everywhere, or when an item made for a build does not even help that build. Two runs with the same clanker should end up with different gear: on 2026-12-31 they shared 35% of weapons and 42% of items.
+- Do not even everything out. Some weapons, items and clankers should be plainly better or worse picks, and many should be good or bad depending on the play style, the clanker, the map and what the shop happens to offer. Keep a mix: a few must buys and weapons that are always good, many that only shine in certain situations, and some that are just not very good. No whole plan may be foolproof: the best plan should differ by clanker. Step in when one plan wins almost everywhere, or when an item made for a build does not even help that build. Two runs with the same clanker should end up with different gear: in version 0.1 they shared 35% of weapons and 42% of items, in 0.2 42% and 51%.
 - Playable characters are "clankers" and enemies are "evil clankers". Each has its own name.
 - After round 10 is won, before level ups, boxes and the shop, you choose one of three random specials for the rest of the run, with no reroll (`SpecialRound`, `EScrapPhase::Special`). The shop never sells them. Never Ending has no round 10, so the choice comes before its one shop. They charge up from damage each round; the owner looked at charging by time instead and said not for now.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
+- Exploding when hurt belongs to Big Chungus alone. No item gives it (Short Temper was removed for that, 2026-12-31).
 - Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 50, plus 5 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. The shop and level ups never offer him what does nothing for him, such as Range (`IsWasted`). Letting Attack Speed trigger more explosions was tested and did not help, so do not try it again. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
 - Soldier works like Soldier in Brotato: his weapons only work while he stands still (`bStandToAttack`, `CanAttack`), and pushing against a wall counts as moving. They still reload while he walks, and are held low so you can see it. Specials, chickens and other gadgets are not affected. The bot holds its ground with him until something is about to touch him.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
@@ -142,11 +164,12 @@ Reading the logs correctly:
 - Difficulty levels are only for the 20 round mode.
 - On the clanker screen nothing is selected at first and Start run is gray. A or a click selects a clanker and never starts the run. Only Start run, Menu or Enter does. The other settings keep their defaults.
 - In menus, the Xbox Menu button pauses everywhere, and View starts the next round from the shop.
+- Pickup range is also the chance that a dropped bolt flies to you from anywhere, up to 100%. Kits and boxes do not.
 - Harvest is the share of the bolts left on the floor that you get when a round ends. It starts at 40% (`BaseHarvest`) and stops at 100%. Leftover mystery boxes and repair kits are always collected.
-- Level targets, a rough guide only, as bot wins averaged over all clankers: 90, 60, 30, 10 and 5% on levels 1 to 5. Clankers and items should not all be equally good. Big Chungus should be really strong on level 1 and normal above it.
+- Level targets, a rough guide only, as bot wins averaged over all clankers: 90, 60, 30, 10 and 5% on levels 1 to 5. Level 1 is for newer players and is tested with the plain bot. Level 2 and up are tuned to an experienced player and tested with the expert bot. Clankers and items should not all be equally good. Big Chungus should be really strong on level 1 and normal above it.
 - Evil clankers do not hurt by touching any more, they bite: rear back with red eyes, lunge, then hit or miss (`TickBite`, `EnemyBiteWindup` in the ini). Stepping aside in time has to work for every kind, and the `bites` check tests that. Bigger ones take longer to wind up and show a red ring on the floor. A strong push during the wind-up stops the bite. Bosses, mini bosses, Rollers, dashes and leaps still hurt on touch, and Bombers and Runners never bite.
-- Dodge is capped at 70.
-- Rounds get steadily harder up to round 20, except the calm rounds 4, 8, 12 and 16 (`bBreak`), which are easier and pay more bolts, so the player can breathe and save up. No elites, mini bosses, rush or falling junk in them, and nothing on screen marks or names them. The game should not be a sweaty grind the whole time.
+- Dodge is capped at 50. Only Zipper can go higher, up to 65 (`MaxDodge` of the clanker).
+- Rounds get steadily harder up to round 20, except the calm rounds 4, 8, 12 and 16 (`bBreak`), which are easier and pay more bolts, so the player can breathe and save up. No elites, mini bosses, rush or falling junk in them, and nothing on screen marks or names them. Every other round plays a little differently, with a theme of its own. The game should not be a sweaty grind the whole time.
 - Every item has a picture of its own (`Art/items.py`, `Picture` in the ini). Do not add an item that does nearly the same as another.
 - Speed goal on the owner's PC: 60 frames a second at 1x, never under 50. 2x and 4x may dip a little. It should still look great.
 - 2x and 4x speed: F or B in a fight, for the player's own runs too. Every new run starts at 1x, and faster runs count. Each frame takes 2 or 4 normal steps (`GetSteps`), so weapons and evil clankers work the same as at 1x.
@@ -160,10 +183,12 @@ Reading the logs correctly:
 Run from the project folder in PowerShell with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
 
 - `Tools/Build.ps1` builds the game.
-- `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, lose, boss, endless, never, hell, nuke, watch, bites, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
+- `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, screens, lose, boss, ten, endless, never, hell, nuke, watch, bites, rules, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
-- `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance (`--port` lets two batches run side by side).
+- `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance (`--port` lets two batches run side by side). The expert comes in three styles that only fight differently: `expert` (balanced, the one in the game), `aggressive` and `defensive`. A full batch shares its games out between them.
+- `rules` stages small fights for rules that only show while playing, such as turrets, piercing, pickup range and the shockwaves of bosses (`ScrapBotRules.cpp`). Add a case there for a new weapon or gadget.
+- `python Tools/Hits.py` prints the worst single hit of each round and level as a share of a normal build's health.
 - `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
 - In the guide, half of a weapon's grade is short fights and half is long runs. Every item fight needs comparison fights with the same seeds, or all grades shift together. Items made for a build are graded inside it (`NEEDS_BUILD`). Items that are weak alone but strong in numbers, such as Loose Matches, get advice instead of a grade.
 - `python Tools/Guide.py` rebuilds `Strategy Guide.html`, `Playtest Log.csv` and the in-game guide (`Source/Scrapheart/UI/ScrapGuideText.inl`). Edit `Tools/guide_notes.json`, not the results. It needs the playtest data in `Saved/Guide`, which is not in Git.
@@ -186,8 +211,10 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - A click on an empty spot gives the focus to the game's viewport. `SScrapRoot::Tick` takes it back while a menu is open.
 - In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
 - Give Blender's `Art/render.py` a full output path. A relative one writes to `C:\Saved`.
+- Small steps with weapon numbers: bots buy whatever is a little better, so 15% more damage can move a weapon from a fifth to two thirds of all runs.
 - Judge balance on full games as well as trials: hand weapons look weak in trials and strong in full games, and build items look useless without their build. Confirm with new seeds, as 40 games a plan can be 15 points off by luck.
 - Do not chase the controller checks in the bot tests. They only send fake presses, and the owner tests the real controller. "The D-pad moves" sometimes fails when several copies run at once.
 - Large pushes can fail with HTTP 401. `git -c http.postBuffer=104857600 push` works.
+- Unreal stores the full path of every imported picture, Windows user name included. `Tools/CleanPaths.py` takes it out of new files, and `Art.ps1` runs it after an import. Pictures from version 0.1 still have it.
 - Never push the local branch `backup-before-github`. It holds private details.
 - The PC has a Ryzen 7 6800U with built-in graphics and about 20 GB of memory: run at most 8 copies of the game at once.

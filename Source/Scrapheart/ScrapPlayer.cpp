@@ -197,6 +197,7 @@ FTransform AScrapPlayer::WeaponTransform(int32 Index, bool bFirstPersonPose) con
 
 void AScrapPlayer::TickWeapons(float Dt)
 {
+	constexpr float PropNear = 250.f; // this close to a data center, weapons go for it
 	AScrapGameMode* Game = GetGame();
 	UScrapRun* Run = Game->GetRun();
 	AScrapSwarm* Swarm = Game->GetSwarm();
@@ -251,7 +252,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 		if (W->IsMelee())
 		{
 			// Half of the range bonus, and a little extra in first person, where reach is hard to judge.
-			const float Reach = W->Range * FMath::Lerp(1.f, Run->GetRangeMultiplier(), 0.5f) * (bFirstPerson ? 1.2f : 1.f);
+			const float Reach = Run->GetWeaponReach(*W) * (bFirstPerson ? 1.2f : 1.f);
 			FVector Way = ViewDir;
 			if (bFirstPerson)
 			{
@@ -260,7 +261,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 			}
 			else
 			{
-				const FScrapEnemy* Target = Swarm->FindNearest(GetActorLocation(), Reach);
+				const FScrapEnemy* Target = Swarm->FindNearest(GetActorLocation(), Reach, PropNear);
 				if (!Target)
 				{
 					if (Recoils[i] <= 0.f) GunAims[i] = FMath::RInterpTo(GunAims[i], FRotator(0, BodyYaw, 0), Dt, 8.f);
@@ -290,7 +291,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 		else
 		{
 			const FVector From = WeaponTransform(i, false).GetLocation();
-			const FScrapEnemy* Target = Swarm->FindNearest(GetActorLocation(), W->Range * Run->GetRangeMultiplier());
+			const FScrapEnemy* Target = Swarm->FindNearest(GetActorLocation(), W->Range * Run->GetRangeMultiplier(), PropNear);
 			if (!Target) { GunAims[i] = FMath::RInterpTo(GunAims[i], FRotator(0, BodyYaw, 0), Dt, 8.f); continue; }
 			// Lead the target so shots meet moving enemies.
 			const FVector Center = Swarm->EnemyCenter(*Target);

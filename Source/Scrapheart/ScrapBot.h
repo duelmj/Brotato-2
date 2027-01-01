@@ -20,6 +20,7 @@ class UScrapRun;
  *   -ScrapBotWatch          let the in-game bot play three rounds and check that watching works
  *   -ScrapBotScreens        open every card and the longest screens, and measure whether all text fits
  *   -ScrapBotBites          stand still for every biting enemy, then step aside, and check that they hit and miss
+ *   -ScrapBotRules          small staged fights, each for one rule that only shows while playing
  *   -ScrapBotSpeed=3        run faster than real time
  *   -ScrapBotCharacter=Fuse play this character
  *   -ScrapBotRuns=8         play this many runs, moving on to the next character each time
@@ -44,8 +45,9 @@ public:
 	static int32 NextSeed;
 	/** How much stronger something makes this clanker, where 1 is about one percent. */
 	static float WorthOfStat(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft);
+	static float WorthOfMod(const UScrapRun& Run, const FScrapStatMod& Mod, int32 RoundsLeft);
 	static float PlainWorth(const UScrapRun& Run, EScrapStat Stat, float Amount, int32 RoundsLeft);
-	static float WorthOfItem(const UScrapRun& Run, const FScrapItemDef& Item, float Scale, int32 RoundsLeft);
+	static float WorthOfItem(const UScrapRun& Run, const FScrapItemDef& Item, int32 RoundsLeft);
 	static void ReportShops();
 
 protected:
@@ -60,7 +62,8 @@ protected:
 	void Hold(const FKey& Key, bool bDown);
 	void Tap(const FKey& Key);
 	/** Clicks a button by its label. False when it is not on screen. */
-	bool Click(const FString& Label);
+	/** Without bUp, the mouse button stays down. */
+	bool Click(const FString& Label, bool bDown = true, bool bUp = true);
 	void MoveMouse(float X);
 	void Shot(const FString& Name);
 	void Check(bool bOk, const FString& What);
@@ -85,6 +88,12 @@ protected:
 	int32 BiteCase = -1, BiteHit = 0, BiteDodged = 0;
 	float BiteTime = 0.f, BiteReady = 0.f, BiteFrom = 0.f;
 	TArray<int32> Biters;
+	/** See ScrapBotRules.cpp. */
+	void TickRules();
+	bool bRules = false;
+	int32 RuleCase = 0, RuleRings = 0;
+	float RuleTime = 0.f, RuleNumber = 0.f;
+	TArray<float> RuleTimes;
 	int32 ScreenWait = 0, ScreenAt = 0, LevelUpAt = 0;
 	TSet<FString> Misfits;
 	bool bWatch = false;
@@ -114,9 +123,12 @@ protected:
 	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, AllHabits = 63 };
 	int32 Skill = 0;
 	bool Has(EHabit Habit) const { return (Skill & Habit) != 0; }
+	/** How it fights: 1 is aggressive, -1 defensive. The bot in the game is always 0, in between. Only the tests use the others. */
+	float Nerve = 0.f;
 	static float Care, Saver; // how much more it likes safety and income
 	/** A plan it sticks to for the whole run, to find out which plans suit which clanker. */
 	static FName Style;
+	static FName OnlySpecial; // a test run gets this special after round 10, or "no" for none
 	float ReadyFor = 0.f;
 	FString QueueTag;
 	float Survived = 0.f;
@@ -195,6 +207,8 @@ protected:
 	bool bEndless = false; // win, then carry on
 	bool bNever = false; // the never ending mode
 	bool bRerolledLevelUp = false;
+	double HeldSince = 0.0; // Y, to reroll
+	int32 HeldBolts = 0, HeldCost = 0;
 	bool bPausedLevelUp = false;
 	float PadDoneAt = 0.f;
 	int32 HelpFrames = 0;

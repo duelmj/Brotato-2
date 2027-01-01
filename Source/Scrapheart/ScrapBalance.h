@@ -18,6 +18,8 @@ public:
 	const FScrapCharacterDef* FindCharacter(FName Id) const;
 	const FScrapSpecialDef* FindSpecial(FName Id) const;
 	int32 FindEnemyIndex(FName Id) const;
+	/** Of the game, such as 0.2. */
+	static FString GetVersion();
 	/** The first map when the name is unknown. */
 	int32 FindMapIndex(FName Id) const;
 	const FScrapMapDef& FindMap(FName Id) const;
@@ -37,9 +39,8 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Player") float PickupRadius = 260.f;
 	/** Harvest every clanker starts with, in percent. */
 	UPROPERTY(config, EditAnywhere, Category = "Player") float BaseHarvest = 40.f;
-	UPROPERTY(config, EditAnywhere, Category = "Player") float InvulnerableSeconds = 0.45f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") float ArmorHalfPoint = 15.f;
-	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 70.f;
+	UPROPERTY(config, EditAnywhere, Category = "Player") float MaxDodge = 50.f;
 	UPROPERTY(config, EditAnywhere, Category = "Player") int32 MaxWeapons = 6;
 
 	UPROPERTY(config, EditAnywhere, Category = "View") float ArenaHalfSize = 2200.f;
@@ -59,15 +60,20 @@ public:
 	/** The shops after the first few rounds always show at least this many weapons. */
 	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 EarlyShops = 3;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 EarlyShopWeapons = 2;
-	UPROPERTY(config, EditAnywhere, Category = "Shop") float ShopUpgradeChance = 0.35f;
-	/** Chance for each card to offer a special, until one is owned. */
 	/** After this round you pick one of three random specials. */
 	UPROPERTY(config, EditAnywhere, Category = "Shop") int32 SpecialRound = 10;
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float SpecialMinSeconds = 28.f;
 	/** How often a lucky item turns up compared with a normal one. */
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float LuckyItemWeight = 0.35f;
 	/** Seconds between shots with the rapid fire cheat. */
 	UPROPERTY(config, EditAnywhere, Category = "Shop") float RapidFireCooldown = 0.07f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<FScrapTierChance> TierChances;
+	/** Weapons have odds of their own, which keep growing to the last round. */
+	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<FScrapTierChance> WeaponTierChances;
+	/** How much more of Melee, Ranged, Fire and Engineering a weapon uses at each tier. */
+	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierShare;
+	/** Fire each second for every point of Fire, for everything of yours that burns. */
+	UPROPERTY(config, EditAnywhere, Category = "Shop") float BurnPerFire = 0.4f;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierDamage;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> WeaponTierPrice;
 	UPROPERTY(config, EditAnywhere, Category = "Shop") TArray<float> UpgradeTierScale;
@@ -79,6 +85,8 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float SpawnMinPlayerDistance = 650.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyAttackCooldown = 0.8f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EnemyBiteWindup = 0.28f;
+	/** Shockwaves are hard to jump, so one that hits only costs this share of the attack. */
+	UPROPERTY(config, EditAnywhere, Category = "Enemies") float ShockwaveDamage = 0.6f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteHPMultiplier = 9.f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteDamageMultiplier = 1.4f;
 	UPROPERTY(config, EditAnywhere, Category = "Enemies") float EliteScale = 1.7f;
@@ -131,14 +139,13 @@ public:
 	/** Real enemies, without the scenery. */
 	int32 CountEnemyKinds() const { int32 N = 0; for (const FScrapEnemyDef& E : Enemies) N += !E.IsProp(); return N; }
 
-	/** Damage in round 1, and what each round adds. */
-	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryDamage = 6.f;
-	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryDamagePerRound = 2.f;
-	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryCooldown = 0.7f;
-	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float SentryRange = 1100.f;
+	/** Gun, fire, medic, laser and rocket, in that order. They only grow with Engineering. */
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") TArray<FScrapTurretDef> Turrets;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineDamage = 18.f;
-	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineDamagePerRound = 7.f;
+	/** % of Engineering added to each mine. */
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineShare = 200.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float MineSeconds = 5.f;
+	/** Damage in round 1, and what each round adds. */
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenDamage = 9.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenDamagePerRound = 3.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenCooldown = 0.5f;
@@ -146,6 +153,8 @@ public:
 	/** It never chases things further from you than this. */
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float ChickenRange = 1150.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float AirstrikeSeconds = 6.f;
+	/** Blades, shells, traps and zaps also get this much of Engineering, in percent. Footprints and glowing get it of Fire. */
+	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float GadgetShare = 100.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") int32 KillsPerHP = 40;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamage = 5.f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamagePerRound = 2.2f;
