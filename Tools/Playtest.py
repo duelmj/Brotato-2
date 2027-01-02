@@ -106,7 +106,7 @@ def explored(runs):
             print(f"{name or '(none)':<22}{n:>6}{won:>4.0f}%   {mean:+.1f} (give or take {error:.1f})")
     by = {k: collections.defaultdict(list) for k in ("plan", "shopper", "fight", "who", "weapon", "item")}
     for r in runs:
-        fight, _, rest = r["tag"].partition(":"); words = rest.split("+")
+        fight, _, rest = r["tag"].removeprefix("x|").partition(":"); words = rest.split("+")
         by["plan"][next((w for w in words if w in PLANS), "")].append(r)
         by["shopper"][next((w for w in words if w in SHOPPERS), "")].append(r)
         by["fight"][fight + "".join(" " + w for w in words if w in ("far", "close"))].append(r)
@@ -161,7 +161,7 @@ if __name__ == "__main__":
     o = a.parse_args()
     if o.mode == "show":
         all_runs = json.load(open(o.file))
-        if any(":" in r["tag"] for r in all_runs): explored(all_runs); sys.exit()
+        if any(r["tag"].startswith("x|") for r in all_runs): explored([r for r in all_runs if r["tag"].startswith("x|")]); sys.exit()
         for m in sorted({r.get("map", "Yard") for r in all_runs}): print("\n=== " + m); show([r for r in all_runs if r.get("map", "Yard") == m])
         sys.exit()
     if o.mode == "queue": lines = [l.strip() for l in open(o.file) if l.strip()]
@@ -172,7 +172,7 @@ if __name__ == "__main__":
                 for m in o.maps.split(","):
                     for n in range(o.plays):
                         way = mixture(random.Random(f"{w} {l} {m} {o.seed + n}"))
-                        lines.append(f"{way} {w} {l}@{m} {'first' if n % 6 == 5 else 'top'} 1 {way} {o.seed + n}")
+                        lines.append(f"x|{way} {w} {l}@{m} {'first' if n % 6 == 5 else 'top'} 1 {way} {o.seed + n}")
     else:
         styles = o.styles.split(",")
         k = len(styles)

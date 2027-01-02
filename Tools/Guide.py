@@ -146,7 +146,7 @@ def for_game(plays, plans, five, earlier, eff):
         score = {s: mean(v) for s, v in tried.items() if v}
         mine = [[r for r in plays + five if r["who"] == c and r["level"] == l] for l in range(1, 6)]
         card(2, "Char_" + c, NAME[c], "Best plans: " + ", ".join(PLANS[s].lower() for s in sorted(score, key=lambda s: -score[s])[:2]), NOTES["clankers"][c],
-            "Bot wins on difficulty 1 to 5: " + ", ".join(f"{rate(x):.0f}%" for x in mine))
+            "Bot wins, all difficulties together: " + chance(sum(mine, [])))
     TIER = dict(S=4, A=3, B=2, C=1, D=1)
     for kind, section, table, cuts in (("w", 3, GUNS, NOTES["weapon_cuts"]), ("i", 4, ITEMS, NOTES["item_cuts"])):
         if kind == "w": card(3, "Gun_NukeLauncher", "", "Grade S", "", "Very rare. Buy it if you ever see it.", 4, "NukeLauncher")
@@ -225,7 +225,7 @@ def main():
         add(f'<article class="card clanker">{picture("Char_" + c, 110)}<div><h3>{H(NAME[c])}</h3><p>{H(NOTES["clankers"].get(c, ""))}</p><div class="cols"><div><h4>Bot wins by difficulty</h4>')
         for l in range(1, 6):
             some = [r for r in mine if r["level"] == l]
-            if some: add(f'<div class="row"><span>{l}. {LEVELS[l - 1]}</span>{bar(rate(some), 100, f"{rate(some):.0f}%", chance(some) + " runs won")}</div>')
+            if some: add(f'<div class="row"><span>{l}. {LEVELS[l - 1]}</span>{bar(rate(some), 100, chance(some), chance(some) + " runs won")}</div>')
         rows = []
         for s, label in PLANS.items():
             some = [r for r in planned + [r for r in earlier if r["who"] == c] if r["tag"] == "S:" + s]

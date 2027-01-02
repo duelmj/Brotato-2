@@ -56,7 +56,7 @@ On the clanker screen, set **Who plays** to **Good bot** or **Expert bot** and s
 
 ## Strategy guide
 
-Open **Strategy Guide.html** for the best plans for each clanker and difficulty, and every item and weapon ranked by how much it helped in testing. **Playtest Log.csv** lists the runs behind it. Both come from test games of version 0.2, so some advice is a little out of date: weapons that explode, for example, are weaker in 1.0.
+Open **Strategy Guide.html** for the best plans for each clanker and difficulty, and every item and weapon ranked by how much it helped in testing. **Playtest Log.csv** lists the runs behind it.
 
 ## Controls
 

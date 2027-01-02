@@ -1,3 +1,33 @@
+# Version 1.1: the balancing, morning of 2027-01-02
+
+**Where:** on `main`, in `Dist/Windows`, and as a download on GitHub (Releases).
+
+## What changed for players
+
+- Levels 2 to 5 are harder. Level 1 is as it was.
+- Eight weak picks got better: Parking Brake, First Aid Magnet, Letter Opener, Spare Tank Barrel, Pocket Sun, Portable Anvil, Union Contract and Royal Flush.
+- The expert bot looks two seconds ahead and no longer dies mostly along walls.
+- The strategy guide, the Help pages and the marks in the stats panel come from games of 1.1.
+
+## What the games showed
+
+- **Expert**, all clankers: 21 of 21, 25 of 30, 19 of 30, 14 of 30 and 9 of 30 wins on levels 1 to 5 (100, 83, 63, 47 and 30%).
+- **Explorers** (192 games with Pip, Dukes, Tinker and Bulwark, with different plans, tastes and fighting styles): 77, 52, 23 and 8% on levels 2 to 5.
+- Tank went best for the explorers: 11 of 16 games. Speed went worst: 4 of 22. That is few games a plan.
+- Reactor Nine is the hardest map: 46 of 120 games, against 63 and 62 on the other two. Forkliftoff does the most damage there.
+
+## To be picked up
+
+- **Levels 4 and 5 are still easier for the expert than planned**: 47 and 30% instead of 25 and 10%. See how they feel to the owner first, as a person dodges worse than this bot.
+- The short fights behind the item grades stopped at 5,384 of 7,752, as the hour was over. Every item and weapon has about 70% of its fights, so grades are a little less exact than in 0.2.
+- Only a few full runs for each clanker, so nothing was changed about single clankers. Soldier, Magma Carter, Tallow and Fuse looked weak, Big Chungus, Dukes and Hoarder strong.
+- Plan tips for each clanker still lean on games of 0.2.
+- Turrets and mines only grow with Engineering, so without it they fall behind late. The gadget plan did a little worse than usual.
+- Bots hardly ever buy Friend Upstairs (0 of 148 offers), Knitting Needles, Savings Jar, Twin Turrets, Backyard Rocketry, Short Fuse and Campfire Stories. Some do well in short fights, so the bot may value them wrong.
+- The Dentist, Spent Fuel Rod and Jumper Cables are good in short fights but weak in long runs.
+
+---
+
 # Version 1.0: the night of 2027-01-02
 
 **Where:** on `main`, in `Dist/Windows`, and as a download on GitHub (Releases). The balance is the one of 0.2.3, which is untested since 0.2.2: that is version 1.1.
@@ -22,7 +52,7 @@
 ## Left over from the review
 
 - Long functions: `TickRules`, `PlayPauseMenu`, `DrawMachine`, `AScrapBot::Play`, `BuildHelpCards`, `TickScreens`, `ThinkMiniBoss`, `ChooseDirection`, `DoTrick`, `TickEnd`, `BuildGuns`.
-- Nearly the same code more than once: the frame of the tooltips (`GunTip`, `UpdateTip`), the screens where you pick one of three, the slam attacks, and the formula of `WantsLoot` in `TickLoot`.
+- Nearly the same code more than once: the screens where you pick one of three, the slam attacks, and the formula of `WantsLoot` in `TickLoot`.
 - Sometimes a check with the made-up controller fails ("the D-pad moves") when several copies run. Run it again before looking for a cause.
 
 ---
