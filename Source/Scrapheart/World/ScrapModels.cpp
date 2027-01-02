@@ -15,11 +15,15 @@ const TCHAR* ScrapModels::Name(EScrapModel Model) { return Model < EScrapModel::
 
 EScrapModel ScrapModels::Find(const FString& Name)
 {
-	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i) if (Name == Names[i]) return static_cast<EScrapModel>(i);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
+		if (Name == Names[i]) return static_cast<EScrapModel>(i);
 	return EScrapModel::None;
 }
 
-UStaticMesh* ScrapModels::Load(const TCHAR* Name) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/SM_%s.SM_%s"), Name, Name)); }
+UStaticMesh* ScrapModels::Load(const TCHAR* Name)
+{
+	return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Models/SM_%s.SM_%s"), Name, Name));
+}
 
 UStaticMesh* ScrapModels::LoadFor(const FString& Prefix, const TCHAR* Name)
 {

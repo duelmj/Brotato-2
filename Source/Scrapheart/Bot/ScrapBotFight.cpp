@@ -14,7 +14,8 @@
 /** A careful player knows which special helps most. Others just take one. */
 int32 AScrapBot::WantsWhichSpecial() const
 {
-	static const EScrapSpecial Best[] = { EScrapSpecial::Shield, EScrapSpecial::Bomb, EScrapSpecial::Stun, EScrapSpecial::Overclock, EScrapSpecial::Speed };
+	static const EScrapSpecial Best[] = { EScrapSpecial::Shield, EScrapSpecial::Bomb, EScrapSpecial::Stun, EScrapSpecial::Overclock,
+		EScrapSpecial::Speed };
 	if (Has(Patient))
 		for (const EScrapSpecial Kind : Best)
 			for (int32 i = 0; i < Run->SpecialChoices.Num(); ++i)
@@ -38,7 +39,11 @@ FVector AScrapBot::ChooseDirection()
 	int32 Hands = 0;
 	float Reach = 0.f;
 	for (const FScrapOwnedWeapon& W : Run->Weapons)
-		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id); D && D->IsHand()) { ++Hands; Reach += D->Range; }
+		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id); D && D->IsHand())
+		{
+			++Hands;
+			Reach += D->Range;
+		}
 	const bool bBrawl = Hands * 2 > Run->Weapons.Num();
 	Reach = Hands > 0 ? Reach / Hands * 0.8f : 0.f;
 	// Whoever explodes when hurt walks right into the crowd, and backs off to heal when it gets low.
@@ -50,7 +55,8 @@ FVector AScrapBot::ChooseDirection()
 	if (bHunt)
 	{
 		Reach = 0.f;
-		for (const FScrapOwnedWeapon& W : Run->Weapons) if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Reach += D->Range;
+		for (const FScrapOwnedWeapon& W : Run->Weapons)
+			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Reach += D->Range;
 		Reach *= 0.5f / Run->Weapons.Num();
 	}
 	const FScrapEnemy* Prey = bBrawl || bBull || bHunt ? Swarm.FindNearest(Me, 4000.f) : nullptr;
@@ -63,14 +69,22 @@ FVector AScrapBot::ChooseDirection()
 	{
 		const FVector To = (D.Pos - Me) * FVector(1, 1, 0);
 		const float Dist = To.Size() * (D.bRepair && Run->HP < Run->GetMaxHP() * 0.6f ? 0.3f : 1.f);
-		if (Dist < Closest) { Closest = Dist; Bolt = To.GetSafeNormal(); }
+		if (Dist < Closest)
+		{
+			Closest = Dist;
+			Bolt = To.GetSafeNormal();
+		}
 	}
 
 	// Data centers are worth a detour, up to shooting distance.
 	for (const FScrapEnemy& E : Swarm.GetEnemies())
 	{
 		const FVector To = (E.Pos - Me) * FVector(1, 1, 0);
-		if (Swarm.IsProp(E) && To.Size() * 1.4f < Closest && To.Size() > (bBrawl ? 130.f : 450.f)) { Closest = To.Size() * 1.4f; Bolt = To.GetSafeNormal(); }
+		if (Swarm.IsProp(E) && To.Size() * 1.4f < Closest && To.Size() > (bBrawl ? 130.f : 450.f))
+		{
+			Closest = To.Size() * 1.4f;
+			Bolt = To.GetSafeNormal();
+		}
 	}
 
 	// Whoever has to stand still to attack stops when something is in reach, and lets it come closer before moving on.
@@ -79,7 +93,8 @@ FVector AScrapBot::ChooseDirection()
 	{
 		float Longest = 0.f;
 		for (const FScrapOwnedWeapon& W : Run->Weapons)
-			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Longest = FMath::Max(Longest, D->Range * (D->IsMelee() ? 0.9f : Run->GetRangeMultiplier()));
+			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id))
+				Longest = FMath::Max(Longest, D->Range * (D->IsMelee() ? 0.9f : Run->GetRangeMultiplier()));
 		bPlant = Swarm.FindNearest(Me, Longest) != nullptr;
 	}
 	const float Worry = (bPlant ? 120.f : 420.f) * (1.f - 0.3f * Bold);
@@ -100,11 +115,14 @@ FVector AScrapBot::ChooseDirection()
 			++Crowd;
 			Ahead += FVector::DotProduct(To, Left) / FMath::Max(Dist, 1.f) * (1.f - Dist / 1300.f);
 		}
-		if (Crowd < 3) Spin = 0.f;
+		if (Crowd < 3)
+			Spin = 0.f;
 		else
 		{
-			if (Spin == 0.f) Spin = Ahead > 0.f ? -1.f : 1.f;
-			else if (Ahead * Spin > 2.f + Crowd * 0.25f) Spin = -Spin;
+			if (Spin == 0.f)
+				Spin = Ahead > 0.f ? -1.f : 1.f;
+			else if (Ahead * Spin > 2.f + Crowd * 0.25f)
+				Spin = -Spin;
 			const float Ring = Wall * 0.55f;
 			Lead = (Left * Spin + Out * FMath::Clamp((Ring - Me.Size()) / (Ring * 0.5f), -1.2f, 0.8f)).GetSafeNormal();
 			Pull = FMath::Min(1.f, Crowd / 8.f) * (bBrawl ? 1.2f : 3.f) * (Bold > 0.f ? 0.5f : 1.f);
@@ -126,8 +144,10 @@ FVector AScrapBot::ChooseDirection()
 			{
 				if (bBull || (bPlant && T > 0.5f) || Swarm.IsProp(E)) continue; // holds its ground until something is about to touch it
 				const float Gap = FVector::Dist2D(At, E.Pos + E.Vel * T) - Swarm.RadiusOf(E) - Body;
-				if (bBrawl) Cost += Weight * (Gap < 20.f ? 25.f : Gap < 170.f ? Fear * 60.f / (Gap + 20.f) : 0.f);
-				else if (Gap < Worry) Cost += Weight * (Gap < 20.f ? 25.f : Fear * 160.f / (Gap + 20.f));
+				if (bBrawl)
+					Cost += Weight * (Gap < 20.f ? 25.f : Gap < 170.f ? Fear * 60.f / (Gap + 20.f) : 0.f);
+				else if (Gap < Worry)
+					Cost += Weight * (Gap < 20.f ? 25.f : Fear * 160.f / (Gap + 20.f));
 			}
 			for (const FScrapHostileShot& S : Swarm.GetHostileShots())
 				if (FVector::Dist2D(At, S.Pos + S.Vel * T) < S.Radius + Body + 45.f) Cost += 14.f * Weight;
@@ -135,9 +155,11 @@ FVector AScrapBot::ChooseDirection()
 				if (S.bHostile && FVector::Dist2D(At, S.Pos) < S.Radius + Body + 20.f) Cost += 12.f * (S.Delay - S.Age < 0.9f ? 1.f : 0.4f);
 			// The floor can be the enemy as well.
 			for (const FScrapPuddle& P : Swarm.GetPuddles())
-				if (!P.bMine && P.Kind != EScrapPool::Oil && P.Age + T < P.Seconds && FVector::Dist2D(At, P.Pos) < P.Radius + 25.f) Cost += 7.f * Weight;
+				if (!P.bMine && P.Kind != EScrapPool::Oil && P.Age + T < P.Seconds && FVector::Dist2D(At, P.Pos) < P.Radius + 25.f)
+					Cost += 7.f * Weight;
 			for (const FScrapTrap& P : Swarm.GetTraps())
-				if (P.Age + T > P.Warn - 0.35f && P.Age + T < P.Warn + P.Lasts() + 0.1f && FVector::Dist2D(At, P.Pos) < P.Radius + Body + 20.f) Cost += 12.f * Weight;
+				if (P.Age + T > P.Warn - 0.35f && P.Age + T < P.Warn + P.Lasts() + 0.1f && FVector::Dist2D(At, P.Pos) < P.Radius + Body + 20.f)
+					Cost += 12.f * Weight;
 			if (Prey) Cost += Weight * FMath::Max(0.f, FVector::Dist2D(At, Prey->Pos) - Swarm.RadiusOf(*Prey) - Reach) * 0.012f;
 			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
 			const float Near = Pull > 0.f ? 750.f : 420.f; // with a crowd near, a wall is half a trap
@@ -156,14 +178,22 @@ FVector AScrapBot::ChooseDirection()
 			const float X = FMath::Max(0.f, FMath::Abs(Far.X) - Wall + 520.f), Y = FMath::Max(0.f, FMath::Abs(Far.Y) - Wall + 520.f);
 			Cost += X * Y / (520.f * 520.f) * 5.f;
 		}
-		if (Cost < BestCost) { BestCost = Cost; Best = Dir; }
+		if (Cost < BestCost)
+		{
+			BestCost = Cost;
+			Best = Dir;
+		}
 	}
 	return Best;
 }
 
 bool AScrapBot::WantsSpecial(float Dt)
 {
-	if (!Run->IsSpecialReady()) { ReadyFor = 0.f; return false; }
+	if (!Run->IsSpecialReady())
+	{
+		ReadyFor = 0.f;
+		return false;
+	}
 	if (!Has(Patient)) return true;
 	const AScrapSwarm* Swarm = Game->GetSwarm();
 	int32 Near = 0;
@@ -182,7 +212,8 @@ bool AScrapBot::WantsLoot() const
 bool AScrapBot::ShouldJump() const
 {
 	for (const FScrapRing& R : Game->GetSwarm()->GetRings())
-		if (const float Eta = (FVector::Dist2D(R.Pos, Player->GetActorLocation()) - R.Radius) / R.Speed; !R.bHit && Eta > 0.f && Eta < 0.22f) return true;
+		if (const float Eta = (FVector::Dist2D(R.Pos, Player->GetActorLocation()) - R.Radius) / R.Speed; !R.bHit && Eta > 0.f && Eta < 0.22f)
+			return true;
 	return false;
 }
 
@@ -195,14 +226,20 @@ void AScrapBot::Play(float Dt)
 	const bool bFirst = Player->IsFirstPerson();
 	ViewTimer += Dt;
 	const FScrapEnemy* Boss = Swarm->FindBoss();
-	const FString Tag = FString::Printf(TEXT("%s%02d_%s"), Game->IsEndless() ? TEXT("endless") : TEXT("round"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
-	if (Boss) { if (ViewTimer > 1.5f && Boss->Age > 3.f && Boss->StateTime > 0.3f) Shot(FString::Printf(TEXT("%s_boss%d"), *Tag, Boss->State)); }
-	else if (ViewTimer > 4.f && PhaseTime > 12.f && Swarm->GetEnemies().Num() >= 6) Shot(Tag);
+	const FString Tag = FString::Printf(
+		TEXT("%s%02d_%s"), Game->IsEndless() ? TEXT("endless") : TEXT("round"), Game->GetRound(), bFirst ? TEXT("first") : TEXT("top"));
+	if (Boss)
+	{
+		if (ViewTimer > 1.5f && Boss->Age > 3.f && Boss->StateTime > 0.3f) Shot(FString::Printf(TEXT("%s_boss%d"), *Tag, Boss->State));
+	}
+	else if (ViewTimer > 4.f && PhaseTime > 12.f && Swarm->GetEnemies().Num() >= 6)
+		Shot(Tag);
 	for (const FScrapEnemy& E : Swarm->GetEnemies())
 	{
 		// A mini boss in the middle of its trick, close enough to see.
 		const float Away = FVector::Dist2D(E.Pos, Me);
-		if (Swarm->DefOf(E).bMiniBoss && E.Age > 3.f && Away > 350.f && Away < 1000.f && (E.State == 2 || E.Charge > 0.5f)) Shot(FString::Printf(TEXT("mini_%s_%s"), *Swarm->DefOf(E).Id.ToString(), bFirst ? TEXT("first") : TEXT("top")));
+		if (Swarm->DefOf(E).bMiniBoss && E.Age > 3.f && Away > 350.f && Away < 1000.f && (E.State == 2 || E.Charge > 0.5f))
+			Shot(FString::Printf(TEXT("mini_%s_%s"), *Swarm->DefOf(E).Id.ToString(), bFirst ? TEXT("first") : TEXT("top")));
 	}
 	if (bPictures)
 	{
@@ -211,9 +248,15 @@ void AScrapBot::Play(float Dt)
 		{
 			const FVector To = E.Pos - Me;
 			const float Away = To.Size2D();
-			if (E.Age > 1.5f && Away > 250.f && Away < 750.f && (!bFirst || FVector::DotProduct(To.GetSafeNormal2D(), PC->GetControlRotation().Vector()) > 0.9f)) Shot(FString::Printf(TEXT("enemy_%s%s"), *Swarm->DefOf(E).Id.ToString(), E.bHidden ? TEXT("_hidden") : TEXT("")));
+			if (E.Age > 1.5f && Away > 250.f && Away < 750.f &&
+				(!bFirst || FVector::DotProduct(To.GetSafeNormal2D(), PC->GetControlRotation().Vector()) > 0.9f))
+				Shot(FString::Printf(TEXT("enemy_%s%s"), *Swarm->DefOf(E).Id.ToString(), E.bHidden ? TEXT("_hidden") : TEXT("")));
 		}
-		if (Swarm->BanditsCaught > 0 && !Shots.Contains(TEXT("bandit_caught"))) { UE_LOG(LogScrap, Display, TEXT("BOT note: caught a Bolt Bandit")); Shot(TEXT("bandit_caught")); }
+		if (Swarm->BanditsCaught > 0 && !Shots.Contains(TEXT("bandit_caught")))
+		{
+			UE_LOG(LogScrap, Display, TEXT("BOT note: caught a Bolt Bandit"));
+			Shot(TEXT("bandit_caught"));
+		}
 	}
 	if (bDie) return;
 
@@ -234,16 +277,33 @@ void AScrapBot::Play(float Dt)
 	// The same with a controller, and the auto-fire switch.
 	if (bFirst && LookStep >= 6 && PadStep < 41 && ViewTimer > 1.f)
 	{
-		auto Stick = [this](const FKey& Axis, float Amount) { PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64())); };
+		auto Stick = [this](const FKey& Axis, float Amount)
+		{
+			PC->InputKey(FInputKeyEventArgs(
+				nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64()));
+		};
 		const bool bAuto = UScrapSave::Get().bAutoFire;
 		// After letting go of the right stick, wait until the last push is over: a long frame can still turn the view.
 		if ((PadStep == 37 || PadStep == 40) && ++PadRest < 5) return;
 		PadRest = 0;
 		switch (PadStep++)
 		{
-		case 0: ReleaseAll(); LookYaw = PC->GetControlRotation().Yaw; PadFrom = Me; // fall through
-		case 1: case 2: case 3: case 4: case 5: Stick(EKeys::Gamepad_RightX, 1.f); Stick(EKeys::Gamepad_LeftY, 1.f); break;
-		case 6: Stick(EKeys::Gamepad_RightX, 0.f); Stick(EKeys::Gamepad_LeftY, 0.f); break;
+		case 0:
+			ReleaseAll();
+			LookYaw = PC->GetControlRotation().Yaw;
+			PadFrom = Me; // fall through
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+			Stick(EKeys::Gamepad_RightX, 1.f);
+			Stick(EKeys::Gamepad_LeftY, 1.f);
+			break;
+		case 6:
+			Stick(EKeys::Gamepad_RightX, 0.f);
+			Stick(EKeys::Gamepad_LeftY, 0.f);
+			break;
 		case 7:
 			Check(PC->IsUsingPad(), TEXT("the controller is noticed"));
 			// Slow frames can turn it past half way round, or stop it again before this.
@@ -252,19 +312,34 @@ void AScrapBot::Play(float Dt)
 			Check(bAuto, TEXT("auto-fire starts on"));
 			Tap(EKeys::Gamepad_FaceButton_Left);
 			break;
-		case 9: Check(!bAuto, TEXT("X turns auto-fire off")); Tap(EKeys::LeftShift); Tap(EKeys::V); break;
+		case 9:
+			Check(!bAuto, TEXT("X turns auto-fire off"));
+			Tap(EKeys::LeftShift);
+			Tap(EKeys::V);
+			break;
 		case 11:
 			Check(bFirst, TEXT("the view stays locked during a run"));
-			Check(bAuto && !PC->IsUsingPad(), TEXT("Shift turns auto-fire back on")); break;
+			Check(bAuto && !PC->IsUsingPad(), TEXT("Shift turns auto-fire back on"));
+			break;
 		// Move auto-fire to another key and back.
-		case 12: ScrapKeys::Set("AutoFire", 0, EKeys::K); PC->ApplyKeys(); break;
+		case 12:
+			ScrapKeys::Set("AutoFire", 0, EKeys::K);
+			PC->ApplyKeys();
+			break;
 		case 15: Tap(EKeys::K); break;
-		case 17: Check(!bAuto, TEXT("a changed key works in the game")); ScrapKeys::Reset(); PC->ApplyKeys(); break;
+		case 17:
+			Check(!bAuto, TEXT("a changed key works in the game"));
+			ScrapKeys::Reset();
+			PC->ApplyKeys();
+			break;
 		case 19: Tap(EKeys::LeftShift); break;
 		case 21: Check(bAuto, TEXT("the normal key works again after a reset")); break;
 		// The D-pad, sent the way a Bluetooth controller sends it.
 		case 22: ReleaseAll(); PadFrom = Me; // fall through
-		case 23: case 24: case 25: case 26:
+		case 23:
+		case 24:
+		case 25:
+		case 26:
 		{
 			ScrapPad::FState S;
 			S.Buttons[ScrapPad::Up] = true;
@@ -272,14 +347,37 @@ void AScrapBot::Play(float Dt)
 			if (!bTour) Hold(EKeys::Gamepad_DPad_Up, true); // without graphics the engine drops button presses
 			break;
 		}
-		case 27: ScrapPad::Feed(ScrapPad::FState()); ReleaseAll(); break;
-		case 28: Check(PC->IsUsingPad() && FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the D-pad moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); PadFrom = Me; // fall through
-		case 29: case 30: case 31: { ScrapPad::FState S; S.LX = 1.f; ScrapPad::Feed(S); break; }
+		case 27:
+			ScrapPad::Feed(ScrapPad::FState());
+			ReleaseAll();
+			break;
+		case 28:
+			Check(PC->IsUsingPad() && FVector::Dist2D(Me, PadFrom) > 20.f,
+				FString::Printf(TEXT("the D-pad moves (%.0f)"), FVector::Dist2D(Me, PadFrom)));
+			PadFrom = Me; // fall through
+		case 29:
+		case 30:
+		case 31:
+		{
+			ScrapPad::FState S;
+			S.LX = 1.f;
+			ScrapPad::Feed(S);
+			break;
+		}
 		case 32: ScrapPad::Feed(ScrapPad::FState()); break;
-		case 33: Check(FVector::Dist2D(Me, PadFrom) > 20.f, FString::Printf(TEXT("the direct route's left stick moves (%.0f)"), FVector::Dist2D(Me, PadFrom))); break;
+		case 33:
+			Check(FVector::Dist2D(Me, PadFrom) > 20.f,
+				FString::Printf(TEXT("the direct route's left stick moves (%.0f)"), FVector::Dist2D(Me, PadFrom)));
+			break;
 		// Up on the right stick looks up, and down looks down.
 		case 34: LookPitch = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch); // fall through
-		case 35: { ScrapPad::FState S; S.RY = 1.f; ScrapPad::Feed(S); break; }
+		case 35:
+		{
+			ScrapPad::FState S;
+			S.RY = 1.f;
+			ScrapPad::Feed(S);
+			break;
+		}
 		case 36: ScrapPad::Feed(ScrapPad::FState()); break;
 		case 37:
 		{
@@ -287,7 +385,13 @@ void AScrapBot::Play(float Dt)
 			Check(Now > LookPitch + 0.5f, FString::Printf(TEXT("pushing the right stick up looks up (%.1f to %.1f)"), LookPitch, Now));
 			LookPitch = Now;
 		} // fall through
-		case 38: { ScrapPad::FState S; S.RY = -1.f; ScrapPad::Feed(S); break; }
+		case 38:
+		{
+			ScrapPad::FState S;
+			S.RY = -1.f;
+			ScrapPad::Feed(S);
+			break;
+		}
 		case 39: ScrapPad::Feed(ScrapPad::FState()); break;
 		case 40:
 		{
@@ -318,13 +422,16 @@ void AScrapBot::Play(float Dt)
 	// Use the special the moment it is charged, and see that the charge starts over.
 	if (SpecialShotIn > 0.f && (SpecialShotIn -= Dt) <= 0.f) Shot(TEXT("special_") + Run->Special.ToString());
 	const bool bUseIt = WantsSpecial(Dt);
-	if (Run->IsSpecialReady() && !bUseIt) {}
+	if (Run->IsSpecialReady() && !bUseIt)
+	{
+	}
 	else if (Run->IsSpecialReady())
 	{
 		if (SpecialTaps++ % 10 == 0) Tap(SpecialsUsed % 2 ? EKeys::Gamepad_RightShoulder : EKeys::Q);
 		if (SpecialTaps == 60) Check(false, TEXT("a charged special can be used"));
 	}
-	else if (SpecialTaps > 0 && PhaseTime < 1.f) SpecialTaps = 0; // the round ended first
+	else if (SpecialTaps > 0 && PhaseTime < 1.f)
+		SpecialTaps = 0; // the round ended first
 	else if (SpecialTaps > 0)
 	{
 		SpecialTaps = 0;
@@ -344,7 +451,11 @@ void AScrapBot::Play(float Dt)
 	Hold(EKeys::LeftMouseButton, bFirst && Target && !UScrapSave::Get().bAutoFire);
 
 	// People do not change course thirty times a second.
-	if ((ReactIn -= Dt) <= 0.f) { ReactIn = Has(Quick) ? 0.12f : 0.22f; Chosen = ChooseDirection(); }
+	if ((ReactIn -= Dt) <= 0.f)
+	{
+		ReactIn = Has(Quick) ? 0.12f : 0.22f;
+		Chosen = ChooseDirection();
+	}
 	FVector Want = Chosen;
 	if (bFirst) Want = FRotator(0, -PC->GetControlRotation().Yaw, 0).RotateVector(Want);
 	const float Dead = 0.38f;

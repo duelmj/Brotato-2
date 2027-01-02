@@ -20,7 +20,8 @@ namespace
 		Version.RemoveFromStart(TEXT("v"));
 		// Only ever a short number, whatever the answer was.
 		if (Version.Len() > 12 || !ScrapUpdate::IsNewer(Version, UScrapBalance::GetVersion())) return;
-		for (const TCHAR C : Version) if (!FChar::IsDigit(C) && C != TEXT('.')) return;
+		for (const TCHAR C : Version)
+			if (!FChar::IsDigit(C) && C != TEXT('.')) return;
 		Found = Version;
 	}
 }
@@ -47,7 +48,11 @@ void ScrapUpdate::Check()
 	if (bAsked) return;
 	bAsked = true;
 	// Tests say what the newest version is, and never go online.
-	if (FString Given; FParse::Value(FCommandLine::Get(), TEXT("ScrapLatest="), Given)) { Take(Given); return; }
+	if (FString Given; FParse::Value(FCommandLine::Get(), TEXT("ScrapLatest="), Given))
+	{
+		Take(Given);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("ScrapBot"))) return;
 	const TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Ask = FHttpModule::Get().CreateRequest();
 	Ask->SetURL(TEXT("https://api.github.com/repos/duelmj/Brotato-2/releases/latest"));
@@ -59,7 +64,9 @@ void ScrapUpdate::Check()
 		if (!bWorked || !Answer || Answer->GetResponseCode() != 200) return;
 		TSharedPtr<FJsonObject> Json;
 		FString Tag;
-		if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Answer->GetContentAsString()), Json) && Json && Json->TryGetStringField(TEXT("tag_name"), Tag)) Take(Tag);
+		if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Answer->GetContentAsString()), Json) && Json &&
+			Json->TryGetStringField(TEXT("tag_name"), Tag))
+			Take(Tag);
 		UE_LOG(LogScrap, Display, TEXT("Newest version: %s"), *Tag);
 	});
 	Ask->ProcessRequest();

@@ -39,7 +39,12 @@ void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 	Special = NAME_None;
 	SpecialChoices.Reset();
 	SpecialUses = 0;
-	for (const FName& Id : C.StartingItems) { FScrapOffer Gift; Gift.Id = Id; Grant(Gift); }
+	for (const FName& Id : C.StartingItems)
+	{
+		FScrapOffer Gift;
+		Gift.Id = Id;
+		Grant(Gift);
+	}
 	HP = GetMaxHP();
 	BeginRound(1);
 	InvulnerableUntil = HurtBlastAt = -1.f;
@@ -96,15 +101,29 @@ TArray<FScrapStatMod> UScrapRun::GetLinked(const TArray<FScrapStatMod>& Mods, co
 	float Base[Num], Before[Num] = {}, After[Num] = {};
 	for (int32 i = 0; i < Num; ++i) Base[i] = Unlinked[i];
 	AddBuilds(Items, Base, Before);
-	for (const FScrapStatMod& M : Mods) Base[static_cast<int32>(M.Stat)] += M.Stat == EScrapStat::Regen && M.Amount > 0.f ? M.Amount * GetCharacter().RegenScale : M.Amount;
+	for (const FScrapStatMod& M : Mods)
+		Base[static_cast<int32>(M.Stat)] += M.Stat == EScrapStat::Regen && M.Amount > 0.f ? M.Amount * GetCharacter().RegenScale : M.Amount;
 	TMap<FName, int32> Owned = Items;
 	if (Item) Owned.FindOrAdd(Item->Id)++;
 	AddBuilds(Owned, Base, After);
 	TArray<FScrapStatMod> Out;
-	for (int32 i = 0; i < Num; ++i) if (FMath::Abs(After[i] - Before[i]) > 0.01f) { FScrapStatMod& M = Out.AddDefaulted_GetRef(); M.Stat = static_cast<EScrapStat>(i); M.Amount = After[i] - Before[i]; }
+	for (int32 i = 0; i < Num; ++i)
+		if (FMath::Abs(After[i] - Before[i]) > 0.01f)
+		{
+			FScrapStatMod& M = Out.AddDefaulted_GetRef();
+			M.Stat = static_cast<EScrapStat>(i);
+			M.Amount = After[i] - Before[i];
+		}
 	// An item that gives you nothing right now says so, instead of leaving you guessing.
-	if (Item) for (const TArray<FScrapStatMod>* Own : { &Item->ForMods, &Item->FromMods })
-		for (const FScrapStatMod& M : *Own) if (!Out.ContainsByPredicate([&M](const FScrapStatMod& O) { return O.Stat == M.Stat; })) { FScrapStatMod& None = Out.AddDefaulted_GetRef(); None.Stat = M.Stat; None.Amount = 0.f; }
+	if (Item)
+		for (const TArray<FScrapStatMod>* Own : { &Item->ForMods, &Item->FromMods })
+			for (const FScrapStatMod& M : *Own)
+				if (!Out.ContainsByPredicate([&M](const FScrapStatMod& O) { return O.Stat == M.Stat; }))
+				{
+					FScrapStatMod& None = Out.AddDefaulted_GetRef();
+					None.Stat = M.Stat;
+					None.Amount = 0.f;
+				}
 	return Out;
 }
 
@@ -160,16 +179,20 @@ FString UScrapRun::DescribeSets() const
 	{
 		const int32 Count = GetSetCount(Set.Id);
 		if (Count < 2) continue;
-		Out += FString::Printf(TEXT("%s%s x%d:  %s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), *Set.DisplayName, Count, *DescribeMods(Set.Mods, FMath::Min(Count - 1, 5) * GetCharacter().SetScale).Replace(TEXT("\n"), TEXT(", ")));
+		Out += FString::Printf(TEXT("%s%s x%d:  %s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), *Set.DisplayName, Count,
+			*DescribeMods(Set.Mods, FMath::Min(Count - 1, 5) * GetCharacter().SetScale).Replace(TEXT("\n"), TEXT(", ")));
 	}
-	if (!GetCharacter().WeaponMods.IsEmpty()) Out += FString::Printf(TEXT("%sHolding %d weapons:  %s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), Weapons.Num(), *DescribeMods(GetCharacter().WeaponMods, Weapons.Num()).Replace(TEXT("\n"), TEXT(", ")));
+	if (!GetCharacter().WeaponMods.IsEmpty())
+		Out += FString::Printf(TEXT("%sHolding %d weapons:  %s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), Weapons.Num(),
+			*DescribeMods(GetCharacter().WeaponMods, Weapons.Num()).Replace(TEXT("\n"), TEXT(", ")));
 	return Out;
 }
 
 FString UScrapRun::SetNames(const FScrapWeaponDef& W)
 {
 	FString Out;
-	for (const FName& Id : W.Sets) if (const FScrapSetDef* S = UScrapBalance::Get().FindSet(Id)) Out += (Out.IsEmpty() ? TEXT("") : TEXT(", ")) + S->DisplayName;
+	for (const FName& Id : W.Sets)
+		if (const FScrapSetDef* S = UScrapBalance::Get().FindSet(Id)) Out += (Out.IsEmpty() ? TEXT("") : TEXT(", ")) + S->DisplayName;
 	return Out;
 }
 
@@ -180,8 +203,17 @@ bool UScrapRun::IsGadget(EScrapPerk Perk)
 {
 	switch (Perk)
 	{
-	case EScrapPerk::Sentry: case EScrapPerk::FireSentry: case EScrapPerk::LaserSentry: case EScrapPerk::RocketSentry: case EScrapPerk::Medic: case EScrapPerk::ServerTurret:
-	case EScrapPerk::TurretCrit: case EScrapPerk::TurretSpeed: case EScrapPerk::Mines: case EScrapPerk::Orbit: case EScrapPerk::Airstrike: return true;
+	case EScrapPerk::Sentry:
+	case EScrapPerk::FireSentry:
+	case EScrapPerk::LaserSentry:
+	case EScrapPerk::RocketSentry:
+	case EScrapPerk::Medic:
+	case EScrapPerk::ServerTurret:
+	case EScrapPerk::TurretCrit:
+	case EScrapPerk::TurretSpeed:
+	case EScrapPerk::Mines:
+	case EScrapPerk::Orbit:
+	case EScrapPerk::Airstrike: return true;
 	default: return false;
 	}
 }
@@ -192,11 +224,15 @@ bool UScrapRun::UsesStat(EScrapStat Stat) const
 	for (const FScrapOwnedWeapon& Own : Weapons)
 		if (const FScrapWeaponDef* W = UScrapBalance::Get().FindWeapon(Own.Id))
 		{
-			if (WeaponShare(*W, 1, Stat) > 0.f || (Stat == EScrapStat::Fire && W->BurnPerSecond > 0.f) || (Stat == EScrapStat::Engineering && (W->Turret > 0.f || W->MineSeconds > 0.f))) return true;
+			if (WeaponShare(*W, 1, Stat) > 0.f || (Stat == EScrapStat::Fire && W->BurnPerSecond > 0.f) ||
+				(Stat == EScrapStat::Engineering && (W->Turret > 0.f || W->MineSeconds > 0.f)))
+				return true;
 		}
-	if (Stat == EScrapStat::Fire) return GetPerk(EScrapPerk::Ignite) + GetPerk(EScrapPerk::FireSentry) + GetPerk(EScrapPerk::Trail) + GetPerk(EScrapPerk::Glow) > 0.f;
+	if (Stat == EScrapStat::Fire)
+		return GetPerk(EScrapPerk::Ignite) + GetPerk(EScrapPerk::FireSentry) + GetPerk(EScrapPerk::Trail) + GetPerk(EScrapPerk::Glow) > 0.f;
 	if (Stat == EScrapStat::Engineering)
-		for (int32 i = 0; i < static_cast<int32>(EScrapPerk::Count); ++i) if (Perks[i] > 0.f && IsGadget(static_cast<EScrapPerk>(i))) return true;
+		for (int32 i = 0; i < static_cast<int32>(EScrapPerk::Count); ++i)
+			if (Perks[i] > 0.f && IsGadget(static_cast<EScrapPerk>(i))) return true;
 	return false;
 }
 
@@ -236,15 +272,17 @@ float UScrapRun::GetPickupRadius() const { return UScrapBalance::Get().PickupRad
 bool UScrapRun::HoldsBoth() const
 {
 	int32 Hands = 0, Guns = 0;
-	for (const FScrapOwnedWeapon& W : Weapons) if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) ++(D->IsHand() ? Hands : Guns);
+	for (const FScrapOwnedWeapon& W : Weapons)
+		if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) ++(D->IsHand() ? Hands : Guns);
 	return Hands >= 2 && Guns >= 2;
 }
 
 float UScrapRun::GetDamageMultiplier() const
 {
-	const float Mood = (HP <= GetMaxHP() * 0.5f ? GetPerk(EScrapPerk::Rage) : 0.f) + GetPerk(bStandingStill ? EScrapPerk::Steady : EScrapPerk::Momentum)
-		+ FMath::Min(GetPerk(EScrapPerk::Hoard), Bolts / 10) + GetPerk(EScrapPerk::Loner) * GetEmptySlots() + RerollBonus
-		+ GetPerk(EScrapPerk::Crowd) * FMath::Min(Nearby, MostNearby) + (GetPerk(EScrapPerk::Mixed) > 0.f && HoldsBoth() ? GetPerk(EScrapPerk::Mixed) : 0.f);
+	const float Mood = (HP <= GetMaxHP() * 0.5f ? GetPerk(EScrapPerk::Rage) : 0.f) +
+		GetPerk(bStandingStill ? EScrapPerk::Steady : EScrapPerk::Momentum) + FMath::Min(GetPerk(EScrapPerk::Hoard), Bolts / 10) +
+		GetPerk(EScrapPerk::Loner) * GetEmptySlots() + RerollBonus + GetPerk(EScrapPerk::Crowd) * FMath::Min(Nearby, MostNearby) +
+		(GetPerk(EScrapPerk::Mixed) > 0.f && HoldsBoth() ? GetPerk(EScrapPerk::Mixed) : 0.f);
 	return FMath::Max(0.1f, 1.f + (GetStat(EScrapStat::Damage) + Mood) / 100.f);
 }
 float UScrapRun::GetRangeMultiplier() const { return FMath::Max(0.3f, 1.f + GetStat(EScrapStat::Range) / 100.f); }
@@ -287,9 +325,13 @@ void UScrapRun::RollLevelChoices(bool bEndless)
 {
 	TArray<FScrapStatMod> Pool = UScrapBalance::Get().LevelUps;
 	// Bolts are worthless once there are no more shops.
-	if (Rng.FRand() < 0.5f || IsCapped(EScrapStat::Magnet)) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Magnet; }); // half as common as the others, and never past its max
-	if (bEndless) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Salvage || M.Stat == EScrapStat::Harvest || M.Stat == EScrapStat::Magnet; });
-	else if (GetStat(EScrapStat::Harvest) >= 100.f) Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Harvest; }); // more would do nothing
+	if (Rng.FRand() < 0.5f || IsCapped(EScrapStat::Magnet))
+		Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Magnet; }); // half as common as the others, and never past its max
+	if (bEndless)
+		Pool.RemoveAll(
+			[](const FScrapStatMod& M) { return M.Stat == EScrapStat::Salvage || M.Stat == EScrapStat::Harvest || M.Stat == EScrapStat::Magnet; });
+	else if (GetStat(EScrapStat::Harvest) >= 100.f)
+		Pool.RemoveAll([](const FScrapStatMod& M) { return M.Stat == EScrapStat::Harvest; }); // more would do nothing
 	Pool.RemoveAll([this](const FScrapStatMod& M) { return IsWasted(M.Stat); });
 	LevelChoices.Reset();
 	while (LevelChoices.Num() < 3 && !Pool.IsEmpty())
@@ -344,7 +386,9 @@ bool UScrapRun::PickLevelChoice(int32 Index)
 	if (OnNote)
 	{
 		FString Choices;
-		for (const FScrapLevelChoice& C : LevelChoices) Choices += FString::Printf(TEXT("%s[\"%s\",%.0f,%d]"), Choices.IsEmpty() ? TEXT("") : TEXT(","), *StaticEnum<EScrapStat>()->GetNameStringByValue(static_cast<int64>(C.Mod.Stat)), C.Mod.Amount, C.Tier);
+		for (const FScrapLevelChoice& C : LevelChoices)
+			Choices += FString::Printf(TEXT("%s[\"%s\",%.0f,%d]"), Choices.IsEmpty() ? TEXT("") : TEXT(","),
+				*StaticEnum<EScrapStat>()->GetNameStringByValue(static_cast<int64>(C.Mod.Stat)), C.Mod.Amount, C.Tier);
 		Tell(TEXT("level_up"), FString::Printf(TEXT("\"pick\":%d,\"choices\":[%s]"), Index, *Choices));
 	}
 	AddStat(LevelChoices[Index].Mod.Stat, LevelChoices[Index].Mod.Amount);
@@ -384,7 +428,12 @@ void UScrapRun::BeginRound(int32 Round)
 	RoundKillHP = 0.f;
 	FightRound = Round;
 	RoundHits = 0;
-	for (FScrapOwnedWeapon& W : Weapons) { W.RoundDamage = 0.f; W.RoundKills = 0; W.bFought = true; }
+	for (FScrapOwnedWeapon& W : Weapons)
+	{
+		W.RoundDamage = 0.f;
+		W.RoundKills = 0;
+		W.bFought = true;
+	}
 	OtherDamage = 0.f;
 	OtherKills = 0;
 	Bubbles = FMath::RoundToInt(GetPerk(EScrapPerk::Bubble));
@@ -400,14 +449,17 @@ float UScrapRun::GetChargeNeeded() const
 	const FScrapSpecialDef* S = GetSpecial();
 	if (Rounds.IsEmpty()) return 1.f;
 	// Past the last round it follows the enemies, starting from the last normal round.
-	const float Base = FightRound > Rounds.Num() && Rounds.Num() > 1 ? Rounds[Rounds.Num() - 2].SpecialDamage * FMath::Pow(1.12f, static_cast<float>(FightRound - Rounds.Num())) : Rounds[FMath::Clamp(FightRound, 1, Rounds.Num()) - 1].SpecialDamage;
+	const float Base = FightRound > Rounds.Num() && Rounds.Num() > 1
+		? Rounds[Rounds.Num() - 2].SpecialDamage * FMath::Pow(1.12f, static_cast<float>(FightRound - Rounds.Num()))
+		: Rounds[FMath::Clamp(FightRound, 1, Rounds.Num()) - 1].SpecialDamage;
 	return FMath::Max(1.f, Base * (S ? S->ChargeScale : 1.f));
 }
 
 float UScrapRun::GetChargeSeconds() const
 {
 	const FScrapSpecialDef* S = GetSpecial();
-	return FMath::Max(1.f, UScrapBalance::Get().SpecialMinSeconds * FMath::Max(1.f, S ? S->ChargeScale : 1.f)); // the strongest ones only once a round
+	return FMath::Max(
+		1.f, UScrapBalance::Get().SpecialMinSeconds * FMath::Max(1.f, S ? S->ChargeScale : 1.f)); // the strongest ones only once a round
 }
 
 float UScrapRun::GetChargePart() const { return FMath::Clamp(Charge / GetChargeNeeded(), 0.f, 1.f); }
@@ -466,7 +518,10 @@ bool UScrapRun::IsSpecialActive(EScrapSpecial Kind) const
 	return S && S->Kind == Kind;
 }
 
-float UScrapRun::GetEnemyDamageMultiplier() const { return FMath::Max(UScrapBalance::Get().EnemyDamageFloor, 1.f + GetStat(EScrapStat::EnemyDamage) / 100.f); }
+float UScrapRun::GetEnemyDamageMultiplier() const
+{
+	return FMath::Max(UScrapBalance::Get().EnemyDamageFloor, 1.f + GetStat(EScrapStat::EnemyDamage) / 100.f);
+}
 
 float UScrapRun::GetDamageTakenMultiplier() const
 {
@@ -492,18 +547,23 @@ bool UScrapRun::TakeHurtBlast(float Now)
 
 bool UScrapRun::IsWasted(EScrapStat Stat) const
 {
-	return GetCharacter().bNoWeapons && (Stat == EScrapStat::AttackSpeed || Stat == EScrapStat::Range || Stat == EScrapStat::Pierce || Stat == EScrapStat::Melee || Stat == EScrapStat::Ranged);
+	return GetCharacter().bNoWeapons &&
+		(Stat == EScrapStat::AttackSpeed || Stat == EScrapStat::Range || Stat == EScrapStat::Pierce || Stat == EScrapStat::Melee ||
+			Stat == EScrapStat::Ranged);
 }
 
 bool UScrapRun::IsWasted(const FScrapItemDef& Item) const
 {
 	if (GetCharacter().bStandToAttack && Item.Perk == EScrapPerk::Momentum) return true; // more damage while moving, when he cannot attack
 	if (!GetCharacter().bNoWeapons) return false;
-	if (!Item.ForMods.IsEmpty() || Item.Perk == EScrapPerk::Loner || Item.Perk == EScrapPerk::Mixed || Item.Perk == EScrapPerk::PierceKeep || Item.Perk == EScrapPerk::Bounce) return true; // counts weapons or slots, or changes shots
+	if (!Item.ForMods.IsEmpty() || Item.Perk == EScrapPerk::Loner || Item.Perk == EScrapPerk::Mixed || Item.Perk == EScrapPerk::PierceKeep ||
+		Item.Perk == EScrapPerk::Bounce)
+		return true; // counts weapons or slots, or changes shots
 	if (Item.IsLucky()) return IsWasted(Item.LuckStat);
 	if (!Item.FromMods.IsEmpty() && IsWasted(Item.FromStat)) return true;
 	if (Item.Perk != EScrapPerk::None) return false;
-	auto Helps = [this](const FScrapStatMod& M) { return (M.Stat == EScrapStat::EnemyDamage ? M.Amount < 0.f : M.Amount > 0.f) && !IsWasted(M.Stat); };
+	auto Helps = [this](const FScrapStatMod& M)
+	{ return (M.Stat == EScrapStat::EnemyDamage ? M.Amount < 0.f : M.Amount > 0.f) && !IsWasted(M.Stat); };
 	return !Item.Mods.ContainsByPredicate(Helps) && !Item.RoundMods.ContainsByPredicate(Helps) && !Item.FromMods.ContainsByPredicate(Helps);
 }
 
@@ -514,12 +574,16 @@ int32 UScrapRun::GetMaxWeapons() const
 	return Own > 0 ? Own : UScrapBalance::Get().MaxWeapons;
 }
 
-float UScrapRun::WeaponDamage(const FScrapWeaponDef& W, int32 Tier) { return W.Damage * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierDamage, Tier); }
+float UScrapRun::WeaponDamage(const FScrapWeaponDef& W, int32 Tier)
+{
+	return W.Damage * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierDamage, Tier);
+}
 
 float UScrapRun::WeaponShare(const FScrapWeaponDef& W, int32 Tier, EScrapStat Stat)
 {
 	float Sum = 0.f;
-	for (const FScrapStatMod& M : W.Shares) if (M.Stat == Stat) Sum += M.Amount;
+	for (const FScrapStatMod& M : W.Shares)
+		if (M.Stat == Stat) Sum += M.Amount;
 	return Sum * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierShare, Tier);
 }
 
@@ -528,7 +592,8 @@ float UScrapRun::GetBaseHit(const FScrapWeaponDef& W, int32 Tier, EScrapStat Plu
 	const float Own = WeaponDamage(W, Tier);
 	float Points = 0.f;
 	for (const FScrapStatMod& M : W.Shares) Points += (GetStat(M.Stat) + (M.Stat == Plus ? Amount : 0.f)) * M.Amount / 100.f;
-	return FMath::Max(Own * 0.3f, Own + Points * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierShare, Tier)); // points below zero never make it useless
+	return FMath::Max(
+		Own * 0.3f, Own + Points * UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierShare, Tier)); // points below zero never make it useless
 }
 
 float UScrapRun::GetBaseBurn(const FScrapWeaponDef& W, int32 Tier, EScrapStat Plus, float Amount) const
@@ -541,30 +606,49 @@ float UScrapRun::GetBaseBurn(const FScrapWeaponDef& W, int32 Tier, EScrapStat Pl
 float UScrapRun::GetTurretHit(const FScrapTurretDef& T, float Strength, EScrapStat Plus, float Amount) const
 {
 	const float Own = T.Damage * Strength;
-	return FMath::Max(Own * 0.3f, Own + (GetStat(EScrapStat::Engineering) + (Plus == EScrapStat::Engineering ? Amount : 0.f)) * T.Share / 100.f + (GetStat(EScrapStat::Fire) + (Plus == EScrapStat::Fire ? Amount : 0.f)) * T.FireShare / 100.f);
+	return FMath::Max(Own * 0.3f,
+		Own + (GetStat(EScrapStat::Engineering) + (Plus == EScrapStat::Engineering ? Amount : 0.f)) * T.Share / 100.f +
+			(GetStat(EScrapStat::Fire) + (Plus == EScrapStat::Fire ? Amount : 0.f)) * T.FireShare / 100.f);
 }
 
-EScrapSentry UScrapRun::TurretOfTier(int32 Tier) { return Tier <= 1 ? EScrapSentry::Gun : Tier == 2 ? EScrapSentry::Fire : Tier == 3 ? EScrapSentry::Laser : EScrapSentry::Rocket; }
+EScrapSentry UScrapRun::TurretOfTier(int32 Tier)
+{
+	return Tier <= 1 ? EScrapSentry::Gun : Tier == 2 ? EScrapSentry::Fire : Tier == 3 ? EScrapSentry::Laser : EScrapSentry::Rocket;
+}
 
-float UScrapRun::MineWait(const FScrapWeaponDef& W, int32 Tier) { return W.MineSeconds / UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierShare, Tier); }
+float UScrapRun::MineWait(const FScrapWeaponDef& W, int32 Tier)
+{
+	return W.MineSeconds / UScrapBalance::ForTier(UScrapBalance::Get().WeaponTierShare, Tier);
+}
 
 float UScrapRun::GetMineHit(EScrapStat Plus, float Amount) const
 {
 	const UScrapBalance& B = UScrapBalance::Get();
-	return FMath::Max(B.MineDamage * 0.3f, B.MineDamage + (GetStat(EScrapStat::Engineering) + (Plus == EScrapStat::Engineering ? Amount : 0.f)) * B.MineShare / 100.f);
+	return FMath::Max(B.MineDamage * 0.3f,
+		B.MineDamage + (GetStat(EScrapStat::Engineering) + (Plus == EScrapStat::Engineering ? Amount : 0.f)) * B.MineShare / 100.f);
 }
 
 float UScrapRun::GetWeaponDamage(const FScrapWeaponDef& W, int32 Tier) const
 {
-	return GetBaseHit(W, Tier) * GetDamageMultiplier() * (W.ExplosionRadius > 0.f ? (1.f + GetPerk(EScrapPerk::BlastPower) / 100.f) * GetExplosiveMultiplier() : 1.f);
+	return GetBaseHit(W, Tier) * GetDamageMultiplier() *
+		(W.ExplosionRadius > 0.f ? (1.f + GetPerk(EScrapPerk::BlastPower) / 100.f) * GetExplosiveMultiplier() : 1.f);
 }
 
 EScrapHitResult UScrapRun::TakeHit(float RawDamage, float Now, float* OutDamage)
 {
 	if (HP <= 0.f || Now < InvulnerableUntil || IsSpecialActive(EScrapSpecial::Shield)) return EScrapHitResult::Ignored;
 
-	if (Rng.FRand() * 100.f < FMath::Min(GetStat(EScrapStat::Dodge), GetMaxDodge())) { Count("Dodges"); return EScrapHitResult::Dodged; }
-	if (Bubbles > 0) { --Bubbles; Count("Blocks"); return EScrapHitResult::Blocked; }
+	if (Rng.FRand() * 100.f < FMath::Min(GetStat(EScrapStat::Dodge), GetMaxDodge()))
+	{
+		Count("Dodges");
+		return EScrapHitResult::Dodged;
+	}
+	if (Bubbles > 0)
+	{
+		--Bubbles;
+		Count("Blocks");
+		return EScrapHitResult::Blocked;
+	}
 
 	const float Damage = FMath::Max(1.f, FMath::RoundToFloat(RawDamage * GetEnemyDamageMultiplier() * GetDamageTakenMultiplier()));
 	if (OutDamage) *OutDamage = Damage;
@@ -602,7 +686,11 @@ void UScrapRun::OnHitLanded(float Now)
 {
 	Count("HitsLanded");
 	if (Rng.FRand() * 100.f >= GetStat(EScrapStat::LifeSteal)) return;
-	if (Now > LeechWindow + 1.f || Now < LeechWindow) { LeechWindow = Now; LeechCount = 0; }
+	if (Now > LeechWindow + 1.f || Now < LeechWindow)
+	{
+		LeechWindow = Now;
+		LeechCount = 0;
+	}
 	if (LeechCount++ < MaxLeechPerSecond) Heal(1.f);
 }
 
@@ -619,14 +707,18 @@ int32 UScrapRun::EndRound()
 	const int32 Interest = FMath::Min(UScrapBalance::Get().InterestMax, FMath::FloorToInt(Bolts * GetPerk(EScrapPerk::Interest) / 100.f));
 	const int32 Paid = FMath::Max(0, FMath::RoundToInt(GetStat(EScrapStat::Salvage))) + FMath::Max(0, Interest);
 	for (const TPair<FName, int32>& Owned : Items)
-		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Owned.Key)) for (const FScrapStatMod& M : I->RoundMods) AddStat(M.Stat, M.Amount * Owned.Value);
+		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Owned.Key))
+			for (const FScrapStatMod& M : I->RoundMods) AddStat(M.Stat, M.Amount * Owned.Value);
 	EarnBolts(Paid);
 	RerollBonus = 0.f;
 	return Paid;
 }
 
 float UScrapRun::FullPrice(float Base) const { return Base * (1.f + UScrapBalance::Get().PriceGrowthPerRound * (ShopRound - 1)); }
-int32 UScrapRun::Discounted(float Full) const { return FMath::Max(1, FMath::RoundToInt(Full * (1.f - FMath::Clamp(GetPerk(EScrapPerk::Discount), 0.f, 50.f) / 100.f))); }
+int32 UScrapRun::Discounted(float Full) const
+{
+	return FMath::Max(1, FMath::RoundToInt(Full * (1.f - FMath::Clamp(GetPerk(EScrapPerk::Discount), 0.f, 50.f) / 100.f)));
+}
 
 void UScrapRun::OpenShop(int32 Round)
 {
@@ -642,7 +734,9 @@ void UScrapRun::TellShelf() const
 {
 	if (!OnNote) return;
 	FString Cards;
-	for (const FScrapOffer& O : Offers) Cards += FString::Printf(TEXT("%s[\"%s\",\"%s\",%d,%d,%d]"), Cards.IsEmpty() ? TEXT("") : TEXT(","), *StaticEnum<EScrapOfferKind>()->GetNameStringByValue(static_cast<int64>(O.Kind)), *O.Id.ToString(), O.Tier, O.Price, O.bLocked ? 1 : 0);
+	for (const FScrapOffer& O : Offers)
+		Cards += FString::Printf(TEXT("%s[\"%s\",\"%s\",%d,%d,%d]"), Cards.IsEmpty() ? TEXT("") : TEXT(","),
+			*StaticEnum<EScrapOfferKind>()->GetNameStringByValue(static_cast<int64>(O.Kind)), *O.Id.ToString(), O.Tier, O.Price, O.bLocked ? 1 : 0);
 	Tell(TEXT("shelf"), FString::Printf(TEXT("\"round\":%d,\"bolts\":%d,\"reroll\":%d,\"cards\":[%s]"), ShopRound, Bolts, GetRerollCost(), *Cards));
 }
 
@@ -658,8 +752,10 @@ bool UScrapRun::TryReroll()
 	const int32 Cost = GetRerollCost();
 	if (Bolts < Cost) return false;
 	PayReroll(Cost);
-	if (Cost > 0) ++RerollsThisShop;
-	else if (!IsShelfEmpty()) --FreeRerolls;
+	if (Cost > 0)
+		++RerollsThisShop;
+	else if (!IsShelfEmpty())
+		--FreeRerolls;
 	Tell(TEXT("reroll"), FString::Printf(TEXT("\"cost\":%d"), Cost));
 	RollOffers();
 	TellShelf();
@@ -696,7 +792,11 @@ const FScrapItemDef* UScrapRun::PickItem(int32 Tier, bool bSkipShelf)
 	TArray<const FScrapItemDef*> Pool;
 	float Total = 0.f;
 	// One extra life a run, whichever item it comes from. After that, the lucky item for it is no use either.
-	auto IsLife = [](FName Id) { const FScrapItemDef* I = UScrapBalance::Get().FindItem(Id); return I && I->GivesLife(); };
+	auto IsLife = [](FName Id)
+	{
+		const FScrapItemDef* I = UScrapBalance::Get().FindItem(Id);
+		return I && I->GivesLife();
+	};
 	bool bLife = bSkipShelf && Offers.ContainsByPredicate([&](const FScrapOffer& O) { return IsLife(O.Id); });
 	for (const TPair<FName, int32>& Owned : Items) bLife |= IsLife(Owned.Key);
 	for (const FScrapItemDef& I : UScrapBalance::Get().Items)
@@ -728,8 +828,10 @@ bool UScrapRun::RollLoot(int32 Round)
 	ShopRound = FMath::Max(ShopRound, Round);
 	const FScrapItemDef* Found = nullptr;
 	for (int32 Tier = RollTier(); Tier >= 1 && !Found; --Tier) Found = PickItem(Tier, false);
-	if (Found) LootItem = Found->Id;
-	else PendingBoxes = 0;
+	if (Found)
+		LootItem = Found->Id;
+	else
+		PendingBoxes = 0;
 	return Found != nullptr;
 }
 
@@ -749,7 +851,11 @@ bool UScrapRun::TakeLoot(bool bKeep)
 		if (Grant(Gift) != EScrapBuyResult::Bought) return false;
 		Count("BoxItems");
 	}
-	else { EarnBolts(GetRecycleValue()); Count("BoxesRecycled"); }
+	else
+	{
+		EarnBolts(GetRecycleValue());
+		Count("BoxesRecycled");
+	}
 	Tell(TEXT("box"), FString::Printf(TEXT("\"id\":\"%s\",\"keep\":%s"), *LootItem.ToString(), bKeep ? TEXT("true") : TEXT("false")));
 	--PendingBoxes;
 	LootItem = NAME_None;
@@ -778,7 +884,8 @@ void UScrapRun::RollOffers()
 			FName Id;
 			const float Lean = Rng.FRand();
 			const FScrapWeaponDef* Like = Weapons.IsEmpty() ? nullptr : B.FindWeapon(Weapons[Rng.RandHelper(Weapons.Num())].Id);
-			if (Lean < 0.3f && Like) Id = Like->Id;
+			if (Lean < 0.3f && Like)
+				Id = Like->Id;
 			else
 			{
 				// Or something from a set already started.
@@ -789,7 +896,9 @@ void UScrapRun::RollOffers()
 					if (W.MinRound > ShopRound || (GetCharacter().bMeleeOnly && !W.IsHand())) continue;
 					if (Lean < 0.55f && Like && !W.Sets.ContainsByPredicate([Like](FName S) { return Like->Sets.Contains(S); })) continue;
 					if (!W.Map.IsNone() && W.Map != MapId) continue;
-					Pool.Emplace(W.Id, W.Weight * (W.Sets.ContainsByPredicate([&Map](FName S) { return Map.Favors.Contains(S); }) ? Map.FavorScale : 1.f) * (W.Turret > 0.f || W.MineSeconds > 0.f ? 1.f + GetFavor(EScrapStat::Engineering) / 100.f : 1.f));
+					Pool.Emplace(W.Id,
+						W.Weight * (W.Sets.ContainsByPredicate([&Map](FName S) { return Map.Favors.Contains(S); }) ? Map.FavorScale : 1.f) *
+							(W.Turret > 0.f || W.MineSeconds > 0.f ? 1.f + GetFavor(EScrapStat::Engineering) / 100.f : 1.f));
 					Total += Pool.Last().Value;
 				}
 				if (Pool.IsEmpty()) continue;
@@ -799,7 +908,11 @@ void UScrapRun::RollOffers()
 				Id = Pool[Chosen].Key;
 			}
 			const FScrapWeaponDef* W = B.FindWeapon(Id);
-			if (W && W->MaxOwned > 0 && Offers.FilterByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }).Num() + Weapons.FilterByPredicate([Id](const FScrapOwnedWeapon& O) { return O.Id == Id; }).Num() >= W->MaxOwned) continue;
+			if (W && W->MaxOwned > 0 &&
+				Offers.FilterByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }).Num() +
+						Weapons.FilterByPredicate([Id](const FScrapOwnedWeapon& O) { return O.Id == Id; }).Num() >=
+					W->MaxOwned)
+				continue;
 			if (W) Offer.Tier = FMath::Max(Offer.Tier, W->MinTier);
 			// Two of the same are handy to combine, more would be a dull shelf.
 			if (!W || Offers.FilterByPredicate([Id](const FScrapOffer& O) { return O.Id == Id; }).Num() >= 2) continue;
@@ -859,11 +972,23 @@ EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 {
 	if (!Offers.IsValidIndex(OfferIndex) || Offers[OfferIndex].bSold) return EScrapBuyResult::Unavailable;
 	FScrapOffer& Offer = Offers[OfferIndex];
-	auto Say = [this, &Offer](const TCHAR* What) { Tell(What, FString::Printf(TEXT("\"id\":\"%s\",\"tier\":%d,\"price\":%d,\"bolts\":%d"), *Offer.Id.ToString(), Offer.Tier, Offer.Price, Bolts)); };
-	if (Bolts < Offer.Price) { Say(TEXT("too_dear")); return EScrapBuyResult::NotEnoughBolts; }
+	auto Say = [this, &Offer](const TCHAR* What)
+	{
+		Tell(
+			What, FString::Printf(TEXT("\"id\":\"%s\",\"tier\":%d,\"price\":%d,\"bolts\":%d"), *Offer.Id.ToString(), Offer.Tier, Offer.Price, Bolts));
+	};
+	if (Bolts < Offer.Price)
+	{
+		Say(TEXT("too_dear"));
+		return EScrapBuyResult::NotEnoughBolts;
+	}
 	const float Discount = GetPerk(EScrapPerk::Discount);
 	const EScrapBuyResult Result = Grant(Offer);
-	if (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined) { Say(TEXT("no_room")); return Result; }
+	if (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined)
+	{
+		Say(TEXT("no_room"));
+		return Result;
+	}
 	Say(TEXT("buy"));
 	Bolts -= Offer.Price;
 	Count("BoltsSpent", Offer.Price);
@@ -874,7 +999,9 @@ EScrapBuyResult UScrapRun::TryBuy(int32 OfferIndex)
 	Offer.bSold = true;
 	Offer.bLocked = false;
 	// A new discount counts for the rest of the shelf right away.
-	if (GetPerk(EScrapPerk::Discount) != Discount) for (FScrapOffer& O : Offers) if (!O.bSold && O.FullPrice > 0.f) O.Price = Discounted(O.FullPrice);
+	if (GetPerk(EScrapPerk::Discount) != Discount)
+		for (FScrapOffer& O : Offers)
+			if (!O.bSold && O.FullPrice > 0.f) O.Price = Discounted(O.FullPrice);
 	return Result;
 }
 
@@ -886,13 +1013,22 @@ EScrapBuyResult UScrapRun::Grant(const FScrapOffer& Offer, bool bForce)
 		const FScrapWeaponDef* Def = B.FindWeapon(Offer.Id);
 		if (!Def) return EScrapBuyResult::Unavailable;
 		const FScrapOwnedWeapon New{ Offer.Id, FMath::Max(Offer.Tier, Def->MinTier) };
-		if (Weapons.Num() < GetMaxWeapons()) { Weapons.Add(New); return EScrapBuyResult::Bought; }
+		if (Weapons.Num() < GetMaxWeapons())
+		{
+			Weapons.Add(New);
+			return EScrapBuyResult::Bought;
+		}
 		// No free slot, but a matching weapon can absorb it.
 		const int32 Partner = New.Tier < MaxTier ? FindPartner(New, INDEX_NONE) : INDEX_NONE;
-		if (Partner != INDEX_NONE) { ++Weapons[Partner].Tier; return EScrapBuyResult::Combined; }
+		if (Partner != INDEX_NONE)
+		{
+			++Weapons[Partner].Tier;
+			return EScrapBuyResult::Combined;
+		}
 		if (!bForce || Weapons.IsEmpty()) return EScrapBuyResult::WeaponsFull;
 		int32 Weakest = 0;
-		for (int32 i = 1; i < Weapons.Num(); ++i) if (Weapons[i].Tier < Weapons[Weakest].Tier) Weakest = i;
+		for (int32 i = 1; i < Weapons.Num(); ++i)
+			if (Weapons[i].Tier < Weapons[Weakest].Tier) Weakest = i;
 		// The new one goes last, so asking again swaps out a different one.
 		Weapons.RemoveAt(Weakest);
 		Weapons.Add(New);
@@ -908,8 +1044,10 @@ EScrapBuyResult UScrapRun::Grant(const FScrapOffer& Offer, bool bForce)
 	const FScrapItemDef* Item = B.FindItem(Offer.Id);
 	if (!Item) return EScrapBuyResult::Unavailable;
 	for (const FScrapStatMod& M : Item->Mods) AddStat(M.Stat, M.Amount);
-	if (Item->Perk == EScrapPerk::StartHurt) bHurtNext = true;
-	else if (Item->Perk != EScrapPerk::None) Perks[static_cast<int32>(Item->Perk)] += Item->PerkAmount;
+	if (Item->Perk == EScrapPerk::StartHurt)
+		bHurtNext = true;
+	else if (Item->Perk != EScrapPerk::None)
+		Perks[static_cast<int32>(Item->Perk)] += Item->PerkAmount;
 	if (Item->Perk == EScrapPerk::FreeReroll) FreeRerolls += FMath::RoundToInt(Item->PerkAmount); // works right away
 	Items.FindOrAdd(Offer.Id)++;
 	ItemOrder.Remove(Offer.Id);
@@ -922,7 +1060,8 @@ float UScrapRun::GetFavor(EScrapStat Stat) const
 {
 	float Sum = 0.f;
 	for (const TPair<FName, int32>& Owned : Items)
-		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Owned.Key); I && I->IsLucky() && I->LuckStat == Stat) Sum += I->LuckAmount * Owned.Value;
+		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Owned.Key); I && I->IsLucky() && I->LuckStat == Stat)
+			Sum += I->LuckAmount * Owned.Value;
 	return Sum;
 }
 
@@ -930,10 +1069,13 @@ float UScrapRun::CardWeight(const FScrapItemDef& Item) const
 {
 	if (Item.IsLucky()) return UScrapBalance::Get().LuckyItemWeight;
 	const FScrapMapDef& Map = UScrapBalance::Get().FindMap(MapId);
-	const bool bLiked = Item.Perk != EScrapPerk::None && Map.Favors.Contains(FName(StaticEnum<EScrapPerk>()->GetNameStringByValue(static_cast<int64>(Item.Perk))));
-	const float Own = Item.Weight * (bLiked ? Map.FavorScale : 1.f) * (Item.bNeedsChicken || Item.Perk == EScrapPerk::Chicken ? GetCharacter().ChickenFavor : 1.f);
+	const bool bLiked =
+		Item.Perk != EScrapPerk::None && Map.Favors.Contains(FName(StaticEnum<EScrapPerk>()->GetNameStringByValue(static_cast<int64>(Item.Perk))));
+	const float Own =
+		Item.Weight * (bLiked ? Map.FavorScale : 1.f) * (Item.bNeedsChicken || Item.Perk == EScrapPerk::Chicken ? GetCharacter().ChickenFavor : 1.f);
 	float Favor = 0.f;
-	for (const FScrapStatMod& M : Item.Mods) if (IsGood(M.Stat, M.Amount)) Favor += GetFavor(M.Stat);
+	for (const FScrapStatMod& M : Item.Mods)
+		if (IsGood(M.Stat, M.Amount)) Favor += GetFavor(M.Stat);
 	if (IsGadget(Item.Perk)) Favor += GetFavor(EScrapStat::Engineering);
 	// Points that nothing you have would use turn up less often.
 	const FScrapStatMod* Main = Item.Mods.FindByPredicate([](const FScrapStatMod& M) { return IsGood(M.Stat, M.Amount); });
@@ -967,14 +1109,18 @@ int32 UScrapRun::GetSellValue(int32 WeaponIndex) const
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const FScrapWeaponDef* W = Weapons.IsValidIndex(WeaponIndex) ? B.FindWeapon(Weapons[WeaponIndex].Id) : nullptr;
-	return W ? FMath::Max(1, FMath::FloorToInt(W->Price * UScrapBalance::ForTier(B.WeaponTierPrice, Weapons[WeaponIndex].Tier) * B.WeaponSellFraction)) : 0;
+	return W
+		? FMath::Max(1, FMath::FloorToInt(W->Price * UScrapBalance::ForTier(B.WeaponTierPrice, Weapons[WeaponIndex].Tier) * B.WeaponSellFraction))
+		: 0;
 }
 
 bool UScrapRun::SellWeapon(int32 WeaponIndex)
 {
 	// The last weapon cannot be sold, or the run would be unwinnable.
 	if (!Weapons.IsValidIndex(WeaponIndex) || Weapons.Num() <= 1) return false;
-	Tell(TEXT("sell"), FString::Printf(TEXT("\"id\":\"%s\",\"tier\":%d,\"for\":%d"), *Weapons[WeaponIndex].Id.ToString(), Weapons[WeaponIndex].Tier, GetSellValue(WeaponIndex)));
+	Tell(TEXT("sell"),
+		FString::Printf(
+			TEXT("\"id\":\"%s\",\"tier\":%d,\"for\":%d"), *Weapons[WeaponIndex].Id.ToString(), Weapons[WeaponIndex].Tier, GetSellValue(WeaponIndex)));
 	Bolts += GetSellValue(WeaponIndex);
 	Weapons.RemoveAt(WeaponIndex);
 	return true;
@@ -989,7 +1135,11 @@ bool UScrapRun::GetGoal(EScrapStat Stat, int32 Round, float& Low, float& High) c
 	Low = G->Low[Round - 1];
 	High = G->High[Round - 1];
 	// Nobody can have more than the cap.
-	if (const TOptional<float> Cap = GetStatCap(Stat)) { Low = FMath::Min(Low, *Cap); High = FMath::Min(High, *Cap); }
+	if (const TOptional<float> Cap = GetStatCap(Stat))
+	{
+		Low = FMath::Min(Low, *Cap);
+		High = FMath::Min(High, *Cap);
+	}
 	return true;
 }
 
@@ -1026,8 +1176,10 @@ FString UScrapRun::CapWarning(const TArray<FScrapStatMod>& Mods, float Scale) co
 		FString Name = StatName(M.Stat);
 		Name.RemoveFromStart(TEXT("% "));
 		const float Adds = FMath::RoundToFloat(M.Amount * Scale), Room = *Cap - GetStat(M.Stat);
-		if (IsCapped(M.Stat)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Name + TEXT(" is at its max");
-		else if (FMath::Abs(Adds) > FMath::Abs(Room) + 0.5f) Out += FString::Printf(TEXT("%sOnly %+.0f%% %s would count"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), Room, *Name);
+		if (IsCapped(M.Stat))
+			Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Name + TEXT(" is at its max");
+		else if (FMath::Abs(Adds) > FMath::Abs(Room) + 0.5f)
+			Out += FString::Printf(TEXT("%sOnly %+.0f%% %s would count"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), Room, *Name);
 	}
 	return Out;
 }
@@ -1038,7 +1190,8 @@ FString UScrapRun::CapWarning(const FScrapItemDef& Item) const
 	for (const TArray<FScrapStatMod>* Mods : { &Item.RoundMods, &Item.ForMods, &Item.FromMods })
 		if (const FString More = CapWarning(*Mods); !More.IsEmpty() && !Out.Contains(More)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + More;
 	if (Item.IsLucky() && IsCapped(Item.LuckStat))
-		if (const FString More = CapWarning({ { Item.LuckStat, IsGood(Item.LuckStat, 1.f) ? 1.f : -1.f } }); !Out.Contains(More)) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + More;
+		if (const FString More = CapWarning({ { Item.LuckStat, IsGood(Item.LuckStat, 1.f) ? 1.f : -1.f } }); !Out.Contains(More))
+			Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + More;
 	return Out;
 }
 
@@ -1080,8 +1233,8 @@ FString UScrapRun::DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale, 
 	{
 		const FString Name = StatName(M.Stat);
 		const float Whole = FMath::RoundToFloat(M.Amount * Scale);
-		Out += FString::Printf(TEXT("%s%+g%s%s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"), M.Stat == EScrapStat::Regen && Whole > 0.f ? Whole * RegenScale : Whole,
-			Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name);
+		Out += FString::Printf(TEXT("%s%+g%s%s"), Out.IsEmpty() ? TEXT("") : TEXT("\n"),
+			M.Stat == EScrapStat::Regen && Whole > 0.f ? Whole * RegenScale : Whole, Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name);
 	}
 	return Out;
 }
@@ -1099,21 +1252,28 @@ FString UScrapRun::DescribeForMe(const FScrapItemDef& Item) const { return Descr
 FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 {
 	FString Out = DescribeMods(Item.Mods, 1.f, RegenScale);
-	if (!Item.RoundMods.IsEmpty()) Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("After every round:\n")) + DescribeMods(Item.RoundMods, 1.f, RegenScale);
+	if (!Item.RoundMods.IsEmpty())
+		Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + FString(TEXT("After every round:\n")) + DescribeMods(Item.RoundMods, 1.f, RegenScale);
 	auto Add = [&Out](const FString& Line) { Out += (Out.IsEmpty() ? TEXT("") : TEXT("\n")) + Line; };
 	if (Item.GivesLife()) Add(TEXT("Works once a run"));
 	if (!Item.ForMods.IsEmpty())
 	{
 		const FScrapSetDef* Set = UScrapBalance::Get().FindSet(Item.ForEach);
 		// What it counts comes first, so it is clear that every line under it is for each one.
-		Add((Set ? FString::Printf(TEXT("For each weapon with\nthe %s badge:\n"), *Set->DisplayName) : Item.ForEach == "Melee" ? FString(TEXT("For each melee weapon\nyou hold:\n")) : FString(TEXT("For each ranged weapon\nyou hold:\n"))) + DescribeMods(Item.ForMods));
+		Add((Set							  ? FString::Printf(TEXT("For each weapon with\nthe %s badge:\n"), *Set->DisplayName)
+					: Item.ForEach == "Melee" ? FString(TEXT("For each melee weapon\nyou hold:\n"))
+											  : FString(TEXT("For each ranged weapon\nyou hold:\n"))) +
+			DescribeMods(Item.ForMods));
 	}
 	if (!Item.FromMods.IsEmpty())
 	{
 		const FString Name = StatName(Item.FromStat);
 		FString Most;
-		if (Item.FromMost > 0) for (const FScrapStatMod& M : Item.FromMods) Most += FString::Printf(TEXT("%s%+g"), Most.IsEmpty() ? TEXT("") : TEXT(" and "), M.Amount * Item.FromMost);
-		Add(FString::Printf(TEXT("For every %d%s%s:\n"), FMath::RoundToInt(Item.FromPer), Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name) + DescribeMods(Item.FromMods) + (Most.IsEmpty() ? TEXT("") : TEXT("\n(Max ") + Most + TEXT(")")));
+		if (Item.FromMost > 0)
+			for (const FScrapStatMod& M : Item.FromMods)
+				Most += FString::Printf(TEXT("%s%+g"), Most.IsEmpty() ? TEXT("") : TEXT(" and "), M.Amount * Item.FromMost);
+		Add(FString::Printf(TEXT("For every %d%s%s:\n"), FMath::RoundToInt(Item.FromPer), Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name) +
+			DescribeMods(Item.FromMods) + (Most.IsEmpty() ? TEXT("") : TEXT("\n(Max ") + Most + TEXT(")")));
 	}
 	const int32 N = FMath::RoundToInt(Item.PerkAmount);
 	FString Perk;
@@ -1121,7 +1281,9 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 	{
 	case EScrapPerk::Bandits: Perk = FString::Printf(TEXT("Bolt Bandits visit\n%d%% more often"), N); break;
 	case EScrapPerk::StartHurt: Perk = TEXT("You start the next\nround with 1 HP"); break;
-	case EScrapPerk::Interest: Perk = FString::Printf(TEXT("Pays %d%% of your bolts\nafter each round (Max %d)"), N, UScrapBalance::Get().InterestMax); break;
+	case EScrapPerk::Interest:
+		Perk = FString::Printf(TEXT("Pays %d%% of your bolts\nafter each round (Max %d)"), N, UScrapBalance::Get().InterestMax);
+		break;
 	case EScrapPerk::DataCenters: Perk = FString::Printf(TEXT("+%d%% Data centers"), N); break;
 	case EScrapPerk::Unplug: Perk = TEXT("Data centers break\nin one hit"); break;
 	case EScrapPerk::ServerTurret: Perk = TEXT("Data centers you break\nbecome turrets until\nthe round ends"); break;
@@ -1140,7 +1302,9 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 	case EScrapPerk::Orbit: Perk = FString::Printf(TEXT("+%d blade that\ncircles you"), N); break;
 	case EScrapPerk::Rage: Perk = FString::Printf(TEXT("+%d%% Damage while\nat half health or less"), N); break;
 	case EScrapPerk::Steady: Perk = FString::Printf(TEXT("+%d%% Damage while\nstanding still"), N); break;
-	case EScrapPerk::Bubble: Perk = FString::Printf(TEXT("Blocks the first %s\nof every round"), N == 1 ? TEXT("hit") : *FString::Printf(TEXT("%d hits"), N)); break;
+	case EScrapPerk::Bubble:
+		Perk = FString::Printf(TEXT("Blocks the first %s\nof every round"), N == 1 ? TEXT("hit") : *FString::Printf(TEXT("%d hits"), N));
+		break;
 	case EScrapPerk::Kits: Perk = FString::Printf(TEXT("%d%% more repair kits"), N); break;
 	case EScrapPerk::Ignite: Perk = FString::Printf(TEXT("Hits have a %d%% chance\nto start a fire"), N); break;
 	case EScrapPerk::FreeReroll: Perk = FString::Printf(TEXT("%d free reroll\nin every shop"), N); break;
@@ -1168,13 +1332,21 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 	case EScrapPerk::DoubleBolt: Perk = FString::Printf(TEXT("%d%% chance that a bolt\ncounts twice"), N); break;
 	case EScrapPerk::CritBlast: Perk = FString::Printf(TEXT("Critical hits have a %d%%\nchance to explode"), N); break;
 	case EScrapPerk::RerollPower: Perk = FString::Printf(TEXT("Each paid reroll: +%d%% Damage\nnext round (Max 60%%)"), N); break;
-	case EScrapPerk::Airstrike: Perk = FString::Printf(TEXT("Shells an enemy\nevery %.0f seconds"), UScrapBalance::Get().AirstrikeSeconds / FMath::Max(1, N)); break;
+	case EScrapPerk::Airstrike:
+		Perk = FString::Printf(TEXT("Shells an enemy\nevery %.0f seconds"), UScrapBalance::Get().AirstrikeSeconds / FMath::Max(1, N));
+		break;
 	case EScrapPerk::HazardProof: Perk = FString::Printf(TEXT("%d%% less damage from traps\nand burning or toxic ground"), N); break;
 	case EScrapPerk::BurnPower: Perk = FString::Printf(TEXT("Your fires burn\n%d%% hotter"), N); break;
 	case EScrapPerk::TrapPower: Perk = FString::Printf(TEXT("Traps hurt enemies\n%d%% more"), N); break;
-	case EScrapPerk::Glow: Perk = N == 1 ? FString(TEXT("You glow, which burns\nenemies near you")) : FString::Printf(TEXT("You glow %d times\nas bright, which burns enemies"), N); break;
+	case EScrapPerk::Glow:
+		Perk = N == 1 ? FString(TEXT("You glow, which burns\nenemies near you"))
+					  : FString::Printf(TEXT("You glow %d times\nas bright, which burns enemies"), N);
+		break;
 	case EScrapPerk::BlastPower: Perk = FString::Printf(TEXT("Your explosions deal +%d%%\nand reach further"), N); break;
-	case EScrapPerk::Trail: Perk = N == 1 ? FString(TEXT("Your footprints burn.\nOnly enemies feel it")) : FString::Printf(TEXT("Your footprints burn\n%d times as hot"), N); break;
+	case EScrapPerk::Trail:
+		Perk =
+			N == 1 ? FString(TEXT("Your footprints burn.\nOnly enemies feel it")) : FString::Printf(TEXT("Your footprints burn\n%d times as hot"), N);
+		break;
 	case EScrapPerk::Crowd: Perk = FString::Printf(TEXT("+%d%% Damage for each enemy\nnear you (up to %d)"), N, MostNearby); break;
 	case EScrapPerk::Aura: Perk = FString::Printf(TEXT("Enemies near you are\n%d%% slower"), N); break;
 	default: break;

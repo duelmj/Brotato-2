@@ -71,11 +71,27 @@ void AScrapSwarm::BossHelpers(const FScrapEnemy& E, std::initializer_list<const 
 
 void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
 {
-	enum { Walk, Slam, Rev, Charge, Volley, Rain, Summon };
+	enum
+	{
+		Walk,
+		Slam,
+		Rev,
+		Charge,
+		Volley,
+		Rain,
+		Summon
+	};
 	static const int32 Order[] = { Slam, Volley, Rev, Rain, Slam, Summon };
 	if (FMath::FRand() < Dt * (bAngry ? 11.f : 6.f)) // chimney smoke
-		Puff(E.Pos + FRotator(0, E.Yaw, 0).RotateVector(FVector(-130, FMath::RandBool() ? 86 : -86, 470)), 1, 130.f, 80.f, bAngry ? FLinearColor(0.12f, 0.04f, 0.03f) : FLinearColor(0.06f, 0.055f, 0.055f));
-	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; };
+		Puff(E.Pos + FRotator(0, E.Yaw, 0).RotateVector(FVector(-130, FMath::RandBool() ? 86 : -86, 470)), 1, 130.f, 80.f,
+			bAngry ? FLinearColor(0.12f, 0.04f, 0.03f) : FLinearColor(0.06f, 0.055f, 0.055f));
+	auto Go = [&E](int32 State)
+	{
+		E.State = State;
+		E.StateTime = 0.f;
+		E.Count = 0;
+		E.Charge = 0.f;
+	};
 	const float Limit = Game->GetArenaHalf() - RadiusOf(E);
 
 	switch (E.State)
@@ -91,14 +107,21 @@ void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float 
 		AddRing(E.Pos, E.Damage * 0.8f, 780.f);
 		Burst(E.Pos + FVector(0, 0, 20), FLinearColor(0.4f, 0.35f, 0.3f), 20, 700.f);
 		E.Lunge = 1.f;
-		if (++E.Count >= (bAngry ? 2 : 1)) Go(Walk);
-		else E.StateTime = 0.9f - RingGap * Haste;
+		if (++E.Count >= (bAngry ? 2 : 1))
+			Go(Walk);
+		else
+			E.StateTime = 0.9f - RingGap * Haste;
 		break;
 
 	case Rev:
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
 		E.Aim = Dir;
-		if (E.StateTime > 0.9f) { Go(Charge); E.Aim = Dir; AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 2.f, 0.6f); }
+		if (E.StateTime > 0.9f)
+		{
+			Go(Charge);
+			E.Aim = Dir;
+			AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 2.f, 0.6f);
+		}
 		break;
 
 	case Charge:
@@ -154,9 +177,24 @@ void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float 
 /** A fairground ride. Spirals of shots, a bouncing whirl and runaway ponies. BeepIn is how far it has turned. */
 void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
 {
-	enum { Walk, Slam, SpinUp, Whirl, Spiral, Circle, Ponies };
+	enum
+	{
+		Walk,
+		Slam,
+		SpinUp,
+		Whirl,
+		Spiral,
+		Circle,
+		Ponies
+	};
 	static const int32 Order[] = { Spiral, SpinUp, Circle, Slam, Spiral, Ponies, SpinUp };
-	E.BeepIn = FMath::Fmod(E.BeepIn + Dt * Haste * (E.State == Whirl ? 620.f : E.State == SpinUp ? 60.f + 500.f * E.Charge : E.State == Spiral ? 170.f : 45.f), 360.f);
+	E.BeepIn = FMath::Fmod(E.BeepIn +
+			Dt * Haste *
+				(E.State == Whirl			? 620.f
+						: E.State == SpinUp ? 60.f + 500.f * E.Charge
+						: E.State == Spiral ? 170.f
+											: 45.f),
+		360.f);
 
 	switch (E.State)
 	{
@@ -170,14 +208,21 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		if (E.StateTime < 0.9f) break;
 		AddRing(E.Pos, E.Damage * 0.8f, 760.f);
 		E.Lunge = 1.f;
-		if (++E.Count >= (bAngry ? 2 : 1)) Go(E, Walk);
-		else E.StateTime = 0.9f - RingGap * Haste;
+		if (++E.Count >= (bAngry ? 2 : 1))
+			Go(E, Walk);
+		else
+			E.StateTime = 0.9f - RingGap * Haste;
 		break;
 
 	case SpinUp:
 		E.Charge = FMath::Min(1.f, E.StateTime / 1.f);
 		E.Aim = Dir;
-		if (E.StateTime > 1.f) { Go(E, Whirl); E.Aim = Dir; AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 2.f, 0.8f); }
+		if (E.StateTime > 1.f)
+		{
+			Go(E, Whirl);
+			E.Aim = Dir;
+			AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 2.f, 0.8f);
+		}
 		break;
 
 	case Whirl:
@@ -211,7 +256,8 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		{
 			const FVector From = E.Pos + FVector(0, 0, HeightOf(E)), At = Player->GetActorLocation();
 			const float Turn = FMath::FRandRange(0.f, 360.f);
-			for (int32 i = 0; i < 7; ++i) AddBlast(At + Turned(Turn + 360.f * i / 7) * 470.f, D.BlastRadius * 0.8f, E.Damage * 0.8f, 1.2f + 0.05f * i, true, &From);
+			for (int32 i = 0; i < 7; ++i)
+				AddBlast(At + Turned(Turn + 360.f * i / 7) * 470.f, D.BlastRadius * 0.8f, E.Damage * 0.8f, 1.2f + 0.05f * i, true, &From);
 			AddBlast(At, D.BlastRadius * 1.15f, E.Damage * 0.9f, 1.9f, true, &From);
 			E.Lunge = 1.f;
 		}
@@ -222,8 +268,10 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 	case Ponies:
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.8f);
 		if (E.StateTime < 0.8f) break;
-		if (bAngry) BossHelpers(E, { TEXT("Rammer"), TEXT("Skitter"), TEXT("Rammer"), TEXT("Skitter"), TEXT("Rammer"), TEXT("Skitter") });
-		else BossHelpers(E, { TEXT("Rammer"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Skitter") });
+		if (bAngry)
+			BossHelpers(E, { TEXT("Rammer"), TEXT("Skitter"), TEXT("Rammer"), TEXT("Skitter"), TEXT("Rammer"), TEXT("Skitter") });
+		else
+			BossHelpers(E, { TEXT("Rammer"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Skitter") });
 		Go(E, Walk);
 		break;
 	}
@@ -232,7 +280,16 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 /** An excavator. Long lines of digging, a hook that reels you in and lots of sludge. */
 void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
 {
-	enum { Walk, Slam, Dig, Hook, Sludge, Gravel, Summon };
+	enum
+	{
+		Walk,
+		Slam,
+		Dig,
+		Hook,
+		Sludge,
+		Gravel,
+		Summon
+	};
 	static const int32 Order[] = { Dig, Gravel, Hook, Sludge, Dig, Summon, Hook };
 
 	switch (E.State)
@@ -278,7 +335,8 @@ void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 		{
 			const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
 			const FVector Off = Turned(FMath::FRandRange(0.f, 360.f)) * (E.Count % 3 == 0 ? 0.f : FMath::FRandRange(200.f, 600.f));
-			if (FScrapBlast* Sludge = AddBlast(Player->GetActorLocation() + Off, D.BlastRadius * 0.85f, E.Damage * 0.8f, 1.25f, true, &From)) Sludge->Pool = MapPool() == EScrapPool::None ? EScrapPool::Oil : MapPool();
+			if (FScrapBlast* Sludge = AddBlast(Player->GetActorLocation() + Off, D.BlastRadius * 0.85f, E.Damage * 0.8f, 1.25f, true, &From))
+				Sludge->Pool = MapPool() == EScrapPool::None ? EScrapPool::Oil : MapPool();
 		}
 		E.StateTime = 0.f;
 		if (++E.Count >= (bAngry ? 13 : 8)) Go(E, Walk);
@@ -296,8 +354,10 @@ void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 	case Summon:
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.7f);
 		if (E.StateTime < 0.7f) break;
-		if (bAngry) BossHelpers(E, { TEXT("Drizzle"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Drizzle"), TEXT("Skitter"), TEXT("Skitter") });
-		else BossHelpers(E, { TEXT("Drizzle"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Skitter") });
+		if (bAngry)
+			BossHelpers(E, { TEXT("Drizzle"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Drizzle"), TEXT("Skitter"), TEXT("Skitter") });
+		else
+			BossHelpers(E, { TEXT("Drizzle"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Skitter") });
 		Go(E, Walk);
 		break;
 	}
@@ -306,7 +366,16 @@ void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 /** A dinosaur with a reactor for a stomach. Fast, and it leaps. While leaping, Aim is where it will land. */
 void AScrapSwarm::ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
 {
-	enum { Walk, Stomp, Crouch, Leap, Breath, Tail, Fallout };
+	enum
+	{
+		Walk,
+		Stomp,
+		Crouch,
+		Leap,
+		Breath,
+		Tail,
+		Fallout
+	};
 	static const int32 Order[] = { Breath, Crouch, Tail, Stomp, Crouch, Fallout };
 	constexpr float LeapSeconds = 0.95f;
 	E.Pos.Z = 0.f;
@@ -363,9 +432,17 @@ void AScrapSwarm::ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, co
 	case Breath: // a sweep of fire that does not reach far. Back away or run behind it.
 	{
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.8f);
-		if (E.StateTime < 0.8f) { E.Aim = Dir; break; }
+		if (E.StateTime < 0.8f)
+		{
+			E.Aim = Dir;
+			break;
+		}
 		const float Sweep = (E.StateTime - 0.8f) / 1.7f;
-		if (Sweep > 1.f) { Go(E, Walk); break; }
+		if (Sweep > 1.f)
+		{
+			Go(E, Walk);
+			break;
+		}
 		const float Side = E.Pattern % 2 ? 1.f : -1.f;
 		E.Yaw = E.Aim.Rotation().Yaw + Side * (-60.f + 120.f * Sweep);
 		while (E.StateTime - 0.8f > 0.055f * E.Count)
@@ -405,7 +482,17 @@ void AScrapSwarm::ThinkRex(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, co
 /** Owns the yard. Gets busier in each third of its health. */
 void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
 {
-	enum { Walk, Cane, Wind, Briefcase, Coins, Tiles, Hire, Vanish };
+	enum
+	{
+		Walk,
+		Cane,
+		Wind,
+		Briefcase,
+		Coins,
+		Tiles,
+		Hire,
+		Vanish
+	};
 	static const int32 Order[] = { Tiles, Coins, Vanish, Cane, Wind, Hire, Vanish, Coins };
 	const int32 Part = E.HP > E.MaxHP * 0.66f ? 0 : E.HP > E.MaxHP * 0.33f ? 1 : 2;
 
@@ -445,15 +532,21 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		{
 			const int32 Swings = E.Count + 1;
 			Go(E, Swings <= Part ? Wind : Walk);
-			if (E.State == Wind) { E.Count = Swings; E.StateTime = 0.2f; }
+			if (E.State == Wind)
+			{
+				E.Count = Swings;
+				E.StateTime = 0.2f;
+			}
 		}
 		break;
 
 	case Coins: // a handful thrown at you, and every third one goes everywhere
 		E.Charge = 0.6f;
 		if (E.StateTime < 0.45f) break;
-		if (E.Count % 3 == 2) BossShots(E, 18, E.Count * 7.f, 20.f, D.ShotSpeed * 0.8f, 0.55f);
-		else BossShots(E, 7, Dir.Rotation().Yaw - 27.f, 9.f, D.ShotSpeed * 1.15f, 0.55f);
+		if (E.Count % 3 == 2)
+			BossShots(E, 18, E.Count * 7.f, 20.f, D.ShotSpeed * 0.8f, 0.55f);
+		else
+			BossShots(E, 7, Dir.Rotation().Yaw - 27.f, 9.f, D.ShotSpeed * 1.15f, 0.55f);
 		E.Lunge = 0.6f;
 		E.StateTime = 0.f;
 		if (++E.Count >= 3 + 2 * Part) Go(E, Walk);
@@ -471,7 +564,8 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 					if ((X + Y + E.Count + E.Pattern) & 1)
 					{
 						const FVector Spot(X * Tile, Y * Tile, 0);
-						if (FMath::Max(FMath::Abs(Spot.X), FMath::Abs(Spot.Y)) < Game->GetArenaHalf()) AddBlast(Spot, 195.f, E.Damage * 0.85f, 1.15f, true);
+						if (FMath::Max(FMath::Abs(Spot.X), FMath::Abs(Spot.Y)) < Game->GetArenaHalf())
+							AddBlast(Spot, 195.f, E.Damage * 0.85f, 1.15f, true);
 					}
 			E.Lunge = 1.f;
 		}
@@ -482,8 +576,10 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 	case Hire:
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.7f);
 		if (E.StateTime < 0.7f) break;
-		if (Part > 0) BossHelpers(E, { TEXT("Bouncer"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Bouncer"), TEXT("Skitter"), TEXT("Skitter") });
-		else BossHelpers(E, { TEXT("Bouncer"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Skitter") });
+		if (Part > 0)
+			BossHelpers(E, { TEXT("Bouncer"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Bouncer"), TEXT("Skitter"), TEXT("Skitter") });
+		else
+			BossHelpers(E, { TEXT("Bouncer"), TEXT("Skitter"), TEXT("Skitter"), TEXT("Skitter") });
 		Go(E, Walk);
 		break;
 
@@ -502,7 +598,11 @@ void AScrapSwarm::ThinkLandlord(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 				FVector Spot = Me + Turned(FMath::FRandRange(0.f, 360.f)) * 850.f;
 				Spot.X = FMath::Clamp(Spot.X, -Wall, Wall);
 				Spot.Y = FMath::Clamp(Spot.Y, -Wall, Wall);
-				if (FVector::Dist2D(Spot, Me) > Far) { Far = FVector::Dist2D(Spot, Me); Best = Spot; }
+				if (FVector::Dist2D(Spot, Me) > Far)
+				{
+					Far = FVector::Dist2D(Spot, Me);
+					Best = Spot;
+				}
 			}
 			E.Pos = Best;
 			E.AttackCooldown = 0.6f;

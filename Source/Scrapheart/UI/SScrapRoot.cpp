@@ -33,7 +33,8 @@ void SScrapRoot::Construct(const FArguments& Args)
 		+ SOverlay::Slot()
 		[
 			// The HUD makes way for full screens, or it shows through behind their titles.
-			SNew(SBox).Visibility_Lambda([this]() { const AScrapGameMode* G = GetGame(); return G && G->GetPhase() == EScrapPhase::Combat && (Page != EScrapPage::None || Controller->IsPauseMenuOpen()) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+			SNew(SBox).Visibility_Lambda([this]() { const AScrapGameMode* G = GetGame(); return G && G->GetPhase() == EScrapPhase::Combat
+				&& (Page != EScrapPage::None || Controller->IsPauseMenuOpen()) ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
 			[ SNew(SScrapHud, Controller) ]
 		]
 		+ SOverlay::Slot()[ SNew(SDPIScaler).DPIScale(1.2f)[ SAssignNew(Screen, SBox) ] ]
@@ -45,7 +46,8 @@ void SScrapRoot::Construct(const FArguments& Args)
 			const bool bFight = G && G->GetPhase() == EScrapPhase::Combat && Page == EScrapPage::None && !Controller->IsPauseMenuOpen();
 			return FMargin(28, bTabs ? 946 : bFight ? 220 : 24, 0, 0);
 		}))[ SNew(SDPIScaler).DPIScale(1.2f)[ BuildToast() ] ]
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(TipAt.X, TipAt.Y, 0, 0); }))
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top)
+			.Padding(TAttribute<FMargin>::CreateLambda([this]() { return FMargin(TipAt.X, TipAt.Y, 0, 0); }))
 		[ SNew(SDPIScaler).DPIScale(1.2f)[ SAssignNew(Tip, SBox).WidthOverride(330).Visibility(EVisibility::Collapsed) ] ]
 	];
 }
@@ -97,14 +99,17 @@ void SScrapRoot::Rebuild()
 	const bool bHandsOff = Game->IsWatching() && !Controller->IsPauseMenuOpen() && Phase != EScrapPhase::GameOver && Phase != EScrapPhase::Victory;
 	Screen->SetVisibility(bHandsOff ? EVisibility::HitTestInvisible : EVisibility::SelfHitTestInvisible);
 	const bool bMenuBehind = Phase == EScrapPhase::MainMenu || Controller->IsPauseMenuOpen();
-	if (!bMenuBehind && !(Phase == EScrapPhase::GameOver && Page == EScrapPage::ContinueWarning) && !(Phase == EScrapPhase::Shop && Page == EScrapPage::Items)) Page = EScrapPage::None;
+	if (!bMenuBehind && !(Phase == EScrapPhase::GameOver && Page == EScrapPage::ContinueWarning)
+		&& !(Phase == EScrapPhase::Shop && Page == EScrapPage::Items)) Page = EScrapPage::None;
 	// Every visit from the main menu starts without a clanker chosen.
 	if (Phase == EScrapPhase::MainMenu && Page == EScrapPage::None) Chosen = NAME_None;
 	// A different screen starts with its main button selected.
-	if (const int32 Now = static_cast<int32>(Phase) * 1000 + static_cast<int32>(Page) * 10 + (Controller->IsPauseMenuOpen() ? 1 : 0); Now != LastScreen)
+	if (const int32 Now = static_cast<int32>(Phase) * 1000 + static_cast<int32>(Page) * 10 + (Controller->IsPauseMenuOpen() ? 1 : 0);
+		Now != LastScreen)
 	{
 		// Going back lands on the button you left by.
-		const bool bBack = bGoingBack || (Page == EScrapPage::None && LastPage != EScrapPage::None && LastScreen - static_cast<int32>(LastPage) * 10 == Now);
+		const bool bBack = bGoingBack || (Page == EScrapPage::None && LastPage != EScrapPage::None
+			&& LastScreen - static_cast<int32>(LastPage) * 10 == Now);
 		if (LastScreen >= 0) LeftBy.Add(LastScreen, Selected);
 		LastScreen = Now;
 		LastPage = Page;
@@ -164,15 +169,19 @@ void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float 
 	if (!Controller.IsValid()) return;
 	// A click on an empty spot gives the keys and the controller to the game behind the menu. Take them back once the button is up.
 	FSlateApplication& App = FSlateApplication::Get();
-	if (const UGameViewportClient* View = Controller->GetWorld()->GetGameViewport(); View && !Controller->CanAct() && App.GetPressedMouseButtons().IsEmpty())
-		if (const TSharedPtr<SWidget> Focus = App.GetUserFocusedWidget(App.GetUserIndexForKeyboard()); Focus && Focus == View->GetGameViewportWidget()) App.SetUserFocus(App.GetUserIndexForKeyboard(), AsShared());
+	if (const UGameViewportClient* View = Controller->GetWorld()->GetGameViewport(); View && !Controller->CanAct() && App.GetPressedMouseButtons()
+		.IsEmpty())
+		if (const TSharedPtr<SWidget> Focus = App.GetUserFocusedWidget(App.GetUserIndexForKeyboard()); Focus
+			&& Focus == View->GetGameViewportWidget()) App.SetUserFocus(App.GetUserIndexForKeyboard(), AsShared());
 	const int32 Before = Builds;
 	// This redraws the menu, so never do it halfway through a click.
-	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons().IsEmpty()) SwitchPad(false);
+	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons()
+		.IsEmpty()) SwitchPad(false);
 	TickHold();
 	TickSticks(Dt);
 	// The answer about a newer version can come while the main menu is open.
-	if (UpdateShown != ScrapUpdate::Newer() && Page == EScrapPage::None && GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu && App.GetPressedMouseButtons().IsEmpty()) Rebuild();
+	if (UpdateShown != ScrapUpdate::Newer() && Page == EScrapPage::None && GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu
+		&& App.GetPressedMouseButtons().IsEmpty()) Rebuild();
 	// The sizes for this frame are worked out already, so a screen made just now needs its own, or everything on it is missing for one frame.
 	if (Builds != Before) Screen->SlatePrepass(Screen->GetCachedGeometry().Scale);
 	// The place of the popup for this frame was set before it moved, so this makes up for it.
@@ -202,7 +211,8 @@ TArray<FString> SScrapRoot::FindMisfits() const
 	TArray<FLeaf> Leaves;
 	TArray<FString> Out;
 	const float Normal = Screen->GetCachedGeometry().Scale;
-	TFunction<void(const TSharedRef<SWidget>&, TArray<FSlateRect>, FSlateRect)> Walk = [&](const TSharedRef<SWidget>& W, TArray<FSlateRect> Around, FSlateRect Seen)
+	TFunction<void(const TSharedRef<SWidget>&, TArray<FSlateRect>, FSlateRect)> Walk = [&](const TSharedRef<SWidget>& W, TArray<FSlateRect> Around,
+		FSlateRect Seen)
 	{
 		if (!W->GetVisibility().IsVisible()) return;
 		const FGeometry& G = W->GetCachedGeometry();
@@ -215,9 +225,11 @@ TArray<FString> SScrapRoot::FindMisfits() const
 			const FString Text = StaticCastSharedRef<STextBlock>(W)->GetText().ToString().TrimStartAndEnd().Replace(TEXT("\n"), TEXT(" / "));
 			if (Text.IsEmpty() || Text == TEXT("LOCKED")) return; // that one lies on its padlock
 			const FVector2D Wants = W->GetDesiredSize(), Has = G.GetLocalSize();
-			if (Wants.X > Has.X + 1.5 || Wants.Y > Has.Y * 1.15 + 1.5) Out.Add(FString::Printf(TEXT("cut off (%.0f x %.0f in %.0f x %.0f): %s"), Wants.X, Wants.Y, Has.X, Has.Y, *Text));
+			if (Wants.X > Has.X + 1.5 || Wants.Y > Has.Y * 1.15
+				+ 1.5) Out.Add(FString::Printf(TEXT("cut off (%.0f x %.0f in %.0f x %.0f): %s"), Wants.X, Wants.Y, Has.X, Has.Y, *Text));
 			for (const FSlateRect& Box : Around)
-				if (Rect.Left < Box.Left - 2.f || Rect.Top < Box.Top - 2.f || Rect.Right > Box.Right + 2.f || Rect.Bottom > Box.Bottom + 2.f) { Out.Add(TEXT("sticks out: ") + Text); break; }
+				if (Rect.Left < Box.Left - 2.f || Rect.Top < Box.Top - 2.f || Rect.Right > Box.Right + 2.f || Rect.Bottom > Box.Bottom
+					+ 2.f) { Out.Add(TEXT("sticks out: ") + Text); break; }
 			if (G.Scale < Normal * 0.6f) Out.Add(FString::Printf(TEXT("shrunk to %.0f%%: %s"), 100.f * G.Scale / Normal, *Text));
 			if (bInSight) Leaves.Add({ Text, Rect, true });
 			return;
@@ -240,7 +252,9 @@ TArray<FString> SScrapRoot::FindMisfits() const
 		{
 			if (!Leaves[i].bText && !Leaves[j].bText) continue;
 			const FSlateRect &A = Leaves[i].Rect, &B = Leaves[j].Rect;
-			if (FMath::Min(A.Right, B.Right) - FMath::Max(A.Left, B.Left) > 4.f && FMath::Min(A.Bottom, B.Bottom) - FMath::Max(A.Top, B.Top) > 5.f) Out.Add(FString::Printf(TEXT("overlap: %s  AND  %s"), *Leaves[i].Name, *Leaves[j].Name));
+			if (FMath::Min(A.Right, B.Right) - FMath::Max(A.Left, B.Left) > 4.f
+				&& FMath::Min(A.Bottom, B.Bottom) - FMath::Max(A.Top, B.Top) > 5.f) Out.Add(FString::Printf(TEXT("overlap: %s  AND  %s"),
+					*Leaves[i].Name, *Leaves[j].Name));
 		}
 	return Out;
 }
@@ -252,33 +266,38 @@ void SScrapRoot::FindSpots(TMap<const SWidget*, TPair<FString, FSlateRect>>& Out
 		if (!W->GetVisibility().IsVisible()) return;
 		const FName Type = W->GetType();
 		if (Type == "STextBlock" || Type == "SImage" || Type == "SButton")
-			Out.Add(&W.Get(), { Type == "STextBlock" ? StaticCastSharedRef<STextBlock>(W)->GetText().ToString().Replace(TEXT("\n"), TEXT(" / ")) : Type.ToString(), W->GetCachedGeometry().GetLayoutBoundingRect() });
+			Out.Add(&W.Get(), { Type == "STextBlock" ? StaticCastSharedRef<STextBlock>(W)->GetText().ToString().Replace(TEXT("\n"), TEXT(" / "))
+				: Type.ToString(), W->GetCachedGeometry().GetLayoutBoundingRect() });
 		FChildren* Children = W->GetChildren();
 		for (int32 i = 0; i < Children->Num(); ++i) Walk(Children->GetChildAt(i));
 	};
 	Walk(Screen.ToSharedRef());
 }
 
-int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
+int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer,
+	const FWidgetStyle& Style, bool bEnabled) const
 {
 	Layer = SCompoundWidget::OnPaint(Args, Geo, Cull, Out, Layer, Style, bEnabled);
 	// The button fills up from the left while it is held, in its own shape with its round corners.
 	if (const TSharedPtr<SWidget> Holding = HoldName.IsEmpty() ? nullptr : FindButton(HoldName))
 	{
 		const FGeometry& H = Holding->GetCachedGeometry();
-		const FVector2f From = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(FVector2D::ZeroVector))), To = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(H.GetLocalSize())));
+		const FVector2f From = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(FVector2D::ZeroVector))),
+			To = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(H.GetLocalSize())));
 		const float Part = FMath::Clamp(static_cast<float>((FPlatformTime::Seconds() - HoldFrom) / HoldTime(HoldName)), 0.f, 1.f);
 		static const FSlateRoundedBoxBrush Shape(FLinearColor::White, 8.f); // as round as the buttons in ScrapStyle
 		const FVector2f Size = FVector2f(H.GetLocalSize());
 		Out.PushClip(FSlateClippingZone(Geo.ToPaintGeometry(FVector2f((To.X - From.X) * Part, To.Y - From.Y), FSlateLayoutTransform(From))));
-		FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform((To.X - From.X) / FMath::Max(1.f, Size.X), From)), &Shape, ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(0.5f));
+		FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform((To.X - From.X) / FMath::Max(1.f, Size.X), From)),
+			&Shape, ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(0.5f));
 		Out.PopClip();
 	}
 	const TSharedPtr<SWidget> Button = Controller.IsValid() && Controller->IsUsingPad() ? SpotOf(Selected) : nullptr;
 	if (!Button || Button->GetCachedGeometry().GetLocalSize().IsNearlyZero() || (IsStatRow(Selected) && !IsRowVisible(Selected))) return Layer;
 	const FGeometry& B = Button->GetCachedGeometry();
 	const FVector2f Pad(5.f, 5.f);
-	const FVector2f A = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(FVector2D::ZeroVector))) - Pad, Z = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(B.GetLocalSize()))) + Pad;
+	const FVector2f A = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(FVector2D::ZeroVector))) - Pad,
+		Z = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(B.GetLocalSize()))) + Pad;
 	const float Pulse = 0.75f + 0.25f * FMath::Sin(FPlatformTime::Seconds() * 6.0);
 	// Round corners like the cards and buttons. One outline instead of a line around it, which left a gap where its ends met.
 	constexpr float Thick = 5.f;
@@ -287,18 +306,23 @@ int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FS
 	const float Round = FMath::Min3(14.5f, Size.X / 3.f, Size.Y / 3.f);
 	Ring.OutlineSettings.CornerRadii = FVector4(Round, Round, Round, Round);
 	Ring.OutlineSettings.Color = ScrapStyle::Gold.CopyWithNewOpacity(Pulse);
-	FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(From)), &Ring, ESlateDrawEffect::None, FLinearColor::Transparent);
+	FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(From)), &Ring, ESlateDrawEffect::None,
+		FLinearColor::Transparent);
 	return Layer;
 }
 
-TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, TFunction<void()> Action, bool bEnabled, int32 FontSize, float Width, const FString& TestName, TSharedPtr<SWidget> Icon) const
+TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, TFunction<void()> Action, bool bEnabled, int32 FontSize, float Width,
+	const FString& TestName, TSharedPtr<SWidget> Icon) const
 {
 	const TFunction<void()> Press = [Action, PC = Controller]() { AScrapAudio::Play(PC.Get(), "Click"); Action(); };
 	const FString Known = TestName.IsEmpty() ? Text : TestName;
 	SScrapRoot* Me = const_cast<SScrapRoot*>(this);
 	TSharedPtr<SButton> Button;
 	TSharedRef<SWidget> Inside = Label(Text, FontSize, bEnabled ? ScrapStyle::Cream : ScrapStyle::Muted);
-	if (Icon) Inside = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Inside ] + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0, 0, 0)[ Icon.ToSharedRef() ];
+	if (Icon) Inside = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+	[
+		Inside
+	] + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(12, 0, 0, 0)[ Icon.ToSharedRef() ];
 	const TSharedRef<SWidget> Result = SNew(SBox).WidthOverride(Width > 0.f ? FOptionalSize(Width) : FOptionalSize())
 	[
 		SAssignNew(Button, SButton)
@@ -336,7 +360,8 @@ TSharedRef<SWidget> SScrapRoot::Dim(TSharedRef<SWidget> Content, float Opacity) 
  * Every full screen uses this, so the title, the row under it and the buttons at the bottom never move.
  * What is in the middle shrinks if it is ever too big. Without a note and buttons, it gets their room as well.
  */
-TSharedRef<SWidget> SScrapRoot::Frame(const FString& Title, TSharedRef<SWidget> Top, TSharedRef<SWidget> Body, const FString& Note, TSharedRef<SWidget> Bottom, float Opacity, const FLinearColor& Color) const
+TSharedRef<SWidget> SScrapRoot::Frame(const FString& Title, TSharedRef<SWidget> Top, TSharedRef<SWidget> Body, const FString& Note,
+	TSharedRef<SWidget> Bottom, float Opacity, const FLinearColor& Color) const
 {
 	const TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(58).VAlign(VAlign_Center)[ Label(Title, 42, Color) ] ]

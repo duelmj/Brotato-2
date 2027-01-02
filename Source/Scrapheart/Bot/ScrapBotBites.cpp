@@ -39,7 +39,8 @@ void AScrapBot::TickBites()
 	}
 	if (BiteCase >= Biters.Num() * 2)
 	{
-		Check(BiteHit == Biters.Num(), FString::Printf(TEXT("every biting enemy warns, then hits whoever stands still (%d of %d)"), BiteHit, Biters.Num()));
+		Check(BiteHit == Biters.Num(),
+			FString::Printf(TEXT("every biting enemy warns, then hits whoever stands still (%d of %d)"), BiteHit, Biters.Num()));
 		Check(BiteDodged == Biters.Num(), FString::Printf(TEXT("stepping aside makes every bite miss (%d of %d)"), BiteDodged, Biters.Num()));
 		Finish(TEXT("BITES DONE"));
 		return;
@@ -49,10 +50,15 @@ void AScrapBot::TickBites()
 	const float Before = BiteTime;
 	BiteTime += GetWorld()->GetDeltaSeconds();
 	// The grace at the start of a round has to run out first.
-	if (Before < 1.2f && BiteTime >= 1.2f) Swarm->SpawnEnemy(Biters[BiteCase / 2], Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, D.Radius + 150.f, 0), 1.f, false);
+	if (Before < 1.2f && BiteTime >= 1.2f)
+		Swarm->SpawnEnemy(Biters[BiteCase / 2], Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, D.Radius + 150.f, 0), 1.f, false);
 	// Data centers may stand around as well.
 	const FScrapEnemy* Subject = Swarm->GetEnemies().FindByPredicate([&](const FScrapEnemy& Any) { return Any.Type == Biters[BiteCase / 2]; });
-	if (!Subject) { if (BiteTime > 9.f) Next(); return; }
+	if (!Subject)
+	{
+		if (BiteTime > 9.f) Next();
+		return;
+	}
 	const FScrapEnemy& E = *Subject;
 	const FString Id = D.Id.ToString();
 	if (E.Bite == EScrapBite::Ready && BiteReady <= 0.f) BiteReady = BiteTime;
@@ -67,17 +73,36 @@ void AScrapBot::TickBites()
 			if (bOk) ++BiteHit;
 			BiteFrom = -1.f; // done, but stay for the picture
 			BiteReady = BiteTime;
-			UE_LOG(LogScrap, Display, TEXT("BOT note: %s hit %.2f s after rearing back, from %.0f away (touching is %.0f)"), *Id, Warned, FVector::Dist2D(E.Pos, Player->GetActorLocation()), Swarm->RadiusOf(E) + Player->GetRadius());
+			UE_LOG(LogScrap, Display, TEXT("BOT note: %s hit %.2f s after rearing back, from %.0f away (touching is %.0f)"), *Id, Warned,
+				FVector::Dist2D(E.Pos, Player->GetActorLocation()), Swarm->RadiusOf(E) + Player->GetRadius());
 		}
-		else if (BiteFrom < 0.f) { if (BiteTime > BiteReady + 0.06f) Next(); }
-		else if (BiteTime > 9.f) { UE_LOG(LogScrap, Display, TEXT("BOT note: %s never hit"), *Id); Next(); }
+		else if (BiteFrom < 0.f)
+		{
+			if (BiteTime > BiteReady + 0.06f) Next();
+		}
+		else if (BiteTime > 9.f)
+		{
+			UE_LOG(LogScrap, Display, TEXT("BOT note: %s never hit"), *Id);
+			Next();
+		}
 		return;
 	}
-	if (BiteReady <= 0.f) { if (BiteTime > 9.f) { UE_LOG(LogScrap, Display, TEXT("BOT note: %s never tried"), *Id); Next(); } return; }
+	if (BiteReady <= 0.f)
+	{
+		if (BiteTime > 9.f)
+		{
+			UE_LOG(LogScrap, Display, TEXT("BOT note: %s never tried"), *Id);
+			Next();
+		}
+		return;
+	}
 	// Somebody who is watching for it.
 	const float Gone = BiteTime - BiteReady;
 	if (Gone > 0.12f && Gone < 0.7f) Player->Move(FVector2D(-1.f, 0.f));
 	if (Gone < 0.6f) return;
-	if (Run->HP >= BiteFrom) ++BiteDodged; else UE_LOG(LogScrap, Display, TEXT("BOT note: could not dodge %s"), *Id);
+	if (Run->HP >= BiteFrom)
+		++BiteDodged;
+	else
+		UE_LOG(LogScrap, Display, TEXT("BOT note: could not dodge %s"), *Id);
 	Next();
 }

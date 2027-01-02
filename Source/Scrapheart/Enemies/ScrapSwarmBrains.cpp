@@ -44,11 +44,23 @@ void AScrapSwarm::TickEnemies(float Dt)
 
 		Acting = E.Type;
 		if (E.Bite == EScrapBite::None && CanBite(E)) StartBite(E);
-		if (E.Bite != EScrapBite::None) TickBite(E, Dt); else Think(E, D, Dt);
+		if (E.Bite != EScrapBite::None)
+			TickBite(E, Dt);
+		else
+			Think(E, D, Dt);
 		Acting = INDEX_NONE;
-		if (E.SlowTime > 0.f) { E.SlowTime -= Dt; E.Vel *= D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.8f : 0.5f; }
-		if (Aura > 0.f && FVector::DistSquared2D(E.Pos, PlayerPos) < FMath::Square(AuraRadius + RadiusOf(E))) E.Vel *= 1.f - Aura * (D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.4f : 1.f);
-		if (E.HasteTime > 0.f) { E.HasteTime -= Dt; E.Vel *= 1.4f; }
+		if (E.SlowTime > 0.f)
+		{
+			E.SlowTime -= Dt;
+			E.Vel *= D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.8f : 0.5f;
+		}
+		if (Aura > 0.f && FVector::DistSquared2D(E.Pos, PlayerPos) < FMath::Square(AuraRadius + RadiusOf(E)))
+			E.Vel *= 1.f - Aura * (D.Brain == EScrapBrain::Boss || IsBig(E) ? 0.4f : 1.f);
+		if (E.HasteTime > 0.f)
+		{
+			E.HasteTime -= Dt;
+			E.Vel *= 1.4f;
+		}
 		E.Knock *= FMath::Exp(-7.f * Dt);
 		E.Pos += (E.Vel + E.Knock) * FVector(1, 1, 0) * Dt;
 		if (D.Hover > 0.f) E.Pos.Z = D.Hover * FMath::Min(1.f, E.Age * 2.f) + FMath::Sin(E.Age * 3.f + E.Uid) * 14.f;
@@ -56,8 +68,8 @@ void AScrapSwarm::TickEnemies(float Dt)
 		const float Dist = FVector::Dist2D(E.Pos, PlayerPos);
 		const bool bStrike = E.Bite == EScrapBite::Strike && !E.bBit;
 		const bool bTouch = !E.bSpent && E.AttackCooldown <= 0.f && HurtsOnTouch(E);
-		if ((bStrike || bTouch) && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && IsLevelWithPlayer(E)
-			&& (!bStrike || Dist < RadiusOf(E) * 0.6f || (E.Aim | (PlayerPos - E.Pos).GetSafeNormal2D()) > 0.4f))
+		if ((bStrike || bTouch) && Dist < RadiusOf(E) + Player->GetRadius() + 12.f && IsLevelWithPlayer(E) &&
+			(!bStrike || Dist < RadiusOf(E) * 0.6f || (E.Aim | (PlayerPos - E.Pos).GetSafeNormal2D()) > 0.4f))
 		{
 			if (bStrike)
 			{
@@ -113,7 +125,8 @@ void AScrapSwarm::TickEnemies(float Dt)
 	}
 
 	// Things that can remove enemies happen last.
-	for (int32 i = Enemies.Num() - 1; i >= 0; --i) if (Enemies[i].bSpent) KillEnemy(i, false);
+	for (int32 i = Enemies.Num() - 1; i >= 0; --i)
+		if (Enemies[i].bSpent) KillEnemy(i, false);
 	for (int32 i = Enemies.Num() - 1; i >= 0 && Enemies.IsValidIndex(i); --i)
 	{
 		FScrapEnemy& E = Enemies[i];
@@ -146,15 +159,17 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		if (Dist < Reach && Body < HeightOf(E) * 0.8f) Player->AddActorWorldOffset(Dir * (Reach - Dist), true);
 		return;
 	}
-	E.Yaw = FMath::FixedTurn(E.Yaw, Dir.Rotation().Yaw, (D.Brain == EScrapBrain::Guard ? 75.f : D.Brain == EScrapBrain::Runner || D.Brain == EScrapBrain::Roller ? 0.f : 540.f) * Dt);
+	E.Yaw = FMath::FixedTurn(E.Yaw, Dir.Rotation().Yaw,
+		(D.Brain == EScrapBrain::Guard											   ? 75.f
+				: D.Brain == EScrapBrain::Runner || D.Brain == EScrapBrain::Roller ? 0.f
+																				   : 540.f) *
+			Dt);
 
 	if ((D.Trick == EScrapTrick::Pounce || D.Trick == EScrapTrick::Breath || D.Trick == EScrapTrick::Blink) && DoTrick(E, D, Dt, Dir, Dist)) return;
 
 	switch (D.Brain)
 	{
-	case EScrapBrain::Chase:
-		E.Vel = ChaseSpeed(E, Dir, Dist);
-		break;
+	case EScrapBrain::Chase: E.Vel = ChaseSpeed(E, Dir, Dist); break;
 	case EScrapBrain::Shooter: ThinkShooter(E, D, Dt, Dir, Dist); break;
 	case EScrapBrain::Flyer: ThinkFlyer(E, D, Dt, Dir, Dist); break;
 	case EScrapBrain::Charger: ThinkCharger(E, D, Dt, Dir, Dist); break;
@@ -171,12 +186,8 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 	case EScrapBrain::Sniper: ThinkSniper(E, D, Dt, Dir, Dist); break;
 	case EScrapBrain::Spawner: ThinkSpawner(E, D, Dt, Dir, Dist); break;
 	case EScrapBrain::Roller: ThinkRoller(E, D, Dt, Dir, Dist); break;
-	case EScrapBrain::Boss:
-		ThinkBoss(E, D, Dt, Dir, Dist);
-		break;
-	default:
-		ThinkMiniBoss(E, D, Dt, Dir, Dist);
-		break;
+	case EScrapBrain::Boss: ThinkBoss(E, D, Dt, Dir, Dist); break;
+	default: ThinkMiniBoss(E, D, Dt, Dir, Dist); break;
 	}
 	if (D.Trick == EScrapTrick::Zigzag || D.Trick == EScrapTrick::Trail) DoTrick(E, D, Dt, Dir, Dist);
 }
@@ -223,8 +234,14 @@ void AScrapSwarm::ThinkShooter(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 	if (Windup(E, D, 0.55f))
 	{
 		E.Lunge = 1.f;
-		if (D.Trick == EScrapTrick::Fan) { ++TricksDone; for (int32 i = -1; i <= 1; ++i) for (int32 k = 0; k < (E.bElite ? 2 : 1); ++k) ShootAtPlayer(E, D.ShotSpeed * (1.f - 0.2f * k), 1.f, 15.f * i, 0.8f); }
-		else for (int32 i = 0; i < (E.bElite ? 5 : 1); ++i) ShootAtPlayer(E, D.ShotSpeed, E.bElite ? 14.f : 2.f);
+		if (D.Trick == EScrapTrick::Fan)
+		{
+			++TricksDone;
+			for (int32 i = -1; i <= 1; ++i)
+				for (int32 k = 0; k < (E.bElite ? 2 : 1); ++k) ShootAtPlayer(E, D.ShotSpeed * (1.f - 0.2f * k), 1.f, 15.f * i, 0.8f);
+		}
+		else
+			for (int32 i = 0; i < (E.bElite ? 5 : 1); ++i) ShootAtPlayer(E, D.ShotSpeed, E.bElite ? 14.f : 2.f);
 	}
 }
 
@@ -238,9 +255,15 @@ void AScrapSwarm::ThinkFlyer(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, 
 		const FVector From = EnemyCenter(E), Lead = Player->GetVelocity() * FVector(1, 1, 0) * FMath::FRandRange(0.f, 0.8f);
 		for (int32 i = 0; i < (E.bElite ? 4 : 1); ++i)
 		{
-			if (D.Trick != EScrapTrick::Bombs) { ShootAtPlayer(E, D.ShotSpeed, E.bElite ? 12.f : 3.f); continue; }
+			if (D.Trick != EScrapTrick::Bombs)
+			{
+				ShootAtPlayer(E, D.ShotSpeed, E.bElite ? 12.f : 3.f);
+				continue;
+			}
 			++TricksDone;
-			AddBlast(Player->GetActorLocation() + Lead + FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * FMath::FRandRange(0.f, i == 0 ? 90.f : 330.f), 125.f, E.Damage * 1.15f, 1.05f, true, &From);
+			AddBlast(Player->GetActorLocation() + Lead +
+					FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * FMath::FRandRange(0.f, i == 0 ? 90.f : 330.f),
+				125.f, E.Damage * 1.15f, 1.05f, true, &From);
 		}
 	}
 }
@@ -252,14 +275,23 @@ void AScrapSwarm::ThinkCharger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 	{
 		E.Vel = ChaseSpeed(E, Dir, Dist);
 		E.Charge = 0.f;
-		if (Dist < D.PreferredRange && E.Timer <= 0.f) { E.State = 1; E.StateTime = 0.f; AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos); }
+		if (Dist < D.PreferredRange && E.Timer <= 0.f)
+		{
+			E.State = 1;
+			E.StateTime = 0.f;
+			AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos);
+		}
 	}
 	else if (E.State == 1) // rev up, pointing where it will go
 	{
 		E.Vel = FVector::ZeroVector;
 		E.Charge = FMath::Min(1.f, E.StateTime / 0.6f);
 		E.Aim = Dir;
-		if (E.StateTime > 0.6f) { E.State = 2; E.StateTime = 0.f; }
+		if (E.StateTime > 0.6f)
+		{
+			E.State = 2;
+			E.StateTime = 0.f;
+		}
 	}
 	else if (E.State == 2) // go
 	{
@@ -267,13 +299,21 @@ void AScrapSwarm::ThinkCharger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 		E.Vel = E.Aim * E.Speed * 4.2f;
 		E.Lunge = 0.6f;
 		if (FMath::FRand() < Dt * 14.f) Puff(E.Pos - E.Aim * RadiusOf(E) + FVector(0, 0, 20), 1, 60.f, 40.f, FLinearColor(0.17f, 0.13f, 0.10f));
-		if (E.StateTime > 0.75f) { E.State = 3; E.StateTime = 0.f; }
+		if (E.StateTime > 0.75f)
+		{
+			E.State = 3;
+			E.StateTime = 0.f;
+		}
 	}
 	else // catch its breath
 	{
 		E.Vel = FVector::ZeroVector;
 		E.Charge = 0.f;
-		if (E.StateTime > 0.7f) { E.State = 0; E.Timer = D.AttackInterval; }
+		if (E.StateTime > 0.7f)
+		{
+			E.State = 0;
+			E.Timer = D.AttackInterval;
+		}
 	}
 }
 
@@ -283,7 +323,11 @@ void AScrapSwarm::ThinkBomber(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt,
 	if (E.State == 0)
 	{
 		E.Vel = ChaseSpeed(E, Dir, Dist);
-		if (Dist < D.PreferredRange * E.Scale) { E.State = 1; E.StateTime = 0.f; }
+		if (Dist < D.PreferredRange * E.Scale)
+		{
+			E.State = 1;
+			E.StateTime = 0.f;
+		}
 	}
 	else
 	{
@@ -311,11 +355,18 @@ void AScrapSwarm::ThinkHealer(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt,
 		bool bMutated = false;
 		for (FScrapEnemy& Friend : Enemies)
 		{
-			if (Friend.Uid == E.Uid || IsProp(Friend) || DefOf(Friend).Brain == EScrapBrain::Boss || FVector::Dist2D(Friend.Pos, E.Pos) > D.HealRadius * E.Scale) continue;
+			if (Friend.Uid == E.Uid || IsProp(Friend) || DefOf(Friend).Brain == EScrapBrain::Boss ||
+				FVector::Dist2D(Friend.Pos, E.Pos) > D.HealRadius * E.Scale)
+				continue;
 			Friend.HP = FMath::Min(Friend.MaxHP, Friend.HP + Friend.MaxHP * D.HealFraction * (IsBig(Friend) ? 0.2f : 1.f));
 			Friend.HealFlash = 1.f;
-			if (D.Trick == EScrapTrick::Haste && !IsBig(Friend)) { Friend.HasteTime = 2.2f; ++TricksDone; }
-			if (D.Trick == EScrapTrick::Mutate && !bMutated && !IsBig(Friend) && !Friend.bHalf && Friend.Scale < 1.1f && DefOf(Friend).Brain != EScrapBrain::Healer)
+			if (D.Trick == EScrapTrick::Haste && !IsBig(Friend))
+			{
+				Friend.HasteTime = 2.2f;
+				++TricksDone;
+			}
+			if (D.Trick == EScrapTrick::Mutate && !bMutated && !IsBig(Friend) && !Friend.bHalf && Friend.Scale < 1.1f &&
+				DefOf(Friend).Brain != EScrapBrain::Healer)
 			{
 				// One friend a time grows a size.
 				bMutated = true;
@@ -369,8 +420,18 @@ void AScrapSwarm::ThinkRunner(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt,
 void AScrapSwarm::ThinkCloaker(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist)
 {
 	E.Vel = ChaseSpeed(E, Dir, Dist) * (E.bHidden ? 0.9f : 1.35f);
-	if (Dist < D.PreferredRange || E.Flash > 0.f) { if (E.bHidden) { AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 0.8f, 1.6f); Puff(EnemyCenter(E), 3, 120.f, 40.f); } E.bHidden = false; E.Timer = 2.5f; }
-	else if (E.Timer <= 0.f) E.bHidden = true;
+	if (Dist < D.PreferredRange || E.Flash > 0.f)
+	{
+		if (E.bHidden)
+		{
+			AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 0.8f, 1.6f);
+			Puff(EnemyCenter(E), 3, 120.f, 40.f);
+		}
+		E.bHidden = false;
+		E.Timer = 2.5f;
+	}
+	else if (E.Timer <= 0.f)
+		E.bHidden = true;
 }
 
 /** Circles, and leaves slippery floor behind it. */
@@ -382,7 +443,8 @@ void AScrapSwarm::ThinkOiler(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, 
 		E.Lunge = 1.f;
 		const FVector At = E.Pos + Dir * FMath::Min(Dist * 0.6f, 420.f);
 		const EScrapPool Pool = MapPool();
-		AddPool(At, D.BlastRadius * E.Scale, Pool == EScrapPool::None ? EScrapPool::Oil : Pool, E.Damage * Game->GetMap().PoolDamage, E.Type, Pool == EScrapPool::None ? 7.f : 5.f);
+		AddPool(At, D.BlastRadius * E.Scale, Pool == EScrapPool::None ? EScrapPool::Oil : Pool, E.Damage * Game->GetMap().PoolDamage, E.Type,
+			Pool == EScrapPool::None ? 7.f : 5.f);
 		Puff(At + FVector(0, 0, 25), 3, 150.f, 45.f, FLinearColor(0.02f, 0.015f, 0.02f));
 		ShootAtPlayer(E, D.ShotSpeed, 6.f);
 	}
@@ -395,7 +457,12 @@ void AScrapSwarm::ThinkSniper(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt,
 	{
 		E.Vel = KeepAway(E, D.PreferredRange, Dir, Dist);
 		E.Charge = 0.f;
-		if (E.Timer <= 0.f && Dist < D.PreferredRange * 1.35f) { E.State = 1; E.StateTime = 0.f; AScrapAudio::PlayAt(this, "Beep", E.Pos, 1.4f, 0.7f); }
+		if (E.Timer <= 0.f && Dist < D.PreferredRange * 1.35f)
+		{
+			E.State = 1;
+			E.StateTime = 0.f;
+			AScrapAudio::PlayAt(this, "Beep", E.Pos, 1.4f, 0.7f);
+		}
 	}
 	else
 	{
@@ -433,18 +500,27 @@ void AScrapSwarm::ThinkSpawner(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 		E.Lunge = 1.f;
 		AScrapAudio::PlayAt(this, "Spawn", E.Pos, 1.5f, 0.7f);
 		const int32 Type = Game->Local("Skitter");
-		for (int32 i = 0; i < 3 && Type != INDEX_NONE; ++i) SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, Dir.Rotation().Yaw + 40.f * (i - 1), 0).Vector() * (RadiusOf(E) + 45.f));
+		for (int32 i = 0; i < 3 && Type != INDEX_NONE; ++i)
+			SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, Dir.Rotation().Yaw + 40.f * (i - 1), 0).Vector() * (RadiusOf(E) + 45.f));
 	}
 }
 
 /** Never stops, and bounces off the walls. */
 void AScrapSwarm::ThinkRoller(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist)
 {
-	if (E.State == 0) { E.State = 1; E.Aim = Dir; }
+	if (E.State == 0)
+	{
+		E.State = 1;
+		E.Aim = Dir;
+	}
 	if (BounceOffWalls(E, Dir, 0.55f, 0.2f))
 	{
 		E.Lunge = 0.5f;
-		if (D.Trick == EScrapTrick::Accelerate) { E.Speed = FMath::Min(E.Speed * 1.1f, D.Speed * 1.8f); ++TricksDone; }
+		if (D.Trick == EScrapTrick::Accelerate)
+		{
+			E.Speed = FMath::Min(E.Speed * 1.1f, D.Speed * 1.8f);
+			++TricksDone;
+		}
 		Burst(EnemyCenter(E), FLinearColor(1.f, 0.6f, 0.15f), 3, 300.f, 3.f);
 	}
 	E.Yaw = E.Aim.Rotation().Yaw;
@@ -454,8 +530,21 @@ void AScrapSwarm::ThinkRoller(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt,
 /** The named mini bosses of the harder difficulties. Each repeats one clear trick with a wind-up and a pause to hit back in. */
 void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist)
 {
-	enum { Hunt, Ready, Act, Rest };
-	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; E.BeepIn = 0.f; };
+	enum
+	{
+		Hunt,
+		Ready,
+		Act,
+		Rest
+	};
+	auto Go = [&E](int32 State)
+	{
+		E.State = State;
+		E.StateTime = 0.f;
+		E.Count = 0;
+		E.Charge = 0.f;
+		E.BeepIn = 0.f;
+	};
 	const FVector Walk = Dist > RadiusOf(E) * 0.9f ? Dir * E.Speed : FVector::ZeroVector;
 	const bool bHurt = E.HP < E.MaxHP * 0.5f;
 	E.Vel = FVector::ZeroVector;
@@ -466,7 +555,11 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		if (E.State == Hunt)
 		{
 			E.Vel = Walk;
-			if (E.Timer <= 0.f && Dist < 1300.f) { Go(Ready); AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 1.4f, 0.7f); }
+			if (E.Timer <= 0.f && Dist < 1300.f)
+			{
+				Go(Ready);
+				AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 1.4f, 0.7f);
+			}
 		}
 		else if (E.State == Ready)
 		{
@@ -478,13 +571,21 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 			E.Charge = 1.f;
 			E.Vel = Walk * 0.3f;
 			if (Dist > RadiusOf(E) + 60.f && Dist < 1600.f) Player->Drag(-Dir * D.ShotSpeed * Dt);
-			if (E.StateTime > 2.2f) { Go(Rest); AddBlast(E.Pos, D.BlastRadius, E.Damage * 1.3f, 0.75f, true); }
+			if (E.StateTime > 2.2f)
+			{
+				Go(Rest);
+				AddBlast(E.Pos, D.BlastRadius, E.Damage * 1.3f, 0.75f, true);
+			}
 		}
 		else
 		{
 			E.Charge = FMath::Max(0.f, 1.f - E.StateTime);
 			if (E.StateTime > 0.75f && E.Count++ == 0) E.Lunge = 1.f;
-			if (E.StateTime > 1.7f) { Go(Hunt); E.Timer = D.AttackInterval * (bHurt ? 0.6f : 1.f); }
+			if (E.StateTime > 1.7f)
+			{
+				Go(Hunt);
+				E.Timer = D.AttackInterval * (bHurt ? 0.6f : 1.f);
+			}
 		}
 		break;
 
@@ -492,19 +593,33 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		if (E.State == Hunt)
 		{
 			E.Vel = Walk;
-			if (E.Timer <= 0.f) { Go(Ready); AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 1.6f, 0.8f); }
+			if (E.Timer <= 0.f)
+			{
+				Go(Ready);
+				AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 1.6f, 0.8f);
+			}
 		}
 		else if (E.State == Ready)
 		{
 			E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
 			E.Aim = Dir;
-			if (E.StateTime > 0.9f) { Go(Act); E.Aim = Dir; }
+			if (E.StateTime > 0.9f)
+			{
+				Go(Act);
+				E.Aim = Dir;
+			}
 		}
 		else if (E.State == Act)
 		{
 			if (BounceOffWalls(E, Dir, 0.9f, 0.15f))
 			{
-				if (++E.Count > (bHurt ? 5 : 3)) { Go(Rest); E.Lunge = 1.f; Player->AddShake(0.4f); break; }
+				if (++E.Count > (bHurt ? 5 : 3))
+				{
+					Go(Rest);
+					E.Lunge = 1.f;
+					Player->AddShake(0.4f);
+					break;
+				}
 				Burst(E.Pos + FVector(0, 0, 60), FLinearColor(1.f, 0.6f, 0.15f), 14, 600.f, 3.f);
 				AScrapAudio::PlayAt(this, "Slam", E.Pos, 0.8f, 1.4f);
 			}
@@ -513,11 +628,18 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 			if (FMath::FRand() < Dt * 20.f) Burst(E.Pos + FVector(0, 0, 10), FLinearColor(1.f, 0.6f, 0.15f), 1, 260.f, 3.f);
 			if (E.StateTime > 9.f) Go(Rest);
 		}
-		else if (E.StateTime > 2.f) { Go(Hunt); E.Timer = D.AttackInterval; }
+		else if (E.StateTime > 2.f)
+		{
+			Go(Hunt);
+			E.Timer = D.AttackInterval;
+		}
 		break;
 
 	case EScrapBrain::Siren: // hurries everyone up and calls for help
-		E.Vel = (Dist > D.PreferredRange ? Dir : Dist < D.PreferredRange * 0.6f ? -Dir * 0.8f : FVector(-Dir.Y, Dir.X, 0) * 0.5f) * E.Speed * (E.Charge > 0.f ? 0.2f : 1.f);
+		E.Vel = (Dist > D.PreferredRange				 ? Dir
+						: Dist < D.PreferredRange * 0.6f ? -Dir * 0.8f
+														 : FVector(-Dir.Y, Dir.X, 0) * 0.5f) *
+			E.Speed * (E.Charge > 0.f ? 0.2f : 1.f);
 		E.Charge = FMath::Clamp(1.f - E.Timer, 0.f, 1.f);
 		if (E.Timer > 0.f) break;
 		E.Timer = D.AttackInterval * (bHurt ? 0.7f : 1.f);
@@ -526,11 +648,14 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		if (E.Pattern++ % 2 == 0)
 		{
 			for (FScrapEnemy& Friend : Enemies)
-				if (Friend.Uid != E.Uid && !IsBig(Friend) && DefOf(Friend).Brain != EScrapBrain::Boss && FVector::Dist2D(Friend.Pos, E.Pos) < D.HealRadius) Friend.HasteTime = 4.f;
+				if (Friend.Uid != E.Uid && !IsBig(Friend) && DefOf(Friend).Brain != EScrapBrain::Boss &&
+					FVector::Dist2D(Friend.Pos, E.Pos) < D.HealRadius)
+					Friend.HasteTime = 4.f;
 			Shockwave(E.Pos, D.HealRadius, FLinearColor(1.f, 0.05f, 0.03f));
 			AScrapAudio::PlayAt(this, "BossRoar", E.Pos, 0.8f, 1.7f);
 			const int32 Type = Game->Local("Scuttler");
-			for (int32 i = 0; i < 4 && Type != INDEX_NONE; ++i) SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, 90.f * i, 0).Vector() * (RadiusOf(E) + 80.f));
+			for (int32 i = 0; i < 4 && Type != INDEX_NONE; ++i)
+				SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, 90.f * i, 0).Vector() * (RadiusOf(E) + 80.f));
 		}
 		else
 		{
@@ -579,17 +704,20 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 			if (E.StateTime > 0.18f * (E.Count + 1) && E.Count < (bHurt ? 7 : 5))
 			{
 				const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
-				const FVector Off = E.Count == 0 ? FVector::ZeroVector : FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * FMath::FRandRange(200.f, 520.f);
+				const FVector Off =
+					E.Count == 0 ? FVector::ZeroVector : FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * FMath::FRandRange(200.f, 520.f);
 				AddBlast(Player->GetActorLocation() + Off, D.BlastRadius, E.Damage * 0.9f, 1.25f, true, &From);
 				++E.Count;
 				E.Lunge = 0.6f;
 			}
-			if (E.StateTime > 2.2f) { Go(Hunt); E.Timer = D.AttackInterval; }
+			if (E.StateTime > 2.2f)
+			{
+				Go(Hunt);
+				E.Timer = D.AttackInterval;
+			}
 		}
 		break;
 
-	default:
-		E.Vel = Walk;
-		break;
+	default: E.Vel = Walk; break;
 	}
 }

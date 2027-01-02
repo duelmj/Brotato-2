@@ -82,7 +82,8 @@ void AScrapPlayer::LookStick(const FVector2D& Stick)
 {
 	if (!bFirstPerson || !Controller) return;
 	// Squared, so small pushes aim finely, and slower over a target so it is easier to stay on.
-	const float Scale = 235.f * UScrapSave::Get().StickSpeed * Stick.Size() * (bOnTarget ? 0.55f : 1.f) * GetWorld()->GetDeltaSeconds() / (GetGame() ? GetGame()->GetSteps() : 1); // looking does not speed up with the game
+	const float Scale = 235.f * UScrapSave::Get().StickSpeed * Stick.Size() * (bOnTarget ? 0.55f : 1.f) * GetWorld()->GetDeltaSeconds() /
+		(GetGame() ? GetGame()->GetSteps() : 1); // looking does not speed up with the game
 	// The engine turns this stick upside down on its way here (FSceneViewport::OnAnalogValueChanged), so turn it back: up looks up.
 	Turn(Stick.X * Scale, -Stick.Y * Scale * 0.7f);
 }
@@ -105,7 +106,8 @@ void AScrapPlayer::AddShake(float Amount)
 {
 	Shake = FMath::Min(1.3f, FMath::Max(Shake, Amount));
 	AScrapController* PC = Cast<AScrapController>(Controller);
-	if (PC && PC->IsUsingPad() && Amount > 0.25f && UScrapSave::Get().bCameraShake) PC->PlayDynamicForceFeedback(FMath::Min(1.f, Amount), 0.18f, true, true, true, true);
+	if (PC && PC->IsUsingPad() && Amount > 0.25f && UScrapSave::Get().bCameraShake)
+		PC->PlayDynamicForceFeedback(FMath::Min(1.f, Amount), 0.18f, true, true, true, true);
 }
 
 void AScrapPlayer::OnJumped_Implementation()
@@ -146,7 +148,8 @@ void AScrapPlayer::Tick(float Dt)
 	const FVector Vel = GetVelocity() * FVector(1, 1, 0);
 	const float Before = WalkCycle;
 	if (GetCharacterMovement()->IsMovingOnGround()) WalkCycle += Vel.Size() * Dt * 0.02f;
-	if (FMath::FloorToInt(WalkCycle / PI) != FMath::FloorToInt(Before / PI)) AScrapAudio::Play(this, FMath::FloorToInt(WalkCycle / PI) % 2 ? "Step1" : "Step2");
+	if (FMath::FloorToInt(WalkCycle / PI) != FMath::FloorToInt(Before / PI))
+		AScrapAudio::Play(this, FMath::FloorToInt(WalkCycle / PI) % 2 ? "Step1" : "Step2");
 	Stride = FMath::FInterpTo(Stride, FMath::Min(1.f, Vel.Size() / 400.f), Dt, 12.f);
 	Squash = FMath::FInterpTo(Squash, 0.f, Dt, 9.f);
 	Shake = FMath::Max(0.f, Shake - Dt * 2.2f);
@@ -165,9 +168,13 @@ void AScrapPlayer::Tick(float Dt)
 	Lowered = FMath::FInterpConstantTo(Lowered, Game->GetRun()->CanAttack() ? 0.f : 1.f, Dt, 9.f);
 	GetCharacterMovement()->JumpZVelocity = UScrapBalance::Get().JumpSpeed;
 
-	if (bMenu) {} // the menu poses the robot
-	else if (bFirstPerson) BodyYaw = GetControlRotation().Yaw;
-	else if (Vel.SizeSquared() > 900.f) BodyYaw = FMath::FixedTurn(BodyYaw, Vel.Rotation().Yaw, 720.f * Dt);
+	if (bMenu)
+	{
+	} // the menu poses the robot
+	else if (bFirstPerson)
+		BodyYaw = GetControlRotation().Yaw;
+	else if (Vel.SizeSquared() > 900.f)
+		BodyYaw = FMath::FixedTurn(BodyYaw, Vel.Rotation().Yaw, 720.f * Dt);
 
 	const int32 Steps = Game->GetSteps();
 	for (int32 i = 0; i < Steps; ++i) TickWeapons(Dt / Steps);
@@ -178,20 +185,25 @@ FTransform AScrapPlayer::WeaponTransform(int32 Index, bool bFirstPersonPose) con
 	if (bFirstPersonPose)
 	{
 		// Two in hand, the rest fanned along the bottom edge so they never cover the view.
-		static const FVector Slots[] = { {52, 17, -17}, {52, -17, -17}, {52, 31, -20}, {52, -31, -20}, {50, 44, -17}, {50, -44, -17},
-			{58, 24, -30}, {58, -24, -30}, {58, 38, -32}, {58, -38, -32}, {58, 52, -30}, {58, -52, -30} };
+		static const FVector Slots[] = { { 52, 17, -17 }, { 52, -17, -17 }, { 52, 31, -20 }, { 52, -31, -20 }, { 50, 44, -17 }, { 50, -44, -17 },
+			{ 58, 24, -30 }, { 58, -24, -30 }, { 58, 38, -32 }, { 58, -38, -32 }, { 58, 52, -30 }, { 58, -52, -30 } };
 		const FVector Slot = Slots[Index % UE_ARRAY_COUNT(Slots)];
 		const FVector Sway(0, FMath::Sin(WalkCycle) * 1.2f, FMath::Abs(FMath::Cos(WalkCycle)) * 1.4f);
 		// Bulky guns are held a little smaller and lower.
 		const UScrapRun* Run = GetGame() ? GetGame()->GetRun() : nullptr;
 		const FScrapWeaponDef* W = Run && Run->Weapons.IsValidIndex(Index) ? UScrapBalance::Get().FindWeapon(Run->Weapons[Index].Id) : nullptr;
-		const bool bBulky = W && (W->Shape == EScrapGunShape::Launcher || W->Shape == EScrapGunShape::Flame || W->Shape == EScrapGunShape::Welder || W->Shape == EScrapGunShape::Minigun || W->Shape == EScrapGunShape::Rocket || W->IsMelee());
-		return FTransform(FRotator(-22.f * Lowered, 0, 0), Slot + Sway - FVector(0, 0, (bBulky ? 3.f : 0.f) + 7.f * Lowered), FVector(bBulky ? 0.38f : 0.5f)) * FTransform(GetControlRotation(), GetEyeLocation());
+		const bool bBulky = W &&
+			(W->Shape == EScrapGunShape::Launcher || W->Shape == EScrapGunShape::Flame || W->Shape == EScrapGunShape::Welder ||
+				W->Shape == EScrapGunShape::Minigun || W->Shape == EScrapGunShape::Rocket || W->IsMelee());
+		return FTransform(FRotator(-22.f * Lowered, 0, 0), Slot + Sway - FVector(0, 0, (bBulky ? 3.f : 0.f) + 7.f * Lowered),
+				   FVector(bBulky ? 0.38f : 0.5f)) *
+			FTransform(GetControlRotation(), GetEyeLocation());
 	}
 	const AScrapGameMode* Game = GetGame();
 	const int32 Count = FMath::Max(1, Game && Game->GetRun() ? Game->GetRun()->Weapons.Num() : 1);
 	const float Angle = BodyYaw + (Count == 1 ? 50.f : 360.f * Index / Count + 50.f);
-	const FVector Pos = GetActorLocation() + FRotator(0, Angle, 0).Vector() * (Count > 6 ? 104.f : 78.f) + FVector(0, 0, 14.f + FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f + Index) * 4.f);
+	const FVector Pos = GetActorLocation() + FRotator(0, Angle, 0).Vector() * (Count > 6 ? 104.f : 78.f) +
+		FVector(0, 0, 14.f + FMath::Sin(GetWorld()->GetTimeSeconds() * 3.f + Index) * 4.f);
 	return FTransform(GunAims.IsValidIndex(Index) ? GunAims[Index] : FRotator(0, BodyYaw, 0), Pos);
 }
 
@@ -203,7 +215,11 @@ void AScrapPlayer::TickWeapons(float Dt)
 	AScrapSwarm* Swarm = Game->GetSwarm();
 	const UScrapBalance& B = UScrapBalance::Get();
 	const int32 Num = Run->Weapons.Num();
-	auto NextShotIn = [&](const FScrapWeaponDef& W) { return (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W.Cooldown) : W.Cooldown * Run->GetCooldownMultiplier()) * FMath::FRandRange(0.95f, 1.05f); };
+	auto NextShotIn = [&](const FScrapWeaponDef& W)
+	{
+		return (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W.Cooldown) : W.Cooldown * Run->GetCooldownMultiplier()) *
+			FMath::FRandRange(0.95f, 1.05f);
+	};
 	while (Cooldowns.Num() < Num) Cooldowns.Add(0.12f * Cooldowns.Num()); // staggered so guns do not fire as one
 	Cooldowns.SetNum(Num);
 	Recoils.SetNumZeroed(Num);
@@ -293,7 +309,11 @@ void AScrapPlayer::TickWeapons(float Dt)
 		{
 			const FVector From = WeaponTransform(i, false).GetLocation();
 			const FScrapEnemy* Target = Swarm->FindNearest(GetActorLocation(), W->Range * Run->GetRangeMultiplier(), PropNear);
-			if (!Target) { GunAims[i] = FMath::RInterpTo(GunAims[i], FRotator(0, BodyYaw, 0), Dt, 8.f); continue; }
+			if (!Target)
+			{
+				GunAims[i] = FMath::RInterpTo(GunAims[i], FRotator(0, BodyYaw, 0), Dt, 8.f);
+				continue;
+			}
 			// Lead the target so shots meet moving enemies.
 			const FVector Center = Swarm->EnemyCenter(*Target);
 			const FVector Aim = Center + Target->Vel * (FVector::Dist(From, Center) / W->ProjectileSpeed);
@@ -333,7 +353,8 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 		const FTransform Base(Facing, Feet);
 		const FVector Shape(1.f + Squash * 0.6f, 1.f + Squash * 0.6f, 1.f - Squash);
 		const FVector Back = Facing.UnrotateVector(Flinch);
-		const FTransform Upper(FRotator(Way.X * -8.f - Back.X * 17.f, 0, Way.Y * 8.f + Back.Y * 17.f + FMath::Sin(WalkCycle) * 3.f * Stride), FVector(Back.X * 13.f, Back.Y * 13.f, Bob), Shape);
+		const FTransform Upper(FRotator(Way.X * -8.f - Back.X * 17.f, 0, Way.Y * 8.f + Back.Y * 17.f + FMath::Sin(WalkCycle) * 3.f * Stride),
+			FVector(Back.X * 13.f, Back.Y * 13.f, Bob), Shape);
 		const bool bOwn = Run->GetCharacter().bOwnBody;
 		if (ModelsFor != Run->CharacterId)
 		{
@@ -347,7 +368,8 @@ void AScrapPlayer::DrawSelf(AScrapSwarm& Swarm)
 		{
 			const float Swing = FMath::Sin(WalkCycle) * Side * Stride;
 			const float Lift = FMath::Max(0.f, FMath::Cos(WalkCycle) * Side) * 9.f * Stride;
-			const FTransform Foot(FRotator(bAir ? -24.f : Swing * 16.f, bOwn ? Side * 14.f : 0.f, 0), FVector(bAir ? -8.f * Side : Swing * 17.f, Side * (bOwn ? 25.f : 14.f), 30.f + (bAir ? 4.f : Lift)));
+			const FTransform Foot(FRotator(bAir ? -24.f : Swing * 16.f, bOwn ? Side * 14.f : 0.f, 0),
+				FVector(bAir ? -8.f * Side : Swing * 17.f, Side * (bOwn ? 25.f : 14.f), 30.f + (bAir ? 4.f : Lift)));
 			Swarm.DrawModel(FootModel, Foot * Base, P);
 		}
 	}
@@ -376,7 +398,8 @@ void AScrapPlayer::CalcCamera(float DeltaTime, FMinimalViewInfo& Out)
 		// Close up, with the robot to the right of the buttons.
 		const float M = FMath::InterpEaseInOut(0.f, 1.f, MenuBlend, 2.f);
 		const float Around = MenuYaw + 4.f * FMath::Sin(Now * 0.23f);
-		const FVector Spot = FVector(GetActorLocation().X, GetActorLocation().Y, 104.f + 5.f * FMath::Sin(Now * 0.31f)) + FRotator(0, Around, 0).Vector() * 350.f;
+		const FVector Spot =
+			FVector(GetActorLocation().X, GetActorLocation().Y, 104.f + 5.f * FMath::Sin(Now * 0.31f)) + FRotator(0, Around, 0).Vector() * 350.f;
 		Out.Location = FMath::Lerp(Out.Location, Spot, M);
 		Out.Rotation = FQuat::Slerp(Out.Rotation.Quaternion(), FRotator(-1.f, Around + 180.f - 17.f, 0).Quaternion(), M).Rotator();
 		Out.FOV = FMath::Lerp(Out.FOV, 60.f, M);

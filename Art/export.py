@@ -1,4 +1,4 @@
-"""Run by Tools/Models.ps1:  blender -b --factory-startup -P Art/export.py -- <output folder> [name name ...]"""
+"""Run by Tools/Art.ps1:  blender -b --factory-startup -P Art/export.py -- <output folder> [name name ...]"""
 import os
 import sys
 import time

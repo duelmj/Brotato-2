@@ -33,22 +33,38 @@ void AScrapSwarm::PlanTurrets()
 
 	// Turrets from items come first, then one for each weapon that builds one.
 	TArray<FScrapSentry> Plan;
-	auto Add = [&Plan](EScrapSentry Kind, float Strength, int32 Weapon) { FScrapSentry& S = Plan.AddDefaulted_GetRef(); S.Kind = Kind; S.Strength = Strength; S.Weapon = Weapon; };
-	static const TPair<EScrapPerk, EScrapSentry> Kinds[] = { { EScrapPerk::Sentry, EScrapSentry::Gun }, { EScrapPerk::FireSentry, EScrapSentry::Fire }, { EScrapPerk::Medic, EScrapSentry::Medic }, { EScrapPerk::LaserSentry, EScrapSentry::Laser }, { EScrapPerk::RocketSentry, EScrapSentry::Rocket } };
-	for (const TPair<EScrapPerk, EScrapSentry>& K : Kinds) for (int32 i = FMath::RoundToInt(Run->GetPerk(K.Key)); i > 0; --i) Add(K.Value, 1.f, INDEX_NONE);
+	auto Add = [&Plan](EScrapSentry Kind, float Strength, int32 Weapon)
+	{
+		FScrapSentry& S = Plan.AddDefaulted_GetRef();
+		S.Kind = Kind;
+		S.Strength = Strength;
+		S.Weapon = Weapon;
+	};
+	static const TPair<EScrapPerk, EScrapSentry> Kinds[] = { { EScrapPerk::Sentry, EScrapSentry::Gun },
+		{ EScrapPerk::FireSentry, EScrapSentry::Fire }, { EScrapPerk::Medic, EScrapSentry::Medic }, { EScrapPerk::LaserSentry, EScrapSentry::Laser },
+		{ EScrapPerk::RocketSentry, EScrapSentry::Rocket } };
+	for (const TPair<EScrapPerk, EScrapSentry>& K : Kinds)
+		for (int32 i = FMath::RoundToInt(Run->GetPerk(K.Key)); i > 0; --i) Add(K.Value, 1.f, INDEX_NONE);
 	for (int32 i = 0; i < Run->Weapons.Num(); ++i)
-		if (const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id); W && W->Turret > 0.f) Add(UScrapRun::TurretOfTier(Run->Weapons[i].Tier), W->Turret * UScrapBalance::ForTier(B.WeaponTierDamage, Run->Weapons[i].Tier), i);
+		if (const FScrapWeaponDef* W = B.FindWeapon(Run->Weapons[i].Id); W && W->Turret > 0.f)
+			Add(UScrapRun::TurretOfTier(Run->Weapons[i].Tier), W->Turret * UScrapBalance::ForTier(B.WeaponTierDamage, Run->Weapons[i].Tier), i);
 	int32 Built = 0;
 	for (FScrapSentry& S : Sentries)
 	{
 		if (S.bServer) continue;
-		if (Plan.IsValidIndex(Built)) { S.Kind = Plan[Built].Kind; S.Strength = Plan[Built].Strength; S.Weapon = Plan[Built].Weapon; }
+		if (Plan.IsValidIndex(Built))
+		{
+			S.Kind = Plan[Built].Kind;
+			S.Strength = Plan[Built].Strength;
+			S.Weapon = Plan[Built].Weapon;
+		}
 		++Built;
 	}
 	for (int32 i = Built; i < Plan.Num(); ++i)
 	{
 		FScrapSentry S = Plan[i];
-		S.Pos = FRotator(0, 45.f + 137.5f * i, 0).Vector() * FMath::Min((430.f + 110.f * FMath::Min(i, 12)) * Run->GetCharacter().TurretSpread, Game->GetArenaHalf() - 120.f);
+		S.Pos = FRotator(0, 45.f + 137.5f * i, 0).Vector() *
+			FMath::Min((430.f + 110.f * FMath::Min(i, 12)) * Run->GetCharacter().TurretSpread, Game->GetArenaHalf() - 120.f);
 		S.Yaw = 45.f + 137.5f * i;
 		S.Wait = 0.2f * i;
 		Sentries.Add(S);
@@ -103,7 +119,11 @@ void AScrapSwarm::TickTurrets(float Dt)
 		Shot.Burn = Shot.Damage * T.Burn;
 		Shot.Explosion = T.Explosion;
 		Shot.PierceLeft = T.Pierce;
-		if (FMath::FRand() * 100.f < Lucky) { Shot.bCrit = true; Shot.Damage *= 2.f; }
+		if (FMath::FRand() * 100.f < Lucky)
+		{
+			Shot.bCrit = true;
+			Shot.Damage *= 2.f;
+		}
 		Shot.Knockback = 60.f;
 		Shot.Color = FLinearColor(0.3f, 0.9f, 1.f);
 		Shot.Weapon = S.Weapon;
@@ -114,10 +134,24 @@ void AScrapSwarm::TickTurrets(float Dt)
 			Shot.Shape = EScrapGunShape::Flame;
 			Shot.Color = FireColor;
 		}
-		if (bLaser) { Shot.Shape = EScrapGunShape::Laser; Shot.Color = FLinearColor(1.f, 0.1f, 0.35f); }
-		if (bRocket) { Shot.Shape = EScrapGunShape::Rocket; Shot.Color = FLinearColor(1.f, 0.7f, 0.1f); Shot.Homing = 1.5f; }
+		if (bLaser)
+		{
+			Shot.Shape = EScrapGunShape::Laser;
+			Shot.Color = FLinearColor(1.f, 0.1f, 0.35f);
+		}
+		if (bRocket)
+		{
+			Shot.Shape = EScrapGunShape::Rocket;
+			Shot.Color = FLinearColor(1.f, 0.7f, 0.1f);
+			Shot.Homing = 1.5f;
+		}
 		Shots.Add(Shot);
-		AScrapAudio::PlayAt(this, bFire ? "Fire_Flame" : bLaser ? "Fire_Sniper" : bRocket ? "Fire_Launcher" : "Fire_Smg", S.Pos, bFire ? 0.4f : 0.6f, bLaser ? 1.5f : 1.25f);
+		AScrapAudio::PlayAt(this,
+			bFire		  ? "Fire_Flame"
+				: bLaser  ? "Fire_Sniper"
+				: bRocket ? "Fire_Launcher"
+						  : "Fire_Smg",
+			S.Pos, bFire ? 0.4f : 0.6f, bLaser ? 1.5f : 1.25f);
 	}
 }
 
@@ -156,7 +190,9 @@ void AScrapSwarm::TickMines(float Dt)
 		FScrapMine& M = Mines[i];
 		M.Age += Dt;
 		if (M.Age < 0.7f) continue;
-		if (!Enemies.ContainsByPredicate([&](const FScrapEnemy& E) { return DefOf(E).Hover <= 0.f && FVector::Dist2D(E.Pos, M.Pos) < RadiusOf(E) + 60.f; })) continue;
+		if (!Enemies.ContainsByPredicate(
+				[&](const FScrapEnemy& E) { return DefOf(E).Hover <= 0.f && FVector::Dist2D(E.Pos, M.Pos) < RadiusOf(E) + 60.f; }))
+			continue;
 		TGuardValue<int32> Credit(Shooter, M.Weapon);
 		AddBlast(M.Pos, 210.f, Run->GetMineHit() * (FMath::FRand() * 100.f < Lucky ? 2.f : 1.f), 0.f, false);
 		Mines.RemoveAt(i);
@@ -185,11 +221,13 @@ void AScrapSwarm::TickFootprints()
 
 	// Hot feet. Jumping leaves a gap. The steps are spaced exactly, so the circles nearly touch at any frame rate.
 	constexpr float StepLength = 84.f;
-	if (const float Trail = Run->GetPerk(EScrapPerk::Trail); Trail > 0.f && FVector::Dist2D(LastStep, Me) > StepLength && Me.Z - Player->GetHalfHeight() < 25.f)
+	if (const float Trail = Run->GetPerk(EScrapPerk::Trail);
+		Trail > 0.f && FVector::Dist2D(LastStep, Me) > StepLength && Me.Z - Player->GetHalfHeight() < 25.f)
 	{
 		const FVector Way = (Me - LastStep) * FVector(1, 1, 0);
 		LastStep = Way.Size() < StepLength * 2.f ? LastStep + Way.GetSafeNormal() * StepLength : Me;
-		AddPool(LastStep, 31.f, EScrapPool::Fire, GadgetDamage(1.5f, 0.4f, EScrapStat::Fire) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
+		AddPool(LastStep, 31.f, EScrapPool::Fire,
+			GadgetDamage(1.5f, 0.4f, EScrapStat::Fire) * Trail * (1.f + Run->GetPerk(EScrapPerk::BurnPower) / 100.f), INDEX_NONE, 2.6f, true);
 		Puddles.Last().bStep = true;
 	}
 }
@@ -200,7 +238,8 @@ void AScrapSwarm::CountCrowd()
 	const UScrapRun* Run = Game->GetRun();
 	const FVector Me = Player->GetActorLocation();
 	int32 Close = 0;
-	if (Run->GetPerk(EScrapPerk::Crowd) > 0.f) for (const FScrapEnemy& E : Enemies) Close += !IsProp(E) && FVector::Dist2D(E.Pos, Me) < CrowdRadius + RadiusOf(E);
+	if (Run->GetPerk(EScrapPerk::Crowd) > 0.f)
+		for (const FScrapEnemy& E : Enemies) Close += !IsProp(E) && FVector::Dist2D(E.Pos, Me) < CrowdRadius + RadiusOf(E);
 	Game->GetRun()->Nearby = Close;
 }
 
@@ -214,11 +253,14 @@ void AScrapSwarm::TickGlow(float Dt)
 	{
 		GlowIn = 0.5f;
 		TArray<uint32> Lit;
-		for (const FScrapEnemy& E : Enemies) if (!IsProp(E) && FVector::Dist2D(E.Pos, Me) < GlowRadius + RadiusOf(E)) Lit.Add(E.Uid);
+		for (const FScrapEnemy& E : Enemies)
+			if (!IsProp(E) && FVector::Dist2D(E.Pos, Me) < GlowRadius + RadiusOf(E)) Lit.Add(E.Uid);
 		for (const uint32 Uid : Lit)
 		{
 			const int32 Index = FindByUid(Uid);
-			if (Index != INDEX_NONE) HurtEnemy(Index, GadgetDamage(1.4f, 0.45f, EScrapStat::Fire) * Glow, false, FVector::ZeroVector, FLinearColor(0.45f, 1.f, 0.1f), true);
+			if (Index != INDEX_NONE)
+				HurtEnemy(
+					Index, GadgetDamage(1.4f, 0.45f, EScrapStat::Fire) * Glow, false, FVector::ZeroVector, FLinearColor(0.45f, 1.f, 0.1f), true);
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}
 	}
@@ -285,11 +327,13 @@ void AScrapSwarm::TickChickens(float Dt)
 		C.Wait -= Dt;
 		C.Peck = FMath::Max(0.f, C.Peck - Dt * 5.f);
 		// The first one is the golden one. Bolts are worth nothing in endless, so nobody drops them there.
-		if (const int32 Gold = FMath::RoundToInt(Run->GetPerk(EScrapPerk::ChickenGold)); i == 0 && Gold > 0 && !Game->IsEndless() && (C.GoldIn -= Dt) <= 0.f)
+		if (const int32 Gold = FMath::RoundToInt(Run->GetPerk(EScrapPerk::ChickenGold));
+			i == 0 && Gold > 0 && !Game->IsEndless() && (C.GoldIn -= Dt) <= 0.f)
 		{
 			C.GoldIn += 1.f;
 			GoldBolts += Gold;
-			if (Drops.Num() >= MaxDrops) Drops[FMath::RandHelper(Drops.Num())].Value += Gold;
+			if (Drops.Num() >= MaxDrops)
+				Drops[FMath::RandHelper(Drops.Num())].Value += Gold;
 			else
 			{
 				FScrapDrop Drop;
@@ -308,18 +352,25 @@ void AScrapSwarm::TickChickens(float Dt)
 			const float Away = FVector::Dist2D(E.Pos, Me);
 			if (E.bHidden || Away > B.ChickenRange + RadiusOf(E)) continue;
 			float Score = (IsProp(E) ? 5000.f : 0.f) + FVector::Dist2D(E.Pos, C.Pos) + 0.35f * Away - (E.Uid == C.Target ? 120.f : 0.f);
-			for (int32 j = 0; j < Chickens.Num(); ++j) if (j != i && Chickens[j].Target == E.Uid) Score += 350.f; // spread out
-			if (Score < Best) { Best = Score; Target = &E; }
+			for (int32 j = 0; j < Chickens.Num(); ++j)
+				if (j != i && Chickens[j].Target == E.Uid) Score += 350.f; // spread out
+			if (Score < Best)
+			{
+				Best = Score;
+				Target = &E;
+			}
 		}
 		C.Target = Target ? Target->Uid : 0;
 		// Beside and behind you, so it does not stand in front of your eyes.
-		const FVector Home = Me + FRotator(0, Player->GetControlRotation().Yaw + (i % 2 ? -115.f : 115.f) + 14.f * (i / 2), 0).Vector() * (170.f + 45.f * (i / 2));
+		const FVector Home =
+			Me + FRotator(0, Player->GetControlRotation().Yaw + (i % 2 ? -115.f : 115.f) + 14.f * (i / 2), 0).Vector() * (170.f + 45.f * (i / 2));
 		const FVector To = ((Target ? Target->Pos : Home) - C.Pos) * FVector(1, 1, 0);
 		const float Reach = Target ? RadiusOf(*Target) + 48.f : 40.f, Dist = To.Size();
 		const FVector Want = Dist > Reach ? To / Dist * FMath::Min(B.ChickenRunSpeed * Quick, (Dist - Reach) * 9.f + 60.f) : FVector::ZeroVector;
 		C.Vel = FMath::Lerp(C.Vel, Want, FMath::Min(1.f, Dt * 11.f));
 		C.Pos += C.Vel * Dt;
-		if (const FVector Off = C.Pos - Me; Off.SizeSquared() < FMath::Square(125.f)) C.Pos += Off.GetSafeNormal2D() * 500.f * Dt; // and walks round you
+		if (const FVector Off = C.Pos - Me; Off.SizeSquared() < FMath::Square(125.f))
+			C.Pos += Off.GetSafeNormal2D() * 500.f * Dt; // and walks round you
 		C.Pos.X = FMath::Clamp(C.Pos.X, -Limit, Limit);
 		C.Pos.Y = FMath::Clamp(C.Pos.Y, -Limit, Limit);
 		C.Step += C.Vel.Size() * Dt * 0.055f;
@@ -339,7 +390,8 @@ void AScrapSwarm::TickChickens(float Dt)
 			const int32 Index = FindByUid(C.Target);
 			AScrapAudio::PlayAt(this, "Hit2", C.Pos, 0.7f, 1.7f);
 			Burst(EnemyCenter(Enemies[Index]), Feather, 2, 260.f, 1.f);
-			if (Run->GetPerk(EScrapPerk::ChickenFire) > 0.f) AddHitEffects(Enemies[Index], Bite * 0.6f * Run->GetPerk(EScrapPerk::ChickenFire), 0.f, Bite);
+			if (Run->GetPerk(EScrapPerk::ChickenFire) > 0.f)
+				AddHitEffects(Enemies[Index], Bite * 0.6f * Run->GetPerk(EScrapPerk::ChickenFire), 0.f, Bite);
 			HurtEnemy(Index, Bite, false, To.GetSafeNormal2D() * 220.f, Feather);
 			if (Game->GetPhase() != EScrapPhase::Combat) return;
 		}

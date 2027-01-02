@@ -56,16 +56,15 @@ void AScrapPilot::Tick(float Dt)
 	switch (Phase)
 	{
 	case EScrapPhase::Combat:
-	case EScrapPhase::RoundClear:
-		Fight(Dt);
-		break;
+	case EScrapPhase::RoundClear: Fight(Dt); break;
 
 	case EScrapPhase::LevelUp:
 	{
 		if (Quiet < 1.6f || Run->LevelChoices.IsEmpty()) break;
 		int32 Pick = 0;
 		auto Gain = [this, RoundsLeft](int32 i) { return WorthOfMod(*Run, Run->LevelChoices[i].Mod, RoundsLeft); };
-		for (int32 i = 1; i < Run->LevelChoices.Num(); ++i) if (Gain(i) > Gain(Pick)) Pick = i;
+		for (int32 i = 1; i < Run->LevelChoices.Num(); ++i)
+			if (Gain(i) > Gain(Pick)) Pick = i;
 		Quiet = 0.f;
 		Game->PickLevelUp(Pick);
 		break;
@@ -88,7 +87,11 @@ void AScrapPilot::Tick(float Dt)
 	case EScrapPhase::Shop:
 	{
 		if (Quiet < (bShopDone ? 1.6f : 0.9f)) break;
-		if (bShopDone) { Game->LeaveShop(); break; }
+		if (bShopDone)
+		{
+			Game->LeaveShop();
+			break;
+		}
 		FString Told;
 		bShopDone = !SpendWisely(*Run, 1, &Told);
 		Think(bShopDone ? FString(TEXT("The bot is done shopping.")) : TEXT("The bot ") + Told);
@@ -115,11 +118,16 @@ void AScrapPilot::Fight(float Dt)
 	{
 		// A little softer than the test bot, which is easier on the eyes.
 		const FRotator Aim = (Swarm->EnemyCenter(*Target) - Player->GetEyeLocation()).Rotation();
-		PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), FMath::RInterpConstantTo(PC->GetControlRotation(), Aim, Dt, 420.f), Dt, 16.f));
+		PC->SetControlRotation(
+			FMath::RInterpTo(PC->GetControlRotation(), FMath::RInterpConstantTo(PC->GetControlRotation(), Aim, Dt, 420.f), Dt, 16.f));
 	}
 	Player->SetFireHeld(bFirst && Target);
 
-	if ((ReactIn -= Dt) <= 0.f) { ReactIn = Has(Quick) ? 0.12f : 0.22f; Chosen = ChooseDirection(); }
+	if ((ReactIn -= Dt) <= 0.f)
+	{
+		ReactIn = Has(Quick) ? 0.12f : 0.22f;
+		Chosen = ChooseDirection();
+	}
 	Heading = FMath::VInterpTo(Heading, Chosen, Dt, Run->GetCharacter().bStandToAttack ? 40.f : 14.f);
 	const FVector Want = bFirst ? FRotator(0, -PC->GetControlRotation().Yaw, 0).RotateVector(Heading) : Heading;
 	if (Want.SizeSquared() > 0.02f) Player->Move(FVector2D(Want.Y, Want.X));

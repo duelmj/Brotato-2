@@ -20,8 +20,10 @@ UScrapSave& UScrapSave::Get()
 		// A crash or a power cut while saving can leave a broken file, so there is a copy from the last time the game was started.
 		const FString Copy = SlotName() + TEXT("Backup");
 		UScrapSave* Save = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
-		if (Save) UGameplayStatics::SaveGameToSlot(Save, Copy, 0);
-		else if (UGameplayStatics::DoesSaveGameExist(SlotName(), 0)) Save = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(Copy, 0));
+		if (Save)
+			UGameplayStatics::SaveGameToSlot(Save, Copy, 0);
+		else if (UGameplayStatics::DoesSaveGameExist(SlotName(), 0))
+			Save = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(Copy, 0));
 		if (!Save)
 		{
 			Save = NewObject<UScrapSave>();
@@ -41,7 +43,11 @@ UScrapSave& UScrapSave::Get()
 				for (const TPair<FName, int32>& W : R.Value.RoundBy) Save->Totals.FindOrAdd(FName(TEXT("As:") + W.Key.ToString())) += 1.0;
 			}
 		}
-		if (Save->Version < 3) { Save->Version = 3; Save->bStartFirstPerson = false; } // overhead became the normal view
+		if (Save->Version < 3)
+		{
+			Save->Version = 3;
+			Save->bStartFirstPerson = false;
+		} // overhead became the normal view
 		Save->AddToRoot();
 		Loaded = Save;
 	}
@@ -67,7 +73,10 @@ void UScrapSave::ResetSettings()
 }
 
 // Only the loaded save may be written, so tests can use throwaway ones.
-void UScrapSave::Store() { if (IsRooted()) UGameplayStatics::SaveGameToSlot(this, SlotName(), 0); }
+void UScrapSave::Store()
+{
+	if (IsRooted()) UGameplayStatics::SaveGameToSlot(this, SlotName(), 0);
+}
 
 FName UScrapSave::LevelKey(FName RunDifficulty, FName Map)
 {
@@ -77,7 +86,8 @@ FName UScrapSave::LevelKey(FName RunDifficulty, FName Map)
 
 FString UScrapSave::RecordKey(EScrapMode RunMode, FName RunDifficulty, bool bFirstPerson)
 {
-	return FString::Printf(TEXT("%s|%s|%s"), RunMode == EScrapMode::Rounds ? TEXT("Rounds") : TEXT("NeverEnding"), *RunDifficulty.ToString(), bFirstPerson ? TEXT("First") : TEXT("Overhead"));
+	return FString::Printf(TEXT("%s|%s|%s"), RunMode == EScrapMode::Rounds ? TEXT("Rounds") : TEXT("NeverEnding"), *RunDifficulty.ToString(),
+		bFirstPerson ? TEXT("First") : TEXT("Overhead"));
 }
 
 void UScrapSave::AddTally(const TMap<FName, double>& Tally)
@@ -93,7 +103,8 @@ void UScrapSave::AddTally(const TMap<FName, double>& Tally)
 int32 UScrapSave::CountKinds(const TCHAR* Prefix) const
 {
 	int32 Kinds = 0;
-	for (const TPair<FName, double>& T : Totals) if (T.Key.ToString().StartsWith(Prefix)) ++Kinds;
+	for (const TPair<FName, double>& T : Totals)
+		if (T.Key.ToString().StartsWith(Prefix)) ++Kinds;
 	return Kinds;
 }
 
@@ -102,7 +113,11 @@ FString UScrapSave::Favourite(const TCHAR* Prefix, double* OutCount) const
 	FString Name;
 	double Most = 0.0;
 	for (const TPair<FName, double>& T : Totals)
-		if (T.Value > Most && T.Key.ToString().StartsWith(Prefix)) { Most = T.Value; Name = T.Key.ToString().RightChop(FCString::Strlen(Prefix)); }
+		if (T.Value > Most && T.Key.ToString().StartsWith(Prefix))
+		{
+			Most = T.Value;
+			Name = T.Key.ToString().RightChop(FCString::Strlen(Prefix));
+		}
 	if (OutCount) *OutCount = Most;
 	return Name;
 }
@@ -145,12 +160,18 @@ double UScrapSave::Progress(FName Key) const
 	{
 		int32 Won = 0, Badges = 0;
 		TSet<FName> Who;
-		for (const FScrapMapDef& M : B.Maps) for (const FScrapLevelDef& L : B.DifficultyLevels)
-		{
-			const FScrapRecord R = GetRecord(EScrapMode::Rounds, LevelKey(L.Id, M.Id));
-			Won += R.Wins;
-			for (const TPair<FName, int32>& W : R.WinsBy) if (W.Value > 0) { ++Badges; Who.Add(W.Key); }
-		}
+		for (const FScrapMapDef& M : B.Maps)
+			for (const FScrapLevelDef& L : B.DifficultyLevels)
+			{
+				const FScrapRecord R = GetRecord(EScrapMode::Rounds, LevelKey(L.Id, M.Id));
+				Won += R.Wins;
+				for (const TPair<FName, int32>& W : R.WinsBy)
+					if (W.Value > 0)
+					{
+						++Badges;
+						Who.Add(W.Key);
+					}
+			}
 		return Name == TEXT("Wins") ? Won : Name == TEXT("Badges") ? Badges : Who.Num();
 	}
 	return GetTotal(Key);
@@ -159,7 +180,8 @@ double UScrapSave::Progress(FName Key) const
 int32 UScrapSave::NumCompleted() const
 {
 	int32 Done = 0;
-	for (const FScrapAchievementDef& A : UScrapBalance::Get().Achievements) if (IsCompleted(A.Id)) ++Done;
+	for (const FScrapAchievementDef& A : UScrapBalance::Get().Achievements)
+		if (IsCompleted(A.Id)) ++Done;
 	return Done;
 }
 
@@ -195,9 +217,17 @@ FScrapRecord UScrapSave::GetRecord(EScrapMode RunMode, FName RunDifficulty) cons
 	All.MostKills = FMath::Max(All.MostKills, O.MostKills);
 	All.HighestLevel = FMath::Max(All.HighestLevel, O.HighestLevel);
 	All.MostDamage = FMath::Max(All.MostDamage, O.MostDamage);
-	for (const TPair<FName, int32>& P : O.RoundBy) { int32& V = All.RoundBy.FindOrAdd(P.Key); V = FMath::Max(V, P.Value); }
+	for (const TPair<FName, int32>& P : O.RoundBy)
+	{
+		int32& V = All.RoundBy.FindOrAdd(P.Key);
+		V = FMath::Max(V, P.Value);
+	}
 	for (const TPair<FName, int32>& P : O.WinsBy) All.WinsBy.FindOrAdd(P.Key) += P.Value;
-	for (const TPair<FName, float>& P : O.LongestBy) { float& V = All.LongestBy.FindOrAdd(P.Key); V = FMath::Max(V, P.Value); }
+	for (const TPair<FName, float>& P : O.LongestBy)
+	{
+		float& V = All.LongestBy.FindOrAdd(P.Key);
+		V = FMath::Max(V, P.Value);
+	}
 	if (RunMode == EScrapMode::Rounds && RunDifficulty == "Normal")
 	{
 		// Older saves only have these.
@@ -208,7 +238,12 @@ FScrapRecord UScrapSave::GetRecord(EScrapMode RunMode, FName RunDifficulty) cons
 			All.BestRound = FMath::Max(All.BestRound, P.Value);
 		}
 		int32 Sum = 0;
-		for (const TPair<FName, int32>& P : Wins) { int32& V = All.WinsBy.FindOrAdd(P.Key); V = FMath::Max(V, P.Value); Sum += P.Value; }
+		for (const TPair<FName, int32>& P : Wins)
+		{
+			int32& V = All.WinsBy.FindOrAdd(P.Key);
+			V = FMath::Max(V, P.Value);
+			Sum += P.Value;
+		}
 		All.Wins = FMath::Max(All.Wins, Sum);
 	}
 	All.Top.Append(O.Top);

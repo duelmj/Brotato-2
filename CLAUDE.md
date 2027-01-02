@@ -1,7 +1,7 @@
 # Rise of the Clankers: notes for Claude
 
 An arena survival roguelite in Unreal Engine 5.9 C++, inspired by Brotato's loop, with original names, characters, items and art.
-README.md describes the game and its controls. This file holds decisions, how to work here, and what is next.
+README.md describes the game and its controls. **ARCHITECTURE.md explains the code**: where everything is, how a fight and a menu work, how to add things and how to test. Read it before changing code, and keep it true when files or rules move. This file holds decisions, how to work here, and what is next.
 This repository is public: keep personal details out of it.
 
 ## What the owner is after
@@ -38,7 +38,7 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for 0.1 seconds rerolls (`HoldTime`; recycling and selling take 0.3; the button fills up in its own round shape; at a level up one press of Y rerolls; only the controller has to hold a button, as the mouse and R work at once, also for selling), B opens and closes the items list, the right stick or the mouse wheel scrolls the stats from anywhere, and View starts the next round. The items panel only shows pictures of the newest items and never scrolls. After buying there is a wait of a quarter of a second. Combining has no controller shortcut, only its buttons.
   - After buying with a controller, the selection goes to the closest card that can be bought, the right one when there is one on each side, and to Reroll when there is none.
   - Only the main direction of a stick counts, and lists scroll smoothly.
-  - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
+  - The code is in `Player/ScrapPad.cpp` and `UI/SScrapRootInput.cpp`.
 
 ## Next steps
 
@@ -57,7 +57,7 @@ These notes come before the general habits of any skill or plugin. For example, 
      - Then polish: look at every screen in the tour pictures for text, spacing and pictures that are off, and fix them.
      - Cleaning up must not change how the game plays: compare bot games with the same seeds before and after. Commit in small steps, build often, and run all checks at the end of this step. What is left goes on a list in `OVERNIGHT.md`.
      - Bot games may run meanwhile on a build that is already made, but not during a build.
-  3. **Balancing**, with the time that is left. The balance since 0.2.2 is untested and players got stronger, so look at levels 2 to 5 first. Level 1 stays as easy as it is.
+  3. **Balancing**: the lowest priority of all (owner, 01-02, later the same night). Clean-up, polish and long-term preparation come first and may take their time; 1.0 goes out with the balance as it is. **The balancing is version 1.1**, done at the end, after 1.0 is out: The balance since 0.2.2 is untested and players got stronger, so look at levels 2 to 5 first. Level 1 stays as easy as it is.
      - Read the owner's play logs. Balance from games of 0.2.2 and newer only: 0.1 and older only show what to look at again. Setups the owner was asked to play, overhead: Dukes with hand weapons (Scrapyard, level 2), Pip with guns only (Scrapyard, 2), Tinker with gadgets (Reactor Nine, 3), any clanker without a plan (Hellforge, 2), their best build on level 4. Play the same with the bots and compare.
      - Bot games over every clanker, level and map, overhead first. Give the bots variety: some shop by a fixed plan, some with a random taste, some take the second or third best, and things hardly ever bought are tried on purpose. Record the kind of shopper and compare like with like. Level targets are measured with the expert alone.
      - Same goals as in "Design decisions": variety and fun, not everything equal. Confirm with new seeds.
@@ -202,6 +202,8 @@ Reading the logs correctly:
 Run from the project folder in PowerShell with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
 
 - `Tools/Build.ps1` builds the game.
+- `Tools/Format.ps1` gives all code one layout. Run it before committing code.
+- `Tools/Installer.ps1` makes the setup file from the game in `Dist/Windows`.
 - `Tools/Test.ps1` runs all checks: tour, helltour, nuketour, play, top, screens, lose, boss, ten, endless, never, hell, nuke, watch, bites, rules, logic. `-Only "tour,logic"` runs some. `quick` is the tour up to the first shop, `screens` checks that all text fits, `ten` plays through round 10. The tours save screenshots in `Saved/Bot`; look at them after changing a screen.
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
@@ -225,8 +227,9 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - Close `Dist/Windows/Rise of the Clankers.exe` before swapping it. If the owner has it open, ask; do not stop it.
 - To check a packaged copy without a window appearing on the owner's screen, start it with `-RenderOffscreen`.
 - The owner's Bluetooth Xbox controller shows up in Windows without the XInput route, the only one Unreal reads, so `ScrapPad.cpp` reads it directly and steps aside when XInput has a controller.
-- Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it. It must measure its text once and keep that size, or menus shake. The `screens` check looks for anything that moves by itself.
+- Do not use the engine's `SScaleBox`: it sometimes draws nothing. `Fit` in `UI/ScrapWidgets.cpp` replaces it. It must measure its text once and keep that size, or menus shake. The `screens` check looks for anything that moves by itself.
 - The engine turns the right stick's up and down upside down before the game gets it, so `AScrapPlayer::LookStick` turns it back. The mouse is not affected.
+- After moving code around, play the same bot games before and after (`Playtest.py queue` with the same list and the same number of copies): every number has to be the same. Another number of copies, or saves left from an earlier batch, also change the games.
 - `BuildItems` is for the pause menu and the last screen. The shop has its own `BuildShopItems`.
 - A screen that is rebuilt inside `SScrapRoot::Tick` has no sizes for one frame, which shows as a flash. `Tick` measures it again at once, and the tour's `LookForFlash` checks it.
 - A click on an empty spot gives the focus to the game's viewport. `SScrapRoot::Tick` takes it back while a menu is open.

@@ -70,7 +70,12 @@ void AScrapController::ApplyKeys()
 {
 	if (!Mapping) return;
 	Mapping->UnmapAll();
-	auto Find = [this](const TCHAR* Name) { for (UInputAction* A : Actions) if (A->GetName() == Name) return A; return static_cast<UInputAction*>(nullptr); };
+	auto Find = [this](const TCHAR* Name)
+	{
+		for (UInputAction* A : Actions)
+			if (A->GetName() == Name) return A;
+		return static_cast<UInputAction*>(nullptr);
+	};
 	UInputAction* const MoveAction = Find(TEXT("Move"));
 	Mapping->MapKey(Find(TEXT("Look")), EKeys::Mouse2D);
 	Mapping->MapKey(MoveAction, EKeys::Gamepad_Left2D).Modifiers.Add(NewObject<UInputModifierDeadZone>(Mapping));
@@ -90,7 +95,10 @@ void AScrapController::ApplyKeys()
 		Direction("MoveDown", true, true);
 		Direction("MoveRight", false, false);
 		Direction("MoveLeft", false, true);
-		auto Button = [&](FName Id, const TCHAR* Action) { if (const FKey Key = ScrapKeys::Get(Id, Slot); Key.IsValid()) Mapping->MapKey(Find(Action), Key); };
+		auto Button = [&](FName Id, const TCHAR* Action)
+		{
+			if (const FKey Key = ScrapKeys::Get(Id, Slot); Key.IsValid()) Mapping->MapKey(Find(Action), Key);
+		};
 		Button("Fire", TEXT("Fire"));
 		Button("Jump", TEXT("Jump"));
 		Button("Special", TEXT("UseSpecial"));
@@ -98,7 +106,8 @@ void AScrapController::ApplyKeys()
 		Button("GameSpeed", TEXT("GameSpeed"));
 		Button("Pause", TEXT("Pause"));
 	}
-	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer())) S->RequestRebuildControlMappings();
+	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+		S->RequestRebuildControlMappings();
 }
 
 void AScrapController::BeginPlay()
@@ -164,9 +173,18 @@ bool AScrapController::CanAct() const
 
 bool AScrapController::CanPlay() const { return CanAct() && !GetWorld()->GetAuthGameMode<AScrapGameMode>()->IsWatching(); }
 
-void AScrapController::OnMove(const FInputActionValue& Value) { if (CanPlay()) GetScrapPlayer()->Move(Value.Get<FVector2D>()); }
-void AScrapController::OnLook(const FInputActionValue& Value) { if (CanPlay()) GetScrapPlayer()->Look(Value.Get<FVector2D>()); }
-void AScrapController::OnLookStick(const FInputActionValue& Value) { if (CanPlay()) GetScrapPlayer()->LookStick(Value.Get<FVector2D>()); }
+void AScrapController::OnMove(const FInputActionValue& Value)
+{
+	if (CanPlay()) GetScrapPlayer()->Move(Value.Get<FVector2D>());
+}
+void AScrapController::OnLook(const FInputActionValue& Value)
+{
+	if (CanPlay()) GetScrapPlayer()->Look(Value.Get<FVector2D>());
+}
+void AScrapController::OnLookStick(const FInputActionValue& Value)
+{
+	if (CanPlay()) GetScrapPlayer()->LookStick(Value.Get<FVector2D>());
+}
 
 void AScrapController::OnToggleAutoFire()
 {
@@ -181,7 +199,9 @@ bool AScrapController::InputKey(const FInputKeyEventArgs& Params)
 {
 	// A resting stick still sends tiny movements.
 	if (!Params.Key.IsAnalog() || FMath::Abs(Params.AmountDepressed) > 0.35f) SetUsingPad(Params.Key.IsGamepadKey());
-	if (AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>(); Game && Game->IsWatching() && CanAct() && Params.Event == IE_Pressed && (Params.Key == EKeys::F || Params.Key == EKeys::Gamepad_FaceButton_Top)) Game->CycleWatchSpeed();
+	if (AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>(); Game && Game->IsWatching() && CanAct() && Params.Event == IE_Pressed &&
+		(Params.Key == EKeys::F || Params.Key == EKeys::Gamepad_FaceButton_Top))
+		Game->CycleWatchSpeed();
 	return Super::InputKey(Params);
 }
 
@@ -192,11 +212,26 @@ void AScrapController::SetUsingPad(bool bPad)
 	if (Root && !CanAct()) Root->Rebuild(); // button hints change
 }
 
-void AScrapController::OnFire(const FInputActionValue& Value) { if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanPlay() && Value.Get<bool>()); }
-void AScrapController::OnJumpPressed() { if (CanPlay()) GetScrapPlayer()->Jump(); }
-void AScrapController::OnUseSpecial() { if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->UseSpecial(); }
-void AScrapController::OnGameSpeed() { if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->CycleWatchSpeed(); }
-void AScrapController::OnPausePressed() { if (CanAct()) SetPauseMenu(true); }
+void AScrapController::OnFire(const FInputActionValue& Value)
+{
+	if (AScrapPlayer* P = GetScrapPlayer()) P->SetFireHeld(CanPlay() && Value.Get<bool>());
+}
+void AScrapController::OnJumpPressed()
+{
+	if (CanPlay()) GetScrapPlayer()->Jump();
+}
+void AScrapController::OnUseSpecial()
+{
+	if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->UseSpecial();
+}
+void AScrapController::OnGameSpeed()
+{
+	if (CanPlay()) GetWorld()->GetAuthGameMode<AScrapGameMode>()->CycleWatchSpeed();
+}
+void AScrapController::OnPausePressed()
+{
+	if (CanAct()) SetPauseMenu(true);
+}
 
 void AScrapController::SetPauseMenu(bool bOpen)
 {
@@ -216,7 +251,8 @@ void AScrapController::OnPhaseChanged()
 	bPauseMenu = false;
 	// Picking a level up stops the world, which matters when it happens in the middle of a fight.
 	const AScrapGameMode* Game = GetWorld()->GetAuthGameMode<AScrapGameMode>();
-	const bool bStop = Game && (Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot || Game->GetPhase() == EScrapPhase::Special);
+	const bool bStop =
+		Game && (Game->GetPhase() == EScrapPhase::LevelUp || Game->GetPhase() == EScrapPhase::Loot || Game->GetPhase() == EScrapPhase::Special);
 	if (IsPaused() != bStop) SetPause(bStop);
 	UpdateInputMode();
 	if (Root) Root->Rebuild();
@@ -241,7 +277,4 @@ void AScrapController::UpdateInputMode()
 	}
 }
 
-void AScrapController::QuitGame()
-{
-	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-}
+void AScrapController::QuitGame() { UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); }

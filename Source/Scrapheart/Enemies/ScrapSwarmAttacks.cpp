@@ -20,11 +20,21 @@ void AScrapSwarm::AddHostileShot(const FVector& Pos, const FVector& Vel, float D
 	{
 		const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[Acting];
 		const bool bBoss = D.Brain == EScrapBrain::Boss;
-		if (D.Trick == EScrapTrick::Homing) { S.Homing = bBoss ? 22.f : 62.f; S.Vel *= bBoss ? 1.f : 0.85f; ++TricksDone; }
-		if (D.Trick == EScrapTrick::Ricochet) { S.Bounces = bBoss ? 1 : 2; ++TricksDone; }
+		if (D.Trick == EScrapTrick::Homing)
+		{
+			S.Homing = bBoss ? 22.f : 62.f;
+			S.Vel *= bBoss ? 1.f : 0.85f;
+			++TricksDone;
+		}
+		if (D.Trick == EScrapTrick::Ricochet)
+		{
+			S.Bounces = bBoss ? 1 : 2;
+			++TricksDone;
+		}
 	}
 	HostileShots.Add(S);
-	if (Acting != INDEX_NONE && UScrapBalance::Get().Enemies[Acting].Brain != EScrapBrain::Boss) Burst(Pos, FLinearColor(1.f, 0.25f, 0.35f), 2, 170.f, 2.f);
+	if (Acting != INDEX_NONE && UScrapBalance::Get().Enemies[Acting].Brain != EScrapBrain::Boss)
+		Burst(Pos, FLinearColor(1.f, 0.25f, 0.35f), 2, 170.f, 2.f);
 	AScrapAudio::PlayAt(this, "EnemyShoot", Pos);
 }
 
@@ -50,7 +60,11 @@ FScrapBlast* AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damag
 	{
 		// The big ones throw so many that only some may stay.
 		const FScrapEnemyDef& D = UScrapBalance::Get().Enemies[Acting];
-		if ((D.Brain != EScrapBrain::Boss && !D.bMiniBoss) || FMath::FRand() < 0.35f) { B.Pool = MapPool(); ++TricksDone; }
+		if ((D.Brain != EScrapBrain::Boss && !D.bMiniBoss) || FMath::FRand() < 0.35f)
+		{
+			B.Pool = MapPool();
+			++TricksDone;
+		}
 	}
 	if (LobbedFrom)
 	{
@@ -101,7 +115,8 @@ float AScrapSwarm::BiteWindup(const FScrapEnemy& E) const
 bool AScrapSwarm::HurtsOnTouch(const FScrapEnemy& E) const
 {
 	const FScrapEnemyDef& D = DefOf(E);
-	return D.Brain == EScrapBrain::Boss || D.bMiniBoss || D.Brain == EScrapBrain::Roller || (D.Brain == EScrapBrain::Charger && E.State == 2) || (D.Trick == EScrapTrick::Pounce && E.State == 2);
+	return D.Brain == EScrapBrain::Boss || D.bMiniBoss || D.Brain == EScrapBrain::Roller || (D.Brain == EScrapBrain::Charger && E.State == 2) ||
+		(D.Trick == EScrapTrick::Pounce && E.State == 2);
 }
 
 bool AScrapSwarm::CanBite(const FScrapEnemy& E) const
@@ -146,7 +161,8 @@ void AScrapSwarm::TickBite(FScrapEnemy& E, float Dt)
 	{
 		E.Rear = FMath::Min(1.f, E.BiteTime / Windup);
 		// Follows you at first, then commits.
-		if (E.BiteTime < Windup * 0.65f) E.Aim = (To + Player->GetVelocity() * FVector(1, 1, 0) * (Windup - E.BiteTime + LungeSeconds * 0.5f)).GetSafeNormal2D();
+		if (E.BiteTime < Windup * 0.65f)
+			E.Aim = (To + Player->GetVelocity() * FVector(1, 1, 0) * (Windup - E.BiteTime + LungeSeconds * 0.5f)).GetSafeNormal2D();
 		if (E.Aim.IsNearlyZero()) E.Aim = Dir;
 		E.Yaw = FMath::FixedTurn(E.Yaw, E.Aim.Rotation().Yaw, 720.f * Dt);
 		E.Vel = Dist > Reach + 4.f ? Dir * E.Speed * 0.35f : FVector::ZeroVector;

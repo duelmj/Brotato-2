@@ -147,7 +147,14 @@ protected:
 
 	// ---- Going through the menus (ScrapBotTour.cpp)
 	void TickMenus();
+	void StartFromMenu();
+	void TourMenus();
+	void TourRecords();
 	void TickTourShop();
+	void TourShopCards(int32 At);
+	void TourShopPad(int32 At);
+	void TourShopLists(int32 At);
+	void TourShopLeave(int32 At);
 	void TickPlainShop();
 	void TickLevelUp();
 	void TickLoot();

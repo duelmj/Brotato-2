@@ -69,11 +69,19 @@ void AScrapSwarm::TickEffects(float Dt)
 	{
 		FScrapDebris& D = Debris[i];
 		D.Life -= Dt;
-		if (D.Life <= 0.f) { Debris.RemoveAtSwap(i); continue; }
+		if (D.Life <= 0.f)
+		{
+			Debris.RemoveAtSwap(i);
+			continue;
+		}
 		D.Vel.Z -= 1500.f * Dt;
 		D.Pos += D.Vel * Dt;
 		D.Rot += D.Spin * Dt;
-		if (D.Pos.Z < D.Size * 0.5f) { D.Pos.Z = D.Size * 0.5f; D.Vel *= FVector(0.6f, 0.6f, -0.4f); }
+		if (D.Pos.Z < D.Size * 0.5f)
+		{
+			D.Pos.Z = D.Size * 0.5f;
+			D.Vel *= FVector(0.6f, 0.6f, -0.4f);
+		}
 	}
 	for (int32 i = Pops.Num() - 1; i >= 0; --i)
 	{
@@ -84,16 +92,27 @@ void AScrapSwarm::TickEffects(float Dt)
 	for (int32 i = Puffs.Num() - 1; i >= 0; --i)
 	{
 		FScrapPuff& P = Puffs[i];
-		if ((P.Age += Dt) >= P.Life) { Puffs.RemoveAtSwap(i); continue; }
+		if ((P.Age += Dt) >= P.Life)
+		{
+			Puffs.RemoveAtSwap(i);
+			continue;
+		}
 		P.Vel *= FMath::Exp(-2.5f * Dt);
 		P.Pos += P.Vel * Dt;
 	}
 	BoltStreakTime -= Dt;
-	for (int32 i = Slashes.Num() - 1; i >= 0; --i) if ((Slashes[i].Age += Dt) > 0.2f) Slashes.RemoveAtSwap(i);
-	for (int32 i = Puddles.Num() - 1; i >= 0; --i) if ((Puddles[i].Age += Dt) > Puddles[i].Seconds) Puddles.RemoveAt(i);
-	for (int32 i = Mushrooms.Num() - 1; i >= 0; --i) if ((Mushrooms[i].Age += Dt) > 3.2f) Mushrooms.RemoveAt(i);
-	for (int32 i = Waves.Num() - 1; i >= 0; --i) if ((Waves[i].Age += Dt) > 0.35f) Waves.RemoveAtSwap(i);
-	for (int32 i = Scorches.Num() - 1; i >= 0; --i) if ((Scorches[i].Age += Dt) > ScorchSeconds) Scorches.RemoveAt(i);
-	for (int32 i = Flashes.Num() - 1; i >= 0; --i) if ((Flashes[i].Age += Dt) > 0.28f) Flashes.RemoveAtSwap(i);
-	for (int32 i = Beams.Num() - 1; i >= 0; --i) if ((Beams[i].Age += Dt) > 0.12f) Beams.RemoveAtSwap(i);
+	for (int32 i = Slashes.Num() - 1; i >= 0; --i)
+		if ((Slashes[i].Age += Dt) > 0.2f) Slashes.RemoveAtSwap(i);
+	for (int32 i = Puddles.Num() - 1; i >= 0; --i)
+		if ((Puddles[i].Age += Dt) > Puddles[i].Seconds) Puddles.RemoveAt(i);
+	for (int32 i = Mushrooms.Num() - 1; i >= 0; --i)
+		if ((Mushrooms[i].Age += Dt) > 3.2f) Mushrooms.RemoveAt(i);
+	for (int32 i = Waves.Num() - 1; i >= 0; --i)
+		if ((Waves[i].Age += Dt) > 0.35f) Waves.RemoveAtSwap(i);
+	for (int32 i = Scorches.Num() - 1; i >= 0; --i)
+		if ((Scorches[i].Age += Dt) > ScorchSeconds) Scorches.RemoveAt(i);
+	for (int32 i = Flashes.Num() - 1; i >= 0; --i)
+		if ((Flashes[i].Age += Dt) > 0.28f) Flashes.RemoveAtSwap(i);
+	for (int32 i = Beams.Num() - 1; i >= 0; --i)
+		if ((Beams[i].Age += Dt) > 0.12f) Beams.RemoveAtSwap(i);
 }
