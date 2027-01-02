@@ -971,6 +971,17 @@ bool UScrapRun::SellWeapon(int32 WeaponIndex)
 
 float UScrapRun::GetMaxDodge() const { return GetCharacter().MaxDodge > 0.f ? GetCharacter().MaxDodge : UScrapBalance::Get().MaxDodge; }
 
+bool UScrapRun::GetGoal(EScrapStat Stat, int32 Round, float& Low, float& High) const
+{
+	const FScrapStatGoal* G = UScrapBalance::Get().StatGoals.FindByPredicate([Stat](const FScrapStatGoal& X) { return X.Stat == Stat; });
+	if (!G || !G->Low.IsValidIndex(Round - 1) || !G->High.IsValidIndex(Round - 1) || IsWasted(Stat)) return false;
+	Low = G->Low[Round - 1];
+	High = G->High[Round - 1];
+	// Nobody can have more than the cap.
+	if (const TOptional<float> Cap = GetStatCap(Stat)) { Low = FMath::Min(Low, *Cap); High = FMath::Min(High, *Cap); }
+	return true;
+}
+
 TOptional<float> UScrapRun::GetStatCap(EScrapStat Stat) const
 {
 	const UScrapBalance& B = UScrapBalance::Get();
@@ -1083,14 +1094,15 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 	if (!Item.ForMods.IsEmpty())
 	{
 		const FScrapSetDef* Set = UScrapBalance::Get().FindSet(Item.ForEach);
-		Add(DescribeMods(Item.ForMods) + (Set ? FString::Printf(TEXT("\nfor each weapon with\nthe %s badge"), *Set->DisplayName) : Item.ForEach == "Melee" ? FString(TEXT("\nfor each melee weapon\nyou hold")) : FString(TEXT("\nfor each ranged weapon\nyou hold"))));
+		// What it counts comes first, so it is clear that every line under it is for each one.
+		Add((Set ? FString::Printf(TEXT("For each weapon with\nthe %s badge:\n"), *Set->DisplayName) : Item.ForEach == "Melee" ? FString(TEXT("For each melee weapon\nyou hold:\n")) : FString(TEXT("For each ranged weapon\nyou hold:\n"))) + DescribeMods(Item.ForMods));
 	}
 	if (!Item.FromMods.IsEmpty())
 	{
 		const FString Name = StatName(Item.FromStat);
 		FString Most;
 		if (Item.FromMost > 0) for (const FScrapStatMod& M : Item.FromMods) Most += FString::Printf(TEXT("%s%+g"), Most.IsEmpty() ? TEXT("") : TEXT(" and "), M.Amount * Item.FromMost);
-		Add(DescribeMods(Item.FromMods) + FString::Printf(TEXT("\nfor every %d%s%s%s"), FMath::RoundToInt(Item.FromPer), Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name, Most.IsEmpty() ? TEXT("") : *(TEXT("\n(at most ") + Most + TEXT(")"))));
+		Add(FString::Printf(TEXT("For every %d%s%s:\n"), FMath::RoundToInt(Item.FromPer), Name.StartsWith(TEXT("%")) ? TEXT("") : TEXT(" "), *Name) + DescribeMods(Item.FromMods) + (Most.IsEmpty() ? TEXT("") : TEXT("\n(Max ") + Most + TEXT(")")));
 	}
 	const int32 N = FMath::RoundToInt(Item.PerkAmount);
 	FString Perk;
@@ -1098,7 +1110,7 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 	{
 	case EScrapPerk::Bandits: Perk = FString::Printf(TEXT("Bolt Bandits visit\n%d%% more often"), N); break;
 	case EScrapPerk::StartHurt: Perk = TEXT("You start the next\nround with 1 HP"); break;
-	case EScrapPerk::Interest: Perk = FString::Printf(TEXT("Pays %d%% of your bolts\nafter each round (max %d)"), N, UScrapBalance::Get().InterestMax); break;
+	case EScrapPerk::Interest: Perk = FString::Printf(TEXT("Pays %d%% of your bolts\nafter each round (Max %d)"), N, UScrapBalance::Get().InterestMax); break;
 	case EScrapPerk::DataCenters: Perk = FString::Printf(TEXT("+%d%% Data centers"), N); break;
 	case EScrapPerk::Unplug: Perk = TEXT("Data centers break\nin one hit"); break;
 	case EScrapPerk::ServerTurret: Perk = TEXT("Data centers you break\nbecome turrets until\nthe round ends"); break;
@@ -1137,14 +1149,14 @@ FString UScrapRun::DescribeItem(const FScrapItemDef& Item, float RegenScale)
 	case EScrapPerk::KitPower: Perk = FString::Printf(TEXT("Repair kits heal\n%d%% more"), N); break;
 	case EScrapPerk::Execute: Perk = FString::Printf(TEXT("Hits finish off normal\nenemies below %d%% health"), N); break;
 	case EScrapPerk::BoltZap: Perk = FString::Printf(TEXT("Picking up a bolt has a %d%%\nchance to zap an enemy"), N); break;
-	case EScrapPerk::Hoard: Perk = FString::Printf(TEXT("+1%% Damage for every 10\nbolts you hold (max %d%%)"), N); break;
+	case EScrapPerk::Hoard: Perk = FString::Printf(TEXT("+1%% Damage for every 10\nbolts you hold (Max %d%%)"), N); break;
 	case EScrapPerk::Loner: Perk = FString::Printf(TEXT("+%d%% Damage for every\nempty weapon slot"), N); break;
 	case EScrapPerk::Momentum: Perk = FString::Printf(TEXT("+%d%% Damage while\nmoving"), N); break;
 	case EScrapPerk::FirstBlood: Perk = FString::Printf(TEXT("+%d%% damage to enemies\nat full health, except bosses"), N); break;
 	case EScrapPerk::SlowHit: Perk = FString::Printf(TEXT("Hits have a %d%% chance\nto slow"), N); break;
 	case EScrapPerk::DoubleBolt: Perk = FString::Printf(TEXT("%d%% chance that a bolt\ncounts twice"), N); break;
 	case EScrapPerk::CritBlast: Perk = FString::Printf(TEXT("Critical hits have a %d%%\nchance to explode"), N); break;
-	case EScrapPerk::RerollPower: Perk = FString::Printf(TEXT("Each paid reroll: +%d%% Damage\nnext round (max 60%%)"), N); break;
+	case EScrapPerk::RerollPower: Perk = FString::Printf(TEXT("Each paid reroll: +%d%% Damage\nnext round (Max 60%%)"), N); break;
 	case EScrapPerk::Airstrike: Perk = FString::Printf(TEXT("Shells an enemy\nevery %.0f seconds"), UScrapBalance::Get().AirstrikeSeconds / FMath::Max(1, N)); break;
 	case EScrapPerk::HazardProof: Perk = FString::Printf(TEXT("%d%% less damage from traps\nand burning or toxic ground"), N); break;
 	case EScrapPerk::BurnPower: Perk = FString::Printf(TEXT("Your fires burn\n%d%% hotter"), N); break;

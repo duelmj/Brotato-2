@@ -54,8 +54,9 @@ def result(run):
 
 
 def version(run):
-    """Logs name their version from 0.2 on. The copy called 0.1 was put in place on 2026-12-31 at 6:03."""
+    """Logs name their version from 0.2 on. The copy called 0.1 was put in place on 2026-12-31 at 6:03. 0.2.1 was first called 0.21."""
     s = run["start"]
+    if s.get("version") == "0.21": return "0.2.1"
     return s.get("version") or ("0.1" if s["date"] >= "2026-12-31 06:03" else "older")
 
 

@@ -1180,17 +1180,17 @@ def TheBigRedButton(m):
 
 
 @picture
-def OffSwitch(m):  # a big lever on a wall plate, pulled down, with the light out
+def OffSwitch(m):  # a big lever on a wall plate, pushed up, with a green light on
     m.box((0, 0, 0), (6, 40, 56), SIL, bevel=3)
     for s in SIDES:
         for t in SIDES:
             m.cyl((3.6, s * 15, t * 23), 2.2, 2, INK, "x", seg=10)
     m.box((4, 0, -2), (4, 14, 30), INK, bevel=1.5)
-    m.push((7, 0, -2), (0, 34, 0))
+    m.push((7, 0, -2), (0, -34, 0))
     m.box((6, 0, 0), (16, 7, 7), GRY, bevel=1.5)
     m.ball((17, 0, 0), 7.5, RD)
     m.pop()
-    m.ball((4, 0, 21), 5, C(.25, .03, .03))
+    m.ball((4, 0, 21), 5, C(.1, .9, .2, glow=.8))
 
 
 @picture

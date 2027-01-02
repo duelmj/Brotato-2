@@ -45,10 +45,24 @@ void AScrapBot::TickRules()
 		if (At(4.5f)) { Check(Swarm->GetSentries().Num() == 1 && Swarm->GetSentries()[0].Strength > RuleNumber * 1.3f, TEXT("a better weapon builds a stronger turret")); Next(); }
 		break;
 	case 1: // the repair turret
+		// With -ScrapBotPictures: its ring and lamp, with Wet Cement, a fire, a blast mark and a shockwave under them.
+		if (bPictures)
+		{
+			if (At(0.01f)) { Stage(); Give(TEXT("NurseBolts")); Give(TEXT("WetCement")); Run->HP = 100.f; }
+			const FVector Near = Swarm->GetSentries().Num() ? Swarm->GetSentries()[0].Pos : FVector::ZeroVector;
+			if (At(1.f)) Player->SetActorLocation(FVector(Near.X - 260.f, Near.Y, Player->GetHalfHeight() + 2.f));
+			if (At(2.4f)) { Swarm->AddPool(Near + FVector(-60, 380, 0), 300.f, EScrapPool::Fire, 0.f, 0, 20.f); Spawn(TEXT("Lobber"), Near + FVector(600, 0, 0), 1.f); }
+			if (At(3.4f)) Swarm->Shockwave(Near * FVector(1, 1, 0) + FVector(250, 0, 8), 900.f, FLinearColor(1.f, 0.4f, 0.05f));
+			if (At(3.5f)) Shot(TEXT("rule_heal_yellow"));
+			if (RuleTime > 4.f) Run->HP = Run->GetMaxHP(); // nothing to heal, so it stays ready
+			if (At(8.f)) Shot(TEXT("rule_heal_green"));
+			if (At(9.f)) Finish(TEXT("PICTURES DONE"));
+			break;
+		}
 		if (At(0.01f)) { Stage(); Give(TEXT("NurseBolts")); Run->HP = 100.f; }
-		if (At(8.f)) { Check(Run->HP > 103.f, FString::Printf(TEXT("the repair turret heals whoever is near it (+%.0f in 8 s)"), Run->HP - 100.f)); Player->SetActorLocation(FVector(-1100, -1100, Player->GetHalfHeight() + 2.f)); }
+		if (At(8.f)) { Check(Run->HP > 103.f, FString::Printf(TEXT("the repair turret heals whoever is near it (+%.0f in 8 s)"), Run->HP - 100.f)); Check(Swarm->GetSentries().Num() == 1 && !Swarm->GetSentries()[0].IsReady(), TEXT("its lamp is yellow while it recharges")); Player->SetActorLocation(FVector(-1100, -1100, Player->GetHalfHeight() + 2.f)); }
 		if (At(8.3f)) RuleNumber = Run->HP;
-		if (At(16.f)) { Check(Run->HP == RuleNumber, FString::Printf(TEXT("and nobody who is far away (%.1f to %.1f)"), RuleNumber, Run->HP)); Next(); }
+		if (At(16.f)) { Check(Run->HP == RuleNumber, FString::Printf(TEXT("and nobody who is far away (%.1f to %.1f)"), RuleNumber, Run->HP)); Check(Swarm->GetSentries().Num() == 1 && Swarm->GetSentries()[0].IsReady(), TEXT("its lamp is green when a heal is ready")); Next(); }
 		break;
 	case 2: // a data center you walk up to
 		if (At(0.01f)) { Stage(); Run->Weapons = { { "RivetGun", 2 } }; }
@@ -145,9 +159,13 @@ void AScrapBot::TickRules()
 		if (At(1.6f)) { Check((RuleNumber > 0.f) == bWave, bWave ? TEXT("a better gong slows even those it does not hit") : TEXT("the first gong only slows what it hits")); Next(); }
 		break;
 	}
+	case 13: // a Bolt Bandit stays until it is scrapped
+		if (At(0.01f)) { Stage(19); Spawn(*B.BanditEnemy.ToString(), FVector(700, 0, 0), 1.f); }
+		if (At(25.f)) { Check(Swarm->GetEnemies().Num() == 1 && !Swarm->GetEnemies()[0].bSpent, TEXT("a Bolt Bandit is still running around after 25 s")); Next(); }
+		break;
 	default: // the shockwaves of the five bosses, first calm and then angry
 	{
-		const int32 Level = RuleCase - 13;
+		const int32 Level = RuleCase - 14;
 		if (Level >= B.DifficultyLevels.Num()) { Finish(TEXT("RULES DONE")); return; }
 		constexpr float Half = 42.f; // the round lasts 90 s
 		const FName Boss = B.DifficultyLevels[Level].Boss.IsNone() ? B.Rounds.Last().Boss : B.DifficultyLevels[Level].Boss;

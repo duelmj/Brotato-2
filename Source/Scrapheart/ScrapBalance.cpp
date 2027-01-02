@@ -69,6 +69,8 @@ TArray<FString> UScrapBalance::Validate() const
 		if (!C.bNoWeapons && !FindWeapon(C.StartingWeapon)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown weapon '%s'"), *C.Id.ToString(), *C.StartingWeapon.ToString()));
 	for (const FScrapCharacterDef& C : Characters)
 		for (const FName& I : C.StartingItems) if (!FindItem(I)) Problems.Add(FString::Printf(TEXT("Character '%s' starts with unknown item '%s'"), *C.Id.ToString(), *I.ToString()));
+	for (const FScrapStatGoal& G : StatGoals)
+		if (G.Low.Num() != Rounds.Num() || G.High.Num() != Rounds.Num()) Problems.Add(TEXT("StatGoals need a Low and a High for every round"));
 	if (FindEnemyIndex(BanditEnemy) == INDEX_NONE) Problems.Add(TEXT("BanditEnemy is unknown"));
 	if (Turrets.Num() != 5 || Turrets.ContainsByPredicate([](const FScrapTurretDef& T) { return T.Cooldown <= 0.f || T.Range <= 0.f || T.Damage <= 0.f; }) || MineSeconds <= 0) Problems.Add(TEXT("A gadget has a zero or negative number"));
 	for (const FScrapSetDef& S : Sets)

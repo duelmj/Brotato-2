@@ -42,6 +42,8 @@ public:
 	/** Half the length of a side. Some clankers change it. */
 	float GetArenaHalf() const;
 	EScrapMode GetMode() const { return Mode; }
+	/** The round the stats panel compares with: the one being played, or the next one in between. 0 when there is nothing to compare with. */
+	int32 GetGoalRound() const;
 	bool IsEndless() const { return bEndless; }
 	/** Seconds survived since the clock started counting up. */
 	float GetEndlessTime() const { return EndlessTime; }

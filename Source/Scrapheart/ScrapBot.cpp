@@ -906,6 +906,8 @@ void AScrapBot::TickMenus()
 			break;
 		}
 		if (MapsSeen < 99) { MapsSeen = 99; --Step; Tap(StartMap == 1 ? EKeys::Two : StartMap == 2 ? EKeys::Three : EKeys::One); break; }
+		// And once with a controller, for the border around the selected map.
+		if (MapsSeen < 101) { if (MapsSeen++ == 99) Tap(EKeys::Gamepad_DPad_Right); else Shot(TEXT("03_map_pad")); --Step; break; }
 		Check(Click(TEXT("Choose map")) && UI->GetPage() == EScrapPage::Characters, TEXT("choosing a map opens character select"));
 		break;
 	// Nothing starts a run until a clanker is chosen.
@@ -1008,7 +1010,7 @@ void AScrapBot::TickLevelUp()
 		int32 Had = Run->Bolts;
 		if (bTour)
 		{
-			// Y has to be held for half a second.
+			// Y has to be held for a moment.
 			if (HeldSince == 0.0) { HeldBolts = Had; HeldCost = Cost; HeldSince = FPlatformTime::Seconds(); Hold(EKeys::Gamepad_FaceButton_Top, true); return; }
 			if (FPlatformTime::Seconds() - HeldSince < 1.3) return;
 			Hold(EKeys::Gamepad_FaceButton_Top, false);
@@ -1072,9 +1074,26 @@ void AScrapBot::TickLoot()
 	StepTime = 0.f;
 	if (bTour && Step == 0) { Shot(BoxesOpened == 0 ? TEXT("19_mystery_box") : TEXT("19_mystery_box2")); Step = 1; return; }
 	if (Run->bNoPauses) Check(false, TEXT("no box stops the fight in endless after a win"));
+	if (constexpr int32 Num = static_cast<int32>(EScrapStat::Count); bTour && BoxesOpened == 0 && LootTip <= Num + 1)
+	{
+		// The popup of every stat has to be in sight, beside the item.
+		const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
+		auto Row = [](int32 i) { return TEXT("Stat ") + StaticEnum<EScrapStat>()->GetNameStringByValue(i); };
+		if (LootTip == 0) Tap(EKeys::Gamepad_DPad_Down); // only shows where you are
+		if (LootTip >= 2)
+		{
+			const FString Name = Row(LootTip - 2);
+			if (UI->FindButton(Name)) Check(UI->GetTip() == Name && UI->IsTipInSight(), TEXT("the popup at a mystery box is in sight: ") + Name);
+			if (LootTip == 2 || LootTip == Num / 2 || LootTip == Num + 1) Shot(FString::Printf(TEXT("19_mystery_box_tip%d"), LootTip));
+		}
+		if (LootTip >= 1 && LootTip <= Num) UI->SelectForTest(Row(LootTip - 1));
+		++LootTip;
+		StepTime = 1.f;
+		return;
+	}
 	if (bTour && HeldSince > 0.0)
 	{
-		// Recycling takes half a second of holding Y.
+		// Recycling takes a moment of holding Y.
 		if (FPlatformTime::Seconds() - HeldSince < 0.8) return;
 		Hold(EKeys::Gamepad_FaceButton_Top, false);
 		HeldSince = 0.0;
@@ -1098,10 +1117,12 @@ void AScrapBot::TickLoot()
 		HeldBolts = Bolts;
 		HeldSince = FPlatformTime::Seconds();
 		// The last box ends this screen, so that is checked in the shop.
+		PC->GetInterface()->SelectForTest(TEXT("Stat MaxHP")); // it works from a stat as well
 		Hold(EKeys::Gamepad_FaceButton_Top, true);
 		return;
 	}
-	if (bTour && !bKeep) Tap(EKeys::Two); else if (bTour) Click(TEXT("Take it")); else Tap(bKeep ? EKeys::One : EKeys::Two);
+	if (bTour && bKeep && BoxesOpened == 0) { PC->GetInterface()->SelectForTest(TEXT("Stat MaxHP")); Tap(EKeys::Gamepad_FaceButton_Bottom); } // A on a stat takes the item
+	else if (bTour && !bKeep) Tap(EKeys::Two); else if (bTour) Click(TEXT("Take it")); else Tap(bKeep ? EKeys::One : EKeys::Two);
 	if (Run->PendingBoxes == Pending) return; // the screen ignores input for a moment
 	if (BoxesOpened++ < 2) Check(bKeep ? Run->Items.FindRef(Item) >= Have + 1 : Run->Bolts == Bolts + Value && Value > 0, bKeep ? TEXT("the item in a mystery box can be kept") : TEXT("or recycled for bolts"));
 }
@@ -1163,15 +1184,54 @@ void AScrapBot::TickTourShop()
 		Check(PC->GetInterface()->GetTip().StartsWith(TEXT("Gun 1 ")), TEXT("pointing at a weapon shows its numbers: ") + PC->GetInterface()->GetTip());
 		Shot(TEXT("shop01_weapon"));
 		break;
-	case 4: Check(Click(TEXT("Combine 1")) && Run->Weapons.Num() == 2 && Run->Weapons[0].Tier == 2, TEXT("two weapons combine")); break;
+	case 4:
+		// Left and right stay in the row of weapons, whichever of the two can be combined.
+		if (GunPart < 3)
+		{
+			const FScrapOwnedWeapon Gun = Run->Weapons[GunPart == 2 ? 1 : 0], Saw = Run->Weapons[GunPart == 0 ? 2 : GunPart == 1 ? 1 : 0];
+			auto Goes = [this, &UI](const TCHAR* From, const FKey& Key, const TCHAR* Number)
+			{
+				UI->SelectForTest(From);
+				Tap(Key);
+				Check(UI->GetSelected() == FString(TEXT("Sell ")) + Number || UI->GetSelected() == FString(TEXT("Combine ")) + Number, FString::Printf(TEXT("from %s to the weapon beside it (%s)"), From, *UI->GetSelected()));
+			};
+			if (GunPart == 0) { Run->Weapons = { Gun, Saw, Gun }; Tap(EKeys::Gamepad_DPad_Right); }
+			else if (GunPart == 1)
+			{
+				Goes(TEXT("Combine 1"), EKeys::Gamepad_DPad_Right, TEXT("2"));
+				Goes(TEXT("Sell 1"), EKeys::Gamepad_DPad_Right, TEXT("2"));
+				Goes(TEXT("Sell 2"), EKeys::Gamepad_DPad_Left, TEXT("1"));
+				Run->Weapons = { Saw, Gun, Gun };
+			}
+			else
+			{
+				Goes(TEXT("Combine 2"), EKeys::Gamepad_DPad_Left, TEXT("1"));
+				Goes(TEXT("Sell 2"), EKeys::Gamepad_DPad_Left, TEXT("1"));
+				Goes(TEXT("Sell 1"), EKeys::Gamepad_DPad_Right, TEXT("2"));
+				Run->Weapons = { Gun, Gun, Saw };
+			}
+			UI->Rebuild();
+			++GunPart;
+			--Step;
+			break;
+		}
+		Check(Click(TEXT("Combine 1")) && Run->Weapons.Num() == 2 && Run->Weapons[0].Tier == 2, TEXT("two weapons combine"));
+		break;
 	case 5: // selling takes half a second of holding the button
 		if (SellPart < 12)
 		{
 			// With a controller first: letting go too soon sells nothing, and the popup of the weapon stays where it is.
 			if (SellPart == 0) Tap(EKeys::Gamepad_DPad_Down); // only shows where you are
 			else if (SellPart < 8) { if (!UI->GetSelected().StartsWith(TEXT("Sell "))) Tap(UI->GetSelected().StartsWith(TEXT("Buy")) ? EKeys::Gamepad_DPad_Down : EKeys::Gamepad_DPad_Left); }
-			else if (SellPart == 8) { Check(UI->GetSelected().StartsWith(TEXT("Sell ")) && UI->GetTip().StartsWith(TEXT("Gun ")), TEXT("a controller gets to a weapon: ") + UI->GetSelected() + TEXT(", ") + UI->GetTip()); Hold(EKeys::Gamepad_FaceButton_Bottom, true); }
-			else if (SellPart == 9) { Hold(EKeys::Gamepad_FaceButton_Bottom, false); Check(Run->Weapons.Num() == 2, TEXT("letting go of A too soon does not sell")); }
+			else if (SellPart == 8) { Check(UI->GetSelected().StartsWith(TEXT("Sell ")) && UI->GetTip().StartsWith(TEXT("Gun ")), TEXT("a controller gets to a weapon: ") + UI->GetSelected() + TEXT(", ") + UI->GetTip()); Hold(EKeys::Gamepad_FaceButton_Bottom, true); HeldSince = FPlatformTime::Seconds(); }
+			else if (SellPart == 9)
+			{
+				// Long enough to reroll, but not to sell.
+				if (FPlatformTime::Seconds() - HeldSince < 0.35) { StepTime = 1.15f; --Step; break; }
+				HeldSince = 0.0;
+				Hold(EKeys::Gamepad_FaceButton_Bottom, false);
+				Check(Run->Weapons.Num() == 2, TEXT("letting go of A too soon does not sell"));
+			}
 			else if (SellPart == 11) { Check(UI->GetTip().StartsWith(TEXT("Gun ")) && Run->Weapons.Num() == 2, TEXT("and the popup is still there")); Shot(TEXT("shop01_sell_pad")); }
 			++SellPart;
 			StepTime = SellPart < 12 ? 0.6f : 0.f; // quickly
@@ -1245,13 +1305,13 @@ void AScrapBot::TickTourShop()
 		}
 		if (const double For = FPlatformTime::Seconds() - HeldSince; For < 1.3)
 		{
-			if (For < 0.45) { Check(Run->Bolts == HeldBolts, TEXT("a quarter of a second of Y does not reroll either")); Shot(TEXT("shop01_hold")); }
+			if (For < 0.25) { Check(Run->Bolts == HeldBolts, TEXT("a moment of Y does not reroll either")); Shot(TEXT("shop01_hold")); }
 			--Step;
 			break;
 		}
 		Hold(EKeys::Gamepad_FaceButton_Top, false);
 		HeldSince = 0.0;
-		Check(HeldCost > 0 && Run->Bolts == HeldBolts - HeldCost, TEXT("holding Y for half a second rerolls once"));
+		Check(HeldCost > 0 && Run->Bolts == HeldBolts - HeldCost, TEXT("holding Y rerolls once"));
 		const TArray<FScrapOffer> Shelf = Run->Offers;
 		Tap(EKeys::Escape);
 		Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses the shop"));
@@ -1602,7 +1662,14 @@ bool AScrapBot::PlayPauseMenu()
 		Click(TEXT("Unlimited health"));
 		Check(!Game->HasNoDamage(), TEXT("unlimited health turns off"));
 		break;
-	case 70: if (bTour) Check(Click(TEXT("Unlimited money")) && Run->Bolts == CheatBolts, TEXT("your own bolts come back")); break;
+	case 69: if (bTour) Tap(EKeys::Gamepad_DPad_Down); break; // only shows where you are
+	case 70:
+		if (!bTour) break;
+		UI->SelectForTest(TEXT("Unlimited health"));
+		Tap(EKeys::Gamepad_DPad_Down);
+		Check(UI->GetSelected() == TEXT("Give items"), TEXT("down from Unlimited health goes to Give items: ") + UI->GetSelected());
+		Check(Click(TEXT("Unlimited money")) && Run->Bolts == CheatBolts, TEXT("your own bolts come back"));
+		break;
 	case 71:
 	{
 		if (!bTour) break;
@@ -1610,6 +1677,7 @@ bool AScrapBot::PlayPauseMenu()
 		Check(Click(UScrapRun::StatName(EScrapStat::Damage) + TEXT(" +")) && Run->GetStat(EScrapStat::Damage) == Before + 10.f, TEXT("a stat can be raised"));
 		Game->UndoStatCheats();
 		Check(Run->GetStat(EScrapStat::Damage) == Before, TEXT("stat changes can be undone"));
+		PC->SetUsingPad(false); // the next click would do this, and the screen it draws again would take the typing away
 		break;
 	}
 	case 72: if (bTour) Check(Click(UScrapRun::StatName(EScrapStat::Armor) + TEXT(" value")), TEXT("a stat box can be clicked")); break;
@@ -1657,8 +1725,37 @@ bool AScrapBot::PlayPauseMenu()
 		Check(!UI->GetSelected().IsEmpty() && UI->GetSelected() != TEXT("Get Ferrous Heart"), TEXT("a controller moves through the list"));
 		break;
 	case 89: if (bTour) TabClick(TEXT("Specials")); break;
-	case 90: if (bTour) Check(Click(TEXT("Get Scrap Nuke")) && Run->Special == "ScrapNuke", TEXT("a special is given")); break;
-	case 91: if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::Cheats, TEXT("Escape goes back to Cheats")); } break;
+	case 90: if (bTour) { Check(Click(TEXT("Get Scrap Nuke")) && Run->Special == "ScrapNuke", TEXT("a special is given")); PC->SetUsingPad(false); } break;
+	case 91:
+		// The search finds weapons, items and specials from any tab, and letters in it are not shortcuts.
+		if (bTour && SearchPart < 6)
+		{
+			auto Type = [this](const TCHAR* Word)
+			{
+				for (const TCHAR* C = Word; *C; ++C)
+				{
+					const FKey Key(*FString::Chr(FChar::ToUpper(*C)));
+					Hold(Key, true);
+					FSlateApplication::Get().ProcessKeyCharEvent(FCharacterEvent(*C, FModifierKeysState(), 0, false));
+					Hold(Key, false);
+				}
+			};
+			if (SearchPart == 0) Check(Click(TEXT("Search")), TEXT("the search box can be clicked"));
+			else if (SearchPart == 1) Type(TEXT("catchers"));
+			else if (SearchPart == 2)
+			{
+				Check(UI->GetPage() == EScrapPage::Give && UI->FindButton(TEXT("Get Catcher's Mitt")) && !UI->FindButton(TEXT("Get Scrap Nuke")) && !UI->FindButton(TEXT("Get Thicker Plating")), TEXT("the search finds an item from the specials, and only that"));
+				Shot(TEXT("08_give_search"));
+			}
+			else if (SearchPart == 3) Check(Click(TEXT("Search")), TEXT("the search box can be clicked again"));
+			else if (SearchPart == 4) { FSlateApplication::Get().ProcessKeyDownEvent(FKeyEvent(EKeys::A, FModifierKeysState(false, false, true, false, false, false, false, false, false), 0, false, 0, 0)); Type(TEXT("rivet")); }
+			else Check(UI->FindButton(TEXT("Get Rivet Gun")) && !UI->FindButton(TEXT("Get Catcher's Mitt")) && !UI->FindButton(TEXT("Get Staple Sprayer")), TEXT("the search finds a weapon"));
+			++SearchPart;
+			--PauseStep;
+			break;
+		}
+		if (bTour) { Tap(EKeys::Escape); Check(UI->GetPage() == EScrapPage::Cheats, TEXT("Escape goes back to Cheats")); }
+		break;
 	case 92:
 		if (!bTour) break;
 		Check(Click(TEXT("Level 5")) && Game->GetRound() == 5 && Game->GetPhase() == EScrapPhase::Combat && !PC->IsPauseMenuOpen() && !Game->CountsForStats(), TEXT("jumping to a level starts it"));

@@ -1,4 +1,5 @@
 #include "UI/SScrapRoot.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
@@ -125,6 +126,33 @@ namespace
 		float Size = 22.f;
 	};
 
+	/** How a stat compares with winning builds: a green dot, a red arrow down or a green arrow up. */
+	class SGoalMark : public SLeafWidget
+	{
+	public:
+		SLATE_BEGIN_ARGS(SGoalMark) : _Way(0) {}
+			SLATE_ARGUMENT(int32, Way)
+		SLATE_END_ARGS()
+		void Construct(const FArguments& Args) { Way = Args._Way; }
+		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(Size, Size); }
+		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
+		{
+			if (Way == 0)
+			{
+				static const FSlateRoundedBoxBrush Dot(FLinearColor::White, 5.f);
+				FSlateDrawElement::MakeBox(Out, Layer, Geo.ToPaintGeometry(FVector2f(10.f, 10.f), FSlateLayoutTransform(FVector2f(1.f, 1.f))), &Dot, ESlateDrawEffect::None, ScrapStyle::Green);
+				return Layer;
+			}
+			auto At = [this](float X, float Y) { return FVector2f(Size * X, Size * (Way > 0 ? Y : 1.f - Y)); };
+			const TArray<FVector2f> Shaft = { At(0.5f, 0.95f), At(0.5f, 0.12f) }, Head = { At(0.14f, 0.5f), At(0.5f, 0.1f), At(0.86f, 0.5f) };
+			for (const TArray<FVector2f>& Lines : { Shaft, Head }) FSlateDrawElement::MakeLines(Out, Layer, Geo.ToPaintGeometry(), Lines, ESlateDrawEffect::None, Way > 0 ? ScrapStyle::Green : ScrapStyle::Red, true, 2.4f);
+			return Layer;
+		}
+	private:
+		static constexpr float Size = 12.f;
+		int32 Way = 0;
+	};
+
 	/** A line of text for the row under a title. */
 	TSharedRef<SWidget> Line(const FString& Text, int32 Size = 17)
 	{
@@ -223,6 +251,25 @@ namespace
 		if (!Count.IsEmpty()) Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(5, 0, 0, 0)[ Label(Count, Size, bStrong ? ScrapStyle::Cream : ScrapStyle::Muted) ];
 		if (!Bonus.IsEmpty()) Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(7, 0, 0, 0)[ Bonuses ];
 		return SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(Color * 0.16f).CopyWithNewOpacity(bStrong ? 0.95f : 0.45f)).Padding(FMargin(6, 2))[ Row ];
+	}
+
+	/** A class under your weapons, without words: a picture and an amount for each stat it changes, and how many you hold. */
+	TSharedRef<SWidget> SetChip(const FScrapSetDef& Set, const UScrapRun& Run, int32 Size)
+	{
+		const int32 Have = Run.GetSetCount(Set.Id);
+		const bool bWorks = Have >= 2;
+		const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		for (const FScrapStatMod& M : Set.Mods)
+		{
+			FScrapStatMod Shown = M;
+			Shown.Amount = UScrapRun::IsGood(M.Stat, 1.f) ? 1.f : -1.f; // the picture of a stat is the same either way
+			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 4, 0)[ SNew(SImage).Image(ScrapStyle::Picture(StatPicture({ Shown }), Size + 6)).ColorAndOpacity(FLinearColor(1, 1, 1, bWorks ? 1.f : 0.5f)) ];
+			if (!bWorks) break; // one weapon gives nothing yet, so only its own picture
+			const float Amount = M.Amount * FMath::Min(Have - 1, 5) * Run.GetCharacter().SetScale;
+			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[ Label(FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.42f, 0.35f)) ];
+		}
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(FString::Printf(TEXT("%d/6"), FMath::Min(Have, 6)), Size, bWorks ? ScrapStyle::Cream : ScrapStyle::Muted) ];
+		return SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(SetColor(Set.Id) * 0.16f).CopyWithNewOpacity(bWorks ? 0.95f : 0.45f)).Padding(FMargin(8, 1))[ Row ];
 	}
 
 	/** The classes of one weapon side by side. With a run, it shows how many you hold already. */
@@ -337,8 +384,19 @@ namespace
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6, 0, 0)[ SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(0.35f, 0.09f, 0.01f, 0.95f)).Padding(FMargin(8, 3))[ Label(Warning, Size, ScrapStyle::Gold, true, Wrap - 16.f) ] ];
 	}
 
+	/** Which of your items turn these stats into the ones in Links. */
+	TArray<const FScrapItemDef*> LinkSource(const UScrapRun& Run, const TArray<FScrapStatMod>& Mods, const TArray<FScrapStatMod>& Links)
+	{
+		TArray<const FScrapItemDef*> Out;
+		for (const TPair<FName, int32>& Own : Run.Items)
+			if (const FScrapItemDef* I = Own.Value > 0 ? UScrapBalance::Get().FindItem(Own.Key) : nullptr; I && !I->FromMods.IsEmpty())
+				if (Mods.ContainsByPredicate([I](const FScrapStatMod& M) { return M.Stat == I->FromStat; }) && Links.ContainsByPredicate([I](const FScrapStatMod& L) { return I->FromMods.ContainsByPredicate([&L](const FScrapStatMod& M) { return M.Stat == L.Stat; }); }))
+					Out.Add(I);
+		return Out;
+	}
+
 	/** Something with a line under it for every other stat that would change too, because of an item that turns one into another. */
-	TSharedRef<SWidget> WithLinks(TSharedRef<SWidget> What, const TArray<FScrapStatMod>& Links, int32 Size)
+	TSharedRef<SWidget> WithLinks(TSharedRef<SWidget> What, const TArray<FScrapStatMod>& Links, int32 Size, const TArray<const FScrapItemDef*>& Source)
 	{
 		if (Links.IsEmpty()) return What;
 		// One has room for its name. More of them stand side by side, two in a row, with only a picture and the amount.
@@ -361,6 +419,14 @@ namespace
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(bNamed ? UScrapRun::DescribeMods({ Any[0] }) : FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(M.Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.32f, 0.25f)) ]
 				]
 			];
+		}
+		if (!Source.IsEmpty())
+		{
+			// The pictures of the items that cause it. Only one has room for its name.
+			const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)[ Label(TEXT("From"), Size - 1, Soft, false) ];
+			for (const FScrapItemDef* I : Source) Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)[ Picture(ItemPicture(*I), Size + 11) ];
+			if (Source.Num() == 1) Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(Source[0]->DisplayName, Size - 1, Soft, false) ];
+			Lines->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)[ Row ];
 		}
 		return Lines;
 	}
@@ -542,6 +608,7 @@ void SScrapRoot::Rebuild()
 		bStickWait = true;
 		Selected = bBack ? LeftBy.FindRef(Now) : FString();
 		GiveNotice.Reset();
+		GiveSearch.Reset();
 		if ((Phase == EScrapPhase::GameOver || Phase == EScrapPhase::Victory) && !bBack) SetItemScroll(0.f);
 	}
 	switch (Page)
@@ -621,7 +688,20 @@ void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 	FVector2D From;
 	if (!CentreOf(Selected, From)) return;
 	auto HeightOf = [this](const FString& Name) { return SpotOf(Name)->GetCachedGeometry().GetAbsoluteSize().Y; };
-	const float FromHeight = HeightOf(Selected);
+	// Sell and Combine sit at different heights, so the whole card of the weapon decides what is beside it.
+	auto RowOf = [this, &HeightOf](const FString& Name, float Middle) -> TPair<float, float>
+	{
+		FString What, Number;
+		if (Name.Split(TEXT(" "), &What, &Number) && (What == TEXT("Sell") || What == TEXT("Combine")))
+			for (const TPair<FString, TWeakPtr<SWidget>>& G : GunCards)
+				if (const TSharedPtr<SWidget> Card = G.Value.Pin(); Card && G.Key.StartsWith(TEXT("Gun ") + Number + TEXT(" ")))
+				{
+					const FGeometry& At = Card->GetCachedGeometry();
+					return { static_cast<float>(At.LocalToAbsolute(At.GetLocalSize() * 0.5f).Y), static_cast<float>(At.GetAbsoluteSize().Y) };
+				}
+		return { Middle, static_cast<float>(HeightOf(Name)) };
+	};
+	const TPair<float, float> FromRow = RowOf(Selected, From.Y);
 	FString Best;
 	float BestCost = MAX_flt;
 	bool bBestInRow = false;
@@ -633,9 +713,13 @@ void SScrapRoot::MoveSelection(const FVector2D& Way, bool bWrap)
 		if (IsStatRow(B.Key) && !IsStatRow(Selected) && !IsRowVisible(B.Key)) continue;
 		if (Way.Y != 0.f && Controller->IsPauseMenuOpen() && IsStatRow(B.Key) != IsStatRow(Selected)) continue;
 		const FVector2D Gap = At - From;
-		const float Ahead = Gap | Way, Aside = FMath::Abs(Gap.X * Way.Y - Gap.Y * Way.X);
+		const float Ahead = Gap | Way;
+		float Aside = FMath::Abs(Gap.X * Way.Y - Gap.Y * Way.X);
+		// Going up or down, a wide button right above or below is straight ahead, even when its middle is far to the side.
+		if (Way.Y != 0.f && Aside < SpotOf(B.Key)->GetCachedGeometry().GetAbsoluteSize().X * 0.5f) Aside = 0.f;
 		if (Ahead < 4.f) continue;
-		const bool bInRow = Way.X != 0.f && Aside < (FromHeight + HeightOf(B.Key)) * 0.25f;
+		const TPair<float, float> Row = RowOf(B.Key, At.Y);
+		const bool bInRow = Way.X != 0.f && FMath::Abs(Row.Key - FromRow.Key) < (FromRow.Value + Row.Value) * 0.25f;
 		if (bBestInRow && !bInRow) continue;
 		const float Cost = Ahead + Aside * 2.2f;
 		if (Cost < BestCost || (bInRow && !bBestInRow)) { BestCost = Cost; Best = B.Key; bBestInRow = bInRow; }
@@ -753,6 +837,8 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 		// After the last card is bought the selection jumps to Reroll, so one A too many must not reroll.
 		if (Selected == TEXT("Reroll") || Selected == TEXT("Reroll level") || Selected == TEXT("Recycle")) HoldReroll(Selected, Key);
 		else if (IsSell(Selected)) HoldSell(Selected, Key);
+		// Reading a stat at a mystery box, A still takes the item, just as Y still recycles it.
+		else if (Game->GetPhase() == EScrapPhase::Loot && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && IsStatRow(Selected)) { AScrapAudio::Play(Controller.Get(), "Click"); TakeLoot(true); }
 		else PressSelected();
 	}
 	else if (Key == EKeys::Gamepad_FaceButton_Right)
@@ -897,7 +983,10 @@ void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float 
 	TickSticks(Dt);
 	// The sizes for this frame are worked out already, so a screen made just now needs its own, or everything on it is missing for one frame.
 	if (Builds != Before) Screen->SlatePrepass(Screen->GetCachedGeometry().Scale);
+	// The place of the popup for this frame was set before it moved, so this makes up for it.
+	const FVector2D TipWas = TipAt;
 	UpdateTip(Geometry);
+	Tip->GetParentWidget()->SetRenderTransform(FSlateRenderTransform(FVector2f(TipAt - TipWas)));
 	if (!Controller->IsUsingPad() || Buttons.IsEmpty()) return;
 
 	if (Buttons.Contains(Selected)) { CentreOf(Selected, LastCentre); return; }
@@ -986,7 +1075,7 @@ int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FS
 	{
 		const FGeometry& H = Holding->GetCachedGeometry();
 		const FVector2f From = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(FVector2D::ZeroVector))), To = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(H.GetLocalSize())));
-		const float Part = FMath::Clamp(static_cast<float>((FPlatformTime::Seconds() - HoldFrom) / HoldSeconds), 0.f, 1.f);
+		const float Part = FMath::Clamp(static_cast<float>((FPlatformTime::Seconds() - HoldFrom) / HoldTime(HoldName)), 0.f, 1.f);
 		FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(FVector2f((To.X - From.X) * Part, To.Y - From.Y), FSlateLayoutTransform(From)), ScrapStyle::White(), ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(0.5f));
 	}
 	const TSharedPtr<SWidget> Button = Controller.IsValid() && Controller->IsUsingPad() ? SpotOf(Selected) : nullptr;
@@ -995,8 +1084,18 @@ int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FS
 	const FVector2f Pad(5.f, 5.f);
 	const FVector2f A = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(FVector2D::ZeroVector))) - Pad, Z = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(B.GetLocalSize()))) + Pad;
 	const float Pulse = 0.75f + 0.25f * FMath::Sin(FPlatformTime::Seconds() * 6.0);
-	FSlateDrawElement::MakeLines(Out, ++Layer, Geo.ToPaintGeometry(), TArray<FVector2f>{ A, FVector2f(Z.X, A.Y), Z, FVector2f(A.X, Z.Y), A - FVector2f(0, 2.f) },
-		ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(Pulse), true, 5.f);
+	// Round corners like the cards and buttons. It starts and ends in the middle of the top edge, so the seam is on a straight piece.
+	const float Round = FMath::Min3(12.f, (Z.X - A.X) / 3.f, (Z.Y - A.Y) / 3.f);
+	const FVector2f Top((A.X + Z.X) * 0.5f, A.Y), Corners[] = { FVector2f(Z.X - Round, A.Y + Round), Z - FVector2f(Round, Round), FVector2f(A.X + Round, Z.Y - Round), A + FVector2f(Round, Round) };
+	constexpr int32 Steps = 8;
+	TArray<FVector2f> Ring{ Top };
+	for (int32 c = 0; c < 4; ++c) for (int32 i = 0; i <= Steps; ++i)
+	{
+		const float Turn = (c - 1 + static_cast<float>(i) / Steps) * UE_HALF_PI;
+		Ring.Add(Corners[c] + FVector2f(FMath::Cos(Turn), FMath::Sin(Turn)) * Round);
+	}
+	Ring.Add(Top);
+	FSlateDrawElement::MakeLines(Out, ++Layer, Geo.ToPaintGeometry(), MoveTemp(Ring), ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(Pulse), true, 5.f);
 	return Layer;
 }
 
@@ -1007,6 +1106,8 @@ FReply SScrapRoot::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
 	// The engine turns the slightest slant of a stick into two directions, so Tick reads the sticks itself.
 	if (KeyAction.IsNone() && Key.ToString().Contains(TEXT("Stick_")) && Key.IsGamepadKey()) return FReply::Handled();
 	if (Key.IsGamepadKey()) return OnPadKey(Key, Event.IsRepeat()) ? FReply::Handled() : FReply::Unhandled();
+	// Letters typed into the search box are not shortcuts.
+	if (Page == EScrapPage::Give && SearchBox && SearchBox->HasKeyboardFocus() && Key != EKeys::Escape) return FReply::Handled();
 	if ((Page == EScrapPage::Help || Page == EScrapPage::Give || Page == EScrapPage::Achievements || Page == EScrapPage::Items) && (Key == EKeys::Up || Key == EKeys::W || Key == EKeys::Down || Key == EKeys::S))
 	{
 		ScrollHelp(Key == EKeys::Up || Key == EKeys::W ? -140.f : 140.f);
@@ -1214,6 +1315,7 @@ void SScrapRoot::TurnHelpTab(int32 By)
 	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (Page == EScrapPage::Give ? NotGiven : 0);
 	HelpTab = (HelpTab + By + NumTabs) % NumTabs;
 	GiveNotice.Reset();
+	GiveSearch.Reset();
 	AScrapAudio::Play(Controller.Get(), "Hover");
 	Rebuild();
 	if (Page == EScrapPage::Give) Selected = DefaultButton();
@@ -1324,14 +1426,18 @@ TSharedRef<SWidget> SScrapRoot::MapTabs(int32& Index, const TCHAR* TestPrefix)
 	return Bar;
 }
 
-TSharedRef<SWidget> SScrapRoot::BuildHelp()
+/** The cards of the open tab, or while searching in Give items, everything with that name. */
+TSharedRef<SWidget> SScrapRoot::BuildHelpCards(FString& Note)
 {
 	const UScrapBalance& B = UScrapBalance::Get();
 	const TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(6.f);
 	const bool bGive = Page == EScrapPage::Give;
-	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (bGive ? NotGiven : 0); // nobody wants to be given an enemy
-	HelpTab = FMath::Min(HelpTab, NumTabs - 1);
 	GiveNames.Reset();
+	// Only letters and digits count, so "catchers" finds the Catcher's Mitt.
+	auto Plain = [](const FString& Text) { FString Out; for (const TCHAR C : Text) if (FChar::IsAlnum(C)) Out += FChar::ToLower(C); return Out; };
+	const FString Wanted = bGive ? Plain(GiveSearch) : FString();
+	const bool bSearch = !Wanted.IsEmpty();
+	int32 Tab = bSearch ? 0 : HelpTab;
 	int32 Count = 0;
 	auto Left = [](const FString& Text, int32 Size, const FLinearColor& Color, bool bBold)
 	{
@@ -1339,6 +1445,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 	};
 	auto Add = [&](const FString& Image, const FString& Name, const FString& Kind, const FString& Effect, const FString& Flavor, int32 Tier, const FScrapOffer& Offer = FScrapOffer(), const FScrapWeaponDef* Gun = nullptr)
 	{
+		if (bSearch && !Plain(Name).Contains(Wanted)) return;
 		TSharedRef<SWidget> Get = SNullWidget::NullWidget;
 		if (bGive)
 		{
@@ -1358,7 +1465,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight()[ Left(Name, 18, Tier > 1 ? FMath::Lerp(ScrapStyle::Tier(Tier), FLinearColor::White, 0.35f) : ScrapStyle::Cream, true) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, Gun ? 3 : 0)[ Gun ? SetBadges(*Gun, nullptr, 11) : SNullWidget::NullWidget ]
-						+ SVerticalBox::Slot().AutoHeight()[ Left(Kind, HelpTab == 1 ? 13 : 12, HelpTab == 1 ? FMath::Lerp(ScrapStyle::Tier(Tier), FLinearColor::White, 0.45f) : ScrapStyle::Gold, HelpTab == 1) ]
+						+ SVerticalBox::Slot().AutoHeight()[ Left(Kind, Tab == 1 ? 13 : 12, Tab == 1 ? FMath::Lerp(ScrapStyle::Tier(Tier), FLinearColor::White, 0.45f) : ScrapStyle::Gold, Tab == 1) ]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)[ Gun ? WeaponTable(*Gun, Tier, 268.f, 12, HAlign_Left) : StaticCastSharedRef<SWidget>(Left(Effect, 14, ScrapStyle::Cream, true)) ]
 						+ SVerticalBox::Slot().AutoHeight()[ Left(Flavor, 12, ScrapStyle::Cream.CopyWithNewOpacity(0.65f), false) ]
 						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, bGive ? 6 : 0, 0, 0)[ Get ]
@@ -1373,8 +1480,8 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 	auto OnlyOn = [&B](FName Map) { return Map.IsNone() ? FString() : TEXT("\nOnly on ") + B.FindMap(Map).DisplayName; };
 	auto Card = [](EScrapOfferKind Kind, FName Id, int32 Tier) { FScrapOffer O; O.Kind = Kind; O.Id = Id; O.Tier = Tier; return O; };
 
-	FString Note;
-	switch (HelpTab)
+	// Weapons, items and specials are searched together.
+	for (const int32 Last = bSearch ? 2 : HelpTab; Tab <= Last; ++Tab) switch (Tab)
 	{
 	case 0:
 		Note = TEXT("Numbers are for tier I. Two of a kind combine into the next tier, up to IV. Weapons from the same set give a bonus together.");
@@ -1389,7 +1496,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 		for (int32 Tier = 1; Tier <= UScrapRun::MaxTier; ++Tier)
 			for (const FScrapItemDef& I : B.Items)
 			{
-				if (I.Tier != Tier || (Rarity > 0 && Rarity != Tier)) continue;
+				if (I.Tier != Tier || (!bSearch && Rarity > 0 && Rarity != Tier)) continue;
 				Add(ItemPicture(I), I.DisplayName, FString(UScrapRun::RarityName(Tier)) + (I.MaxOwned > 0 ? FString::Printf(TEXT(", limit %d"), I.MaxOwned) : FString()) + OnlyOn(I.Map), UScrapRun::DescribeItem(I), I.Description, Tier, Card(EScrapOfferKind::Item, I.Id, Tier));
 			}
 		break;
@@ -1467,9 +1574,49 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 		break;
 	}
 
+	if (bSearch && Count == 0) return SNew(SBox).Padding(FMargin(0, 60))[ Label(FString::Printf(TEXT("Nothing is called \"%s\"."), *GiveSearch), 20, Soft, false) ];
+	return Grid;
+}
+
+/** Only the cards are made again, so the box you are typing in stays as it is. */
+void SScrapRoot::SearchGive(const FString& Text)
+{
+	if (Page != EScrapPage::Give || !HelpList || Text == GiveSearch) return;
+	GiveSearch = Text;
+	for (const FString& Name : GiveNames) { Buttons.Remove(Name); Presses.Remove(Name); }
+	FString Note;
+	HelpList->ClearChildren();
+	HelpList->AddSlot()[ BuildHelpCards(Note) ];
+	HelpList->SetScrollOffset(0.f);
+	ScrollGoal = -1.f;
+}
+
+TSharedRef<SWidget> SScrapRoot::BuildHelp()
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	const bool bGive = Page == EScrapPage::Give;
+	const int32 NumTabs = UE_ARRAY_COUNT(HelpTabs) - (bGive ? NotGiven : 0); // nobody wants to be given an enemy
+	HelpTab = FMath::Min(HelpTab, NumTabs - 1);
+	FString Note;
+	const TSharedRef<SWidget> Cards = BuildHelpCards(Note);
 	const TSharedRef<SHorizontalBox> Tiers = SNew(SHorizontalBox);
 	if (bGive)
 	{
+		SAssignNew(SearchBox, SEditableTextBox)
+			.Text(FText::FromString(GiveSearch))
+			.HintText(FText::FromString(TEXT("Search everything")))
+			.Font(ScrapStyle::Font(15, true))
+			.SelectAllTextWhenFocused(true)
+			.OnTextChanged_Lambda([this](const FText& Typed) { SearchGive(Typed.ToString()); })
+			.OnKeyDownHandler_Lambda([this](const FGeometry&, const FKeyEvent& Event)
+			{
+				if (Event.GetKey() != EKeys::Escape) return FReply::Unhandled();
+				ClosePage(); // the box would keep this key for itself
+				return FReply::Handled();
+			})
+			.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type How) { if (How == ETextCommit::OnEnter) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this)); });
+		Fields.Add(TEXT("Search"), SearchBox);
+		Tiers->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 16, 0)[ SNew(SBox).WidthOverride(300)[ SearchBox.ToSharedRef() ] ];
 		FString Guns;
 		for (const FScrapOwnedWeapon& W : GetGame()->GetRun()->Weapons) if (const FScrapWeaponDef* D = B.FindWeapon(W.Id)) Guns += (Guns.IsEmpty() ? TEXT("") : TEXT(",  ")) + D->DisplayName + TierName(W.Tier);
 		Note = GiveNotice.IsEmpty() ? TEXT("Everything is free. If your weapon slots are full, a new weapon replaces your weakest one.") : GiveNotice;
@@ -1502,7 +1649,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelp()
 	const TSharedRef<SVerticalBox> Middle = SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(Note, 15, bGive ? ScrapStyle::Cream : Soft, false, 1300.f) ];
 	if (bGive || HelpTab == 1 || HelpTab == 4 || HelpTab == 6) Middle->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 8)[ Above ];
-	Middle->AddSlot().FillHeight(1).HAlign(HAlign_Center)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Grid ] ];
+	Middle->AddSlot().FillHeight(1).HAlign(HAlign_Center)[ SAssignNew(HelpList, SScrollBox).ScrollBarAlwaysVisible(true) + SScrollBox::Slot()[ Cards ] ];
 	const TSharedRef<SWidget> Result = Frame(bGive ? TEXT("GIVE ITEMS") : TEXT("HELP"), Tabs, SNew(SBox).HeightOverride(BodyHeight)[ Middle ], PadHint,
 		MakeButton(bGive ? TEXT("Back") : TEXT("Close"), true, [this]() { ClosePage(); }, true, 20, 260), 0.88f);
 	HelpList->SetScrollOffset(Scroll);
@@ -1519,7 +1666,9 @@ void SScrapRoot::Give(const FScrapOffer& Offer, const FString& Name)
 	GiveNotice = !bOk ? TEXT("That did not work.") : Result == EScrapBuyResult::Combined ? Name + TEXT(": combined with the one you had.") : FString::Printf(TEXT("You got: %s%s"), *Name, bTiered ? *TierName(Offer.Tier) : TEXT(""));
 	AScrapAudio::Play(Game, bOk ? "Buy" : "Deny");
 	bKeepScroll = true;
+	const bool bTyping = SearchBox && SearchBox->HasKeyboardFocus();
 	Rebuild();
+	if (bTyping) FSlateApplication::Get().SetKeyboardFocus(SharedThis(this)); // the box it was in is gone
 }
 
 void SScrapRoot::SetRarity(int32 Tier)
@@ -2118,7 +2267,7 @@ void SScrapRoot::TickHold()
 	if (HoldName.IsEmpty()) return;
 	if (!Buttons.Contains(HoldName)) { HoldName.Reset(); return; } // another screen opened
 	if (HoldKey == EKeys::LeftMouseButton && !FSlateApplication::Get().GetPressedMouseButtons().Contains(HoldKey)) { HoldName.Reset(); return; } // the button was drawn again under the mouse
-	if (FPlatformTime::Seconds() - HoldFrom < HoldSeconds) return;
+	if (FPlatformTime::Seconds() - HoldFrom < HoldTime(HoldName)) return;
 	const FString Done = HoldName;
 	HoldName.Reset(); // the next one needs a new press
 	if (Done == TEXT("Reroll")) Reroll();
@@ -2198,6 +2347,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 	}
 
 	FString Name, Flavor, Effect, Kind, Image, Waste;
+	TArray<const FScrapItemDef*> Source;
 	TArray<FScrapStatMod> Links;
 	FLinearColor Accent = ScrapStyle::Teal;
 	TSharedPtr<SWidget> Top, Middle;
@@ -2222,10 +2372,11 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 		Effect = Run.DescribeForMe(*I);
 		Waste = Run.CapWarning(*I);
 		Links = Run.GetLinked(I->Mods, I);
+		Source = LinkSource(Run, I->Mods, Links);
 	}
 	const bool bAfford = Run.Bolts >= Offer.Price;
 	// A card with a lot to say gets a smaller picture, so that the text can stay large.
-	int32 Lines = (Waste.IsEmpty() ? 0 : 1) + Links.Num();
+	int32 Lines = (Waste.IsEmpty() ? 0 : 1) + (Source.IsEmpty() ? 0 : 1) + Links.Num();
 	TArray<FString> Rows;
 	(Effect + TEXT("\n") + Waste).ParseIntoArray(Rows, TEXT("\n"));
 	if (Offer.Kind != EScrapOfferKind::Weapon) Lines = 0;
@@ -2234,7 +2385,7 @@ TSharedRef<SWidget> SScrapRoot::BuildCard(int32 Index)
 	const float Tall = Offer.Kind == EScrapOfferKind::Weapon ? (Lines > 3 ? 46.f : 74.f) : Lines > 6 ? 36.f : Lines > 4 ? 58.f : Lines > 3 ? 68.f : Lines > 2 ? 78.f : Lines > 1 ? 100.f : 116.f;
 	const float Wrap = CardWide - 32.f;
 	if (!Top) Top = Label(Kind, 13, Accent, true, Wrap);
-	if (!Middle) Middle = Fit(WithWarning(WithLinks(Label(Effect, 16, ScrapStyle::Cream, true, Wrap), Links, 13), Waste, 13, Wrap), VAlign_Center);
+	if (!Middle) Middle = Fit(WithWarning(WithLinks(Label(Effect, 16, ScrapStyle::Cream, true, Wrap), Links, 13, Source), Waste, 13, Wrap), VAlign_Center);
 	const TSharedRef<SWidget> Card = SNew(SBox).WidthOverride(CardWide).HeightOverride(CardTall)
 	[
 		SNew(SBorder).BorderImage(ScrapStyle::CardBrush(Offer.Kind == EScrapOfferKind::Special ? 4 : Offer.Tier, Offer.bLocked)).Padding(FMargin(14, 10))
@@ -2266,6 +2417,7 @@ TSharedRef<SWidget> SScrapRoot::BuildStats(float Wide, float Tall, int32 Columns
 	const UScrapRun& Run = *GetGame()->GetRun();
 	const float Place = bStatGrid ? 0.f : GetStatScroll();
 	const TSharedRef<SHorizontalBox> Lists = SNew(SHorizontalBox);
+	const int32 GoalRound = GetGame()->GetGoalRound();
 	const int32 PerColumn = FMath::DivideAndRoundUp(static_cast<int32>(EScrapStat::Count), FMath::Max(1, Columns));
 	TSharedPtr<SVerticalBox> List;
 	for (int32 i = 0; i < static_cast<int32>(EScrapStat::Count); ++i)
@@ -2274,9 +2426,11 @@ TSharedRef<SWidget> SScrapRoot::BuildStats(float Wide, float Tall, int32 Columns
 		const bool bCapped = Run.IsCapped(Stat);
 		// Whatever is above the cap does nothing, so the list stops there. The explanation has the full number.
 		const float Has = bCapped ? *Run.GetStatCap(Stat) : Run.GetStat(Stat);
-		const int32 Value = FMath::RoundToInt(Has);
+		const int32 Value = UScrapRun::Shown(Has);
 		const FLinearColor Color = bCapped ? ScrapStyle::Gold : Stat == EScrapStat::MaxHP || Value == 0 ? ScrapStyle::Cream : UScrapRun::IsGood(Stat, Value) ? ScrapStyle::Green : ScrapStyle::Red;
 		const FString Name = TEXT("Stat ") + StatId(Stat);
+		TSharedRef<SWidget> Mark = SNullWidget::NullWidget;
+		if (float Low = 0.f, High = 0.f; !bCapped && Run.GetGoal(Stat, GoalRound, Low, High)) Mark = SNew(SGoalMark).Way(UScrapRun::CompareGoal(Has, Low, High));
 		if (i % PerColumn == 0) Lists->AddSlot().FillWidth(1).Padding(i ? 16 : 0, 0, 0, 0)[ SAssignNew(List, SVerticalBox) ];
 		TSharedPtr<SButton> Row;
 		List->AddSlot().AutoHeight()
@@ -2288,9 +2442,10 @@ TSharedRef<SWidget> SScrapRoot::BuildStats(float Wide, float Tall, int32 Columns
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ SNew(SBox).WidthOverride(26).HAlign(HAlign_Left)[ Picture(TEXT("Stat_") + StatId(Stat), 19) ] ]
-					+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left).VAlign(VAlign_Center)[ Label(UScrapRun::StatName(Stat), 14, Soft, false) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(UScrapRun::StatName(Stat), 14, Soft, false) ]
+					+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(7, 0, 0, 0)[ Mark ]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[ bCapped ? MaxBadge() : SNullWidget::NullWidget ]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Stat == EScrapStat::Regen ? FString::Printf(TEXT("%g"), FMath::RoundToFloat(Has * 10.f) / 10.f) : FString::FromInt(Value), 14, Color) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(FString::FromInt(Value), 14, Color) ]
 				]
 			]
 		];
@@ -2312,6 +2467,15 @@ bool SScrapRoot::IsRowVisible(const FString& Name) const
 {
 	FVector2D At;
 	return StatList && CentreOf(Name, At) && StatList->GetCachedGeometry().IsUnderLocation(At);
+}
+
+bool SScrapRoot::IsTipInSight() const
+{
+	if (TipFor.IsEmpty() || !Tip->GetVisibility().IsVisible()) return false;
+	const FSlateRect All = GetCachedGeometry().GetLayoutBoundingRect(), Popup = Tip->GetCachedGeometry().GetLayoutBoundingRect();
+	const TSharedPtr<SWidget> Card = bStatGrid ? LootCard.Pin() : nullptr;
+	return Popup.GetArea() > 1.f && Popup.Left >= All.Left && Popup.Top >= All.Top && Popup.Right <= All.Right && Popup.Bottom <= All.Bottom
+		&& !(Card && FSlateRect::DoRectanglesIntersect(Popup, Card->GetCachedGeometry().GetLayoutBoundingRect()));
 }
 
 void SScrapRoot::UpdateTip(const FGeometry& Geometry)
@@ -2345,7 +2509,7 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 		if (Gun)
 		{
 			Tip->SetContent(GunTip(Now));
-			Tip->SlatePrepass(Geometry.Scale);
+			Tip->GetParentWidget()->SlatePrepass(Geometry.Scale); // what is around it too, or its first frame has the size of the last one
 		}
 		else if (!Now.IsEmpty())
 		{
@@ -2362,11 +2526,17 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[ Text(StatHelp(Stat), 14, ScrapStyle::Cream) ];
 			if (const FString Means = StatNow(Run, Stat); !Means.IsEmpty()) Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)[ Text(Means, 14, ScrapStyle::Green, true) ];
+			// What the mark beside it means.
+			if (float Low = 0.f, High = 0.f; !Run.IsCapped(Stat) && Run.GetGoal(Stat, GetGame()->GetGoalRound(), Low, High))
+			{
+				const int32 Way = UScrapRun::CompareGoal(Run.GetStat(Stat), Low, High);
+				Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)[ Text(FString::Printf(TEXT("%s for round %d. Winning builds often have %.0f to %.0f."), Way < 0 ? TEXT("Low") : Way > 0 ? TEXT("More than enough") : TEXT("About right"), GetGame()->GetGoalRound(), Low, High), 14, Way < 0 ? ScrapStyle::Orange : ScrapStyle::Green) ];
+			}
 			if (const TOptional<float> Cap = Run.GetStatCap(Stat))
 				Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)[ Run.IsCapped(Stat) ? Text(FString::Printf(TEXT("At its max of %.0f. More does nothing."), *Cap), 14, ScrapStyle::Orange, true) : Text(FString::Printf(TEXT("It stops at %.0f."), *Cap), 14, Soft) ];
 			Tip->SetContent(SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(ScrapStyle::Gold).Padding(1.5f)
 				[ SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(FLinearColor(0.02f, 0.021f, 0.03f, 1.f)).Padding(14)[ Lines ] ]);
-			Tip->SlatePrepass(Geometry.Scale);
+			Tip->GetParentWidget()->SlatePrepass(Geometry.Scale); // what is around it too, or its first frame has the size of the last one
 		}
 	}
 	if (Gun)
@@ -2384,7 +2554,17 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 	const FGeometry& List = StatList->GetCachedGeometry();
 	const FVector2D Size = Tip->GetDesiredSize() * 1.2f;
 	const float Left = Geometry.AbsoluteToLocal(List.LocalToAbsolute(FVector2D::ZeroVector)).X - 24.f, Right = Geometry.AbsoluteToLocal(List.LocalToAbsolute(List.GetLocalSize())).X + 24.f;
-	TipAt.X = Left - Size.X > 10.f ? Left - Size.X : Right;
+	const float Wide = Geometry.GetLocalSize().X;
+	if (const TSharedPtr<SWidget> Card = LootCard.Pin(); Card && bStatGrid)
+	{
+		// The stats under a mystery box fill the width of the screen. Right above them, on the near side of the item, nothing is covered.
+		const FGeometry& G = Card->GetCachedGeometry();
+		const float X = Geometry.AbsoluteToLocal(Middle).X, From = Geometry.AbsoluteToLocal(G.LocalToAbsolute(FVector2D::ZeroVector)).X, To = Geometry.AbsoluteToLocal(G.LocalToAbsolute(G.GetLocalSize())).X;
+		TipAt.X = X <= (From + To) * 0.5f + 1.f ? FMath::Clamp(X - Size.X * 0.5, 10.0, FMath::Max(10.0, From - Size.X - 16.0)) : FMath::Clamp(X - Size.X * 0.5, To + 16.0, FMath::Max(To + 16.0, Wide - Size.X - 10.0));
+		TipAt.Y = FMath::Max(10.0, Geometry.AbsoluteToLocal(List.LocalToAbsolute(FVector2D::ZeroVector)).Y - Size.Y - 50.0);
+		return;
+	}
+	TipAt.X = Left - Size.X > 10.f ? Left - Size.X : FMath::Clamp(static_cast<double>(Right), 10.0, FMath::Max(10.0, Wide - Size.X - 10.0));
 	TipAt.Y = FMath::Clamp(Geometry.AbsoluteToLocal(Middle).Y - Size.Y * 0.5, 10.0, FMath::Max(10.0, Geometry.GetLocalSize().Y - Size.Y - 10.0));
 }
 
@@ -2632,7 +2812,7 @@ TSharedRef<SWidget> SScrapRoot::BuildGuns()
 		{
 			const int32 Have = Run.GetSetCount(Set.Id);
 			if (Pass == 0 ? Have < 2 : Have != 1) continue;
-			Classes->AddSlot()[ SetBadge(Set, FString::Printf(TEXT("%d/6"), FMath::Min(Have, 6)), Run.DescribeSetBonus(Set, Have).Replace(TEXT("\n"), TEXT(", ")), 12, Pass == 0) ];
+			Classes->AddSlot()[ SetChip(Set, Run, 15) ];
 		}
 	if (!Run.GetCharacter().WeaponMods.IsEmpty()) Classes->AddSlot()[ Label(FString::Printf(TEXT("Holding %d:  %s"), Run.Weapons.Num(), *UScrapRun::DescribeMods(Run.GetCharacter().WeaponMods, Run.Weapons.Num()).Replace(TEXT("\n"), TEXT(", "))), 12, Soft) ];
 
@@ -2731,11 +2911,12 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 	const int32 Have = Run.Items.FindRef(I->Id);
 	const bool bPad = Controller->IsUsingPad();
 	// There is nothing to spend bolts on once the shops are gone.
-	const FString Bin = GetGame()->IsEndless() ? FString(TEXT("Leave it")) : FString::Printf(TEXT("Recycle  +%d bolts"), Run.GetRecycleValue());
-	return Frame(TEXT("MYSTERY BOX"), Line(Run.PendingBoxes > 1 ? FString::Printf(TEXT("Free, and yours to keep or recycle.  %d more to open."), Run.PendingBoxes - 1) : FString(TEXT("It is free. Keep what is inside, or recycle it for bolts.")), 20), SNew(SVerticalBox)
+	const FString Bin = GetGame()->IsEndless() ? FString(TEXT("Leave it")) : FString(TEXT("Recycle"));
+	TSharedPtr<SBox> Whole;
+	const TSharedRef<SWidget> Result = Frame(TEXT("MYSTERY BOX"), Line(Run.PendingBoxes > 1 ? FString::Printf(TEXT("Free, and yours to keep or recycle.  %d more to open."), Run.PendingBoxes - 1) : FString(TEXT("It is free. Keep what is inside, or recycle it for bolts.")), 20), SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 		[
-			SNew(SBox).WidthOverride(480).HeightOverride(520)
+			SAssignNew(Whole, SBox).WidthOverride(480).HeightOverride(520)
 			[
 				SNew(SBorder).BorderImage(ScrapStyle::CardBrush(I->Tier)).Padding(14)
 				[
@@ -2743,15 +2924,17 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Label(UScrapRun::RarityName(I->Tier) + FString(TEXT(" item")) + (Have > 0 ? FString::Printf(TEXT("  (have %d)"), Have) : FString()), 16, Shade) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2)[ Label(I->DisplayName, 27, ScrapStyle::Cream, true, 430.f) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 6)[ Glowing(ItemPicture(*I), 128, I->Tier) ]
-					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(WithWarning(WithLinks(Label(Run.DescribeForMe(*I), 19, ScrapStyle::Cream, true, 430.f), Run.GetLinked(I->Mods, I), 16), Run.CapWarning(*I), 14, 430.f), VAlign_Center) ]
+					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(WithWarning(WithLinks(Label(Run.DescribeForMe(*I), 19, ScrapStyle::Cream, true, 430.f), Run.GetLinked(I->Mods, I), 16, LinkSource(Run, I->Mods, Run.GetLinked(I->Mods, I))), Run.CapWarning(*I), 14, 430.f), VAlign_Center) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(I->Description, 14, Soft, false, 430.f) ]
 					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it  (A)") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(Bin + (bPad ? TEXT("  (hold Y)") : TEXT("  (2)")), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(Bin + (bPad ? TEXT("  (hold Y)") : TEXT("  (2)")) + (GetGame()->IsEndless() ? FString() : FString::Printf(TEXT("    +%d"), Run.GetRecycleValue())), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle"), GetGame()->IsEndless() ? nullptr : Picture(TEXT("Stat_Salvage"), 26).ToSharedPtr()) ]
 				]
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 12, 0, 0)[ BuildStats(1500, 206, 5) ],
 		FString(), SNullWidget::NullWidget, 0.75f, FLinearColor(0.8f, 0.5f, 1.f));
+	LootCard = Whole;
+	return Result;
 }
 
 void SScrapRoot::PickLevelUp(int32 Index)
@@ -2844,7 +3027,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLevelUp()
 		const TSharedRef<SWidget> What = WithWarning(WithLinks(SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[ Picture(StatPicture({ Choice.Mod }), 24) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(UScrapRun::DescribeMods({ Choice.Mod }, 1.f, Run.GetCharacter().RegenScale), 18, ScrapStyle::Green, true, 280.f) ],
-			Run.GetLinked({ Choice.Mod }), 15),
+			Run.GetLinked({ Choice.Mod }), 15, LinkSource(Run, { Choice.Mod }, Run.GetLinked({ Choice.Mod }))),
 			Run.CapWarning({ Choice.Mod }), 14, 320.f);
 		Cards->AddSlot().AutoWidth().Padding(i ? 14 : 0, 0, 0, 0)
 		[

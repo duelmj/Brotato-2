@@ -2657,11 +2657,18 @@ def Stat_Ranged(m):  # an assault rifle with a curved magazine, drawn stout so t
 
 
 @picture
-def Stat_Fire(m):  # a flame
-    o = Mat((1.0, 0.26, 0.02), glow=0.7, wear=1.1)
-    m.flame((0, 0, -32), 26, 72, o, HOT, 6)
-    m.ball((4, 0, -20), (38, 46, 30), o, seg=20, rings=14)
-    m.ball((18, 0, -20), (16, 20, 18), Mat((1.0, 0.80, 0.25), glow=1), seg=14, rings=10)
+def Stat_Fire(m):  # a red flame with three tongues, orange and yellow inside
+    def smooth(points, steps=6):
+        out = []
+        for i in range(len(points)):
+            a, b, c, d = (points[(i + k - 1) % len(points)] for k in range(4))
+            for n in range(steps):
+                t = n / steps
+                out.append(tuple(0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t ** 3) for k in (0, 1)))
+        return out
+    shape = smooth([(0, -40), (20, -35), (30, -18), (28, 2), (23, 20), (16, 4), (11, 22), (-3, 46), (-6, 24), (-15, 8), (-23, 23), (-29, 2), (-30, -18), (-20, -35)])
+    for size, x, low, mat in ((1, 0, 0, Mat((0.85, 0.02, 0.01), glow=0.35, wear=1.1)), (0.66, 7, -11, Mat((1.0, 0.16, 0.01), glow=0.6)), (0.36, 13, -21, Mat((1.0, 0.62, 0.06), glow=0.9))):
+        m.poly((x, 0, low), [(y * size, z * size) for y, z in shape], 12, mat, bevel=2 * size)
 
 
 @picture

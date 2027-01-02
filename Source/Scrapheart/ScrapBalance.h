@@ -160,6 +160,8 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") float OrbitDamagePerRound = 2.2f;
 	UPROPERTY(config, EditAnywhere, Category = "Gadgets") int32 InterestMax = 40;
 	UPROPERTY(config, EditAnywhere, Category = "Content") TArray<FScrapItemDef> Items;
+	/** For the marks in the stats panel. Tools/Goals.py writes them. */
+	UPROPERTY(config, EditAnywhere, Category = "Levels") TArray<FScrapStatGoal> StatGoals;
 	/** Small buffs offered on a level up. */
 	UPROPERTY(config, EditAnywhere, Category = "Levels") TArray<FScrapStatMod> LevelUps;
 	/** Level N takes (N + LevelBase) squared points. A kill is worth 1. */

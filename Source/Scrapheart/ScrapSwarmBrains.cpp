@@ -470,7 +470,7 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		E.Charge = FMath::Max(0.f, E.Charge - Dt * 5.f);
 		break;
 
-	case EScrapBrain::Runner: // flees, and slips away with the bolts after a while
+	case EScrapBrain::Runner: // flees until it is scrapped or the round ends
 	{
 		const float Edge = Game->GetArenaHalf() - 380.f;
 		// Away from the player, along the walls instead of into them.
@@ -481,12 +481,6 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 		E.Aim = FMath::VInterpNormalRotationTo(E.Aim, Way.GetSafeNormal2D(), Dt, 260.f);
 		E.Vel = E.Aim * E.Speed * (Dist < D.PreferredRange ? 1.f : 0.55f);
 		E.Yaw = E.Aim.Rotation().Yaw;
-		if (E.Age > D.AttackInterval)
-		{
-			E.bSpent = true;
-			Pop(EnemyCenter(E) + FVector(0, 0, 90), TEXT("GOT AWAY!"), FLinearColor(0.8f, 0.8f, 0.8f), 1.6f);
-			Puff(EnemyCenter(E), 6, 200.f, 60.f);
-		}
 		break;
 	}
 

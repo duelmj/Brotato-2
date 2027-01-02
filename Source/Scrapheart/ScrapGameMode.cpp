@@ -562,6 +562,15 @@ void AScrapGameMode::StartRound(int32 NewRound)
 }
 
 /** Rare thieves with a sack of bolts. Items can bring more than one a round. */
+int32 AScrapGameMode::GetGoalRound() const
+{
+	if (Mode != EScrapMode::Rounds || bEndless || Phase == EScrapPhase::MainMenu) return 0;
+	const bool bBetween = Phase == EScrapPhase::RoundClear || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot || Phase == EScrapPhase::Special || Phase == EScrapPhase::Shop;
+	const int32 Goal = Round + (bBetween ? 1 : 0); // a lost round that is played again has already been taken off
+	// Everybody starts round 1 with what their clanker has.
+	return Goal >= 2 && Goal <= GetRoundCount() ? Goal : 0;
+}
+
 void AScrapGameMode::PlanBandits()
 {
 	const UScrapBalance& B = UScrapBalance::Get();

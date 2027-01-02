@@ -170,6 +170,12 @@ public:
 	static FString FormatTime(float Seconds);
 	static FString StatName(EScrapStat Stat);
 	/** RegenScale is the clanker's own, for cards shown during a run. */
+	/** How much of a stat winning builds have in a round. False if there is nothing to say about it, such as for a stat you cannot use. */
+	bool GetGoal(EScrapStat Stat, int32 Round, float& Low, float& High) const;
+	/** -1 is less than winning builds have, 0 about as much, 1 more. */
+	static int32 CompareGoal(float Has, float Low, float High) { return Has < Low ? -1 : Has > High ? 1 : 0; }
+	/** A stat as the stats panel shows it: without what is behind the point. The game itself keeps counting with all of it. */
+	static int32 Shown(float Amount) { return FMath::TruncToInt(Amount + (Amount < 0.f ? -0.001f : 0.001f)); }
 	static FString DescribeMods(const TArray<FScrapStatMod>& Mods, float Scale = 1.f, float RegenScale = 1.f);
 	static FString DescribeItem(const FScrapItemDef& Item, float RegenScale = 1.f);
 	/** The same for this clanker, with how many weapons count for it right now. */

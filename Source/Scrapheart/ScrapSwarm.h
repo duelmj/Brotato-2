@@ -196,6 +196,7 @@ struct FScrapSentry
 	EScrapSentry Kind = EScrapSentry::Gun;
 	float Strength = 1.f; // 1 is one from an item
 	int32 Weapon = INDEX_NONE; // the weapon slot that built it
+	bool IsReady() const { return Wait <= 0.f; }
 };
 struct FScrapMine { FVector Pos; float Age = 0.f; int32 Weapon = INDEX_NONE; };
 /** A robot chicken. Nothing can hurt it, and it knows. */
@@ -369,6 +370,8 @@ public:
 	void DrawSmoke(const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Seed);
 	/** Paint on the floor. */
 	void DrawMark(EScrapSprite Kind, const FVector& Pos, float Size, const FLinearColor& Color, float Strength, float Progress = 0.f);
+	/** A ring that shows how far something of yours reaches. It lies over every other mark and light on the floor, and the one that heals over the one that slows. */
+	void DrawReach(const FVector& Pos, float Size, const FLinearColor& Color, float Strength, bool bHeals);
 	void DrawGun(const FTransform& Base, const FScrapWeaponDef& Weapon, int32 Tier, float Recoil, bool bShadow);
 
 private:

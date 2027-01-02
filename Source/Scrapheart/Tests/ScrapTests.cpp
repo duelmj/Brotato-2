@@ -1031,6 +1031,22 @@ bool FScrapBuildTest::RunTest(const FString&)
 	auto Give = [](UScrapRun* Run, FName Id) { FScrapOffer O; O.Id = Id; return Run->Grant(O); };
 	UScrapRun* Run = NewRun();
 
+	// The marks in the stats panel: less than winning builds have, about as much, or more.
+	float Low = 0.f, High = 0.f;
+	TestTrue("Max HP has a goal in round 10", Run->GetGoal(EScrapStat::MaxHP, 10, Low, High) && Low > 0.f && High > Low);
+	TestEqual("Too little", UScrapRun::CompareGoal(Low - 1.f, Low, High), -1);
+	TestEqual("About right", UScrapRun::CompareGoal((Low + High) / 2.f, Low, High), 0);
+	TestEqual("More than enough", UScrapRun::CompareGoal(High + 1.f, Low, High), 1);
+	const float Early = Low;
+	TestTrue("It asks for more later", Run->GetGoal(EScrapStat::MaxHP, 20, Low, High) && Low > Early);
+	TestFalse("Luck has none, as it depends on the build", Run->GetGoal(EScrapStat::Luck, 10, Low, High));
+	TestFalse("There is none after the last round", Run->GetGoal(EScrapStat::MaxHP, 21, Low, High));
+
+	// The stats panel shows stats without what is behind the point.
+	TestEqual("7.9 shows as 7", UScrapRun::Shown(7.9f), 7);
+	TestEqual("-2.5 shows as -2", UScrapRun::Shown(-2.5f), -2);
+	TestEqual("A whole number stays", UScrapRun::Shown(0.1f * 30.f), 3);
+
 	// Counting weapons: it follows what is held, also when a weapon is sold.
 	Run->Weapons = { { "BigWrench", 1 }, { "Cleaver", 1 }, { "RivetGun", 1 } };
 	float Before = Run->GetStat(EScrapStat::Melee);
@@ -1065,7 +1081,7 @@ bool FScrapBuildTest::RunTest(const FString&)
 		Link->AddStat(EScrapStat::Armor, 3.f);
 		TestTrue("Below it the card shows exactly what you get", More.Num() == 1 && More[0].Amount == Link->GetStat(EScrapStat::Damage) - Now && More[0].Amount > 0.f);
 		int32 Links = 0;
-		for (const FScrapItemDef& I : B.Items) if (!I.FromMods.IsEmpty()) { ++Links; TestTrue(I.DisplayName + TEXT(" has a limit and says so"), I.FromMost > 0 && UScrapRun::DescribeItem(I).Contains(TEXT("at most"))); }
+		for (const FScrapItemDef& I : B.Items) if (!I.FromMods.IsEmpty()) { ++Links; TestTrue(I.DisplayName + TEXT(" has a limit and says so"), I.FromMost > 0 && UScrapRun::DescribeItem(I).Contains(TEXT("(Max "))); }
 		TestTrue("All of them are checked", Links >= 8);
 	}
 
@@ -1115,7 +1131,7 @@ bool FScrapPointsTest::RunTest(const FString&)
 			TestTrue("And it never falls to nothing", Run->GetBaseHit(W, 1) > 0.f);
 		}
 		TestTrue(Name + FString::Printf(TEXT(" is used by several weapons (%d)"), Users), Users >= 7);
-		for (int32 Tier = 1; Tier <= UScrapRun::MaxTier; ++Tier) TestTrue(Name + FString::Printf(TEXT(" can be bought at rarity %d"), Tier), B.Items.ContainsByPredicate([&](const FScrapItemDef& I) { return I.Tier == Tier && I.Map.IsNone() && I.Mods.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == Stat && M.Amount > 0.f; }); }));
+		for (int32 Tier = 1; Tier <= UScrapRun::MaxTier; ++Tier) TestTrue(Name + FString::Printf(TEXT(" can be bought at rarity %d"), Tier), B.Items.ContainsByPredicate([&](const FScrapItemDef& I) { return I.Tier == Tier && I.Map.IsNone() && I.Mods.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == Stat && M.Amount > 0.f; }) || (Stat == EScrapStat::Engineering && I.Tier == Tier && I.Map.IsNone() && UScrapRun::IsGadget(I.Perk)); })); // turrets give nothing else
 		TestTrue(Name + TEXT(" comes at level ups"), B.LevelUps.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == Stat; }));
 	}
 	for (const FScrapWeaponDef& W : B.Weapons)
@@ -1152,10 +1168,10 @@ bool FScrapPointsTest::RunTest(const FString&)
 	Mix->Weapons.Add({ "Cleaver", 1 });
 	TestEqual("Two of each are", Mix->GetDamageMultiplier(), Alone + Odd.PerkAmount / 100.f, 0.001f);
 
-	// What makes the shop: three quarters of all items cost you something.
+	// Some items cost you something, but not most of them: 30 to 50%.
 	int32 Bad = 0;
 	for (const FScrapItemDef& I : B.Items) Bad += I.Perk == EScrapPerk::StartHurt || I.Mods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); }) || I.FromMods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); }) || I.ForMods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); }) || I.RoundMods.ContainsByPredicate([](const FScrapStatMod& M) { return !UScrapRun::IsGood(M.Stat, M.Amount); });
-	TestTrue(FString::Printf(TEXT("About three quarters of all items have a drawback (%d of %d)"), Bad, B.Items.Num()), Bad > B.Items.Num() * 0.68f && Bad < B.Items.Num() * 0.82f);
+	TestTrue(FString::Printf(TEXT("30 to 50%% of all items have a drawback (%d of %d)"), Bad, B.Items.Num()), Bad > B.Items.Num() * 0.3f && Bad < B.Items.Num() * 0.5f);
 	return true;
 }
 

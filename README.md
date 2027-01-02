@@ -18,7 +18,7 @@ Hellforge and Reactor Nine each have their own 21 evil clankers and five final b
 
 - Play each run in first person or overhead
 - 5 specials that charge as you deal damage. After round 10 you choose one of three random ones
-- 21 clankers, 35 weapons with 4 tiers each, and 223 items in four rarities. About three quarters of the items have a drawback
+- 21 clankers, 35 weapons with 4 tiers each, and 223 items in four rarities. Fewer than half of the items have a drawback
 - Melee and ranged weapons in nine sets: hold several from one set and you get its bonus while you do
 - Four kinds of damage points next to % Damage: Melee, Ranged, Fire and Engineering. Each weapon uses its own share of them, shown on its card
 - Octave can carry 12 weapons, but each one costs some damage and speed
@@ -60,7 +60,7 @@ Open **Strategy Guide.html** for the best plans for each clanker and difficulty,
 
 These are the normal controls. You can change them all under Settings, Change controls.
 
-In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. On the clanker screen, select a clanker with A or a click first. X (**M** on the keyboard) switches the map. Then **Start run**, Menu or Enter starts the run. In the shop, A buys, X locks or unlocks the card you are on, holding Y (or A on the Reroll button) for half a second rerolls, holding a Sell button sells, B opens and closes your items, the right stick or the mouse wheel scrolls the stats and View (the button with two squares) starts the next round. Go to a stat, or point at one, to see what it does. After opening a mystery box, A takes the item and holding Y recycles it. Holding Y also rerolls a level up. On the Help screen, LB and RB switch tabs, and left and right switch the pages inside one. Menu (Esc on the keyboard) pauses everywhere, the shop and level ups included.
+In menus, a controller uses the left stick or d-pad to move, A to select and B to go back. On the clanker screen, select a clanker with A or a click first. X (**M** on the keyboard) switches the map. Then **Start run**, Menu or Enter starts the run. In the shop, A buys, X locks or unlocks the card you are on, holding Y (or A on the Reroll button) for a moment rerolls, holding a Sell button sells, B opens and closes your items, the right stick or the mouse wheel scrolls the stats and View (the button with two squares) starts the next round. Go to a stat, or point at one, to see what it does. After opening a mystery box, A takes the item and holding Y recycles it. Holding Y also rerolls a level up. On the Help screen, LB and RB switch tabs, and left and right switch the pages inside one. Menu (Esc on the keyboard) pauses everywhere, the shop and level ups included.
 
 You choose the map first, and can still change it on the clanker screen, where you also choose the view. Both stay for the whole run. The Help page in the pause menu lists every weapon, weapon set, item, special and enemy.
 

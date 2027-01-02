@@ -80,7 +80,7 @@ protected:
 	TMap<const SWidget*, TPair<FString, FSlateRect>> Spots;
 	void LookForFlash();
 	TMap<const SWidget*, TPair<FString, FSlateRect>> FlashSpots;
-	int32 FlashBuilds = -1, FlashLooks = 0, SellPart = 0;
+	int32 FlashBuilds = -1, FlashLooks = 0, SellPart = 0, GunPart = 0, SearchPart = 0, LootTip = 0;
 	bool bFlashDue = false, bPadAtBox = false;
 	FString FlashTip;
 	FVector2D FlashTipAt = FVector2D::ZeroVector;

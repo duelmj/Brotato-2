@@ -46,6 +46,8 @@ public:
 	bool IsDrawn() const;
 	/** The stat being explained, such as Stat Luck. */
 	const FString& GetTip() const { return TipFor; }
+	/** For tests: the whole popup is on the screen and does not cover the item in a mystery box. */
+	bool IsTipInSight() const;
 	void ClosePage() { bGoingBack = true; OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); bGoingBack = false; }
 	EScrapPage GetPage() const { return Page; }
 	static FString PictureOfItem(const FScrapItemDef& Item);
@@ -67,6 +69,8 @@ public:
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
 	/** The button a controller would press. */
 	const FString& GetSelected() const { return Selected; }
+	/** For tests: puts the controller on this button. */
+	void SelectForTest(const FString& Name) { Selected = Name; }
 	FName GetChosen() const { return Chosen; }
 
 private:
@@ -88,6 +92,8 @@ private:
 	void AskContinue();
 	/** Also the Give items cheat, which is the same list with a button on each card. */
 	TSharedRef<SWidget> BuildHelp();
+	TSharedRef<SWidget> BuildHelpCards(FString& Note);
+	void SearchGive(const FString& Text);
 	void Give(const FScrapOffer& Offer, const FString& Name);
 	void SetGiveTier(int32 Tier);
 	bool OnGivePadKey(const FKey& Key, bool bRepeat);
@@ -135,6 +141,7 @@ private:
 	TSharedPtr<SBox> Tip;
 	FString TipFor;
 	FVector2D TipAt = FVector2D::ZeroVector;
+	TWeakPtr<SWidget> LootCard; // the item in a mystery box
 	int32 TipWait = 0; // frames until the popup looks at a new screen
 	int32 Builds = 0; // how often a screen was made
 	TSharedRef<SWidget> BuildGuns();
@@ -152,7 +159,7 @@ private:
 	void Reroll();
 	void RerollLevelUp();
 	/** Y, or A on the button itself, has to be held this long, so nobody rerolls by accident. Recycling a mystery box too, and selling, with the mouse as well. The button fills up meanwhile. */
-	static constexpr double HoldSeconds = 0.5;
+	static double HoldTime(const FString& Name) { return IsSell(Name) ? 0.5 : 0.3; } // a sold weapon is gone for good, so that takes longer
 	void HoldReroll(const FString& Name, const FKey& Key);
 	static bool IsSell(const FString& Name) { return Name.StartsWith(TEXT("Sell ")); }
 	void HoldSell(const FString& Name, const FKey& Key);
@@ -214,6 +221,8 @@ private:
 	int32 GiveTier = 1;
 	bool bKeepScroll = false;
 	FString GiveNotice;
+	FString GiveSearch;
+	TSharedPtr<class SEditableTextBox> SearchBox;
 	TArray<FString> GiveNames; // the buttons in reading order, for a controller
 	TSharedPtr<SScrollBox> HelpList;
 	TSharedPtr<SScrollBox> ItemList; // the one in the shop

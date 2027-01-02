@@ -21,30 +21,28 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Where things stand (2027-01-01)
 
-- **Version 0.21 is on `main`** and in `Dist/Windows`. It is a small update with the owner's first notes on the menus of 0.2: shorter holds, no flashes, a new picture for Ranged Damage, and a shop where only the stats scroll. The report on 0.2 is at the top of `OVERNIGHT.md`, and every note with its status is in `PLAYER_FEEDBACK.md`. The owner has started playing 0.2, and has not said yet how its fights feel.
+- **Version 0.2.2 is on `main`** and in `Dist/Windows`. Every note of the owner with its status is in `PLAYER_FEEDBACK.md`, and the report on 0.2 is at the top of `OVERNIGHT.md`.
+- **The balance of 0.2.2 is untested**, as the owner wanted no balancing yet. Players are stronger than in 0.2: 66 items lost their drawback, and Bolt Bandits stay until they are caught, which means more bolts. Seven turret and mine items give nothing else any more. The marks in the stats panel still come from bot games of 0.2.
+- While the owner plays, do not build or run checks, as that slows their game down.
 - Version 0.1 is kept in `Dist/Windows-0.1`, so the owner can go back.
-- Next to judge by playing 0.2: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, and how the specials feel now that they come once or twice a round.
-- Hardly tried by the owner yet: the Golden Cock, and items for Explosive Damage (Short Fuse, Demolition Permit, Lucky Matchbox). Magma Carter's maroon footprints were approved from pictures.
-- A full review of the code is done (2026-12-30). In 0.2, round 13 runs at 59 to 63 fps and round 19 at 56 to 63 on every map, and about the same at 2x and 4x.
-- The owner tried and approved with a real controller: the shop's controller buttons, rerolling a level up, the hint for the special, the items list with details, and the fix for a controller that went dead after a click on an empty spot.
-- The owner approved Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the new shop cards.
-- The owner tested the menus, the clanker screen and first person looking with a real Xbox controller over Bluetooth and approved them.
-- `Dist/Windows/Rise of the Clankers.exe` and `Dist/Rise-of-the-Clankers-Windows.zip` are built from the code on `main`.
-- The game writes a play log of every run (`ScrapJournal.cpp`). It works on the owner's real runs too.
+- To be judged by the owner: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, how the specials feel now that they come once or twice a round, the Golden Cock, and items for Explosive Damage.
+- Speed in 0.2: 59 to 63 fps in round 13 and 56 to 63 in round 19, on every map.
+- Approved by the owner: the menus, the clanker screen and first person looking with a real Xbox controller, the shop's controller buttons, Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the shop cards.
+- The game writes a play log of every run (`ScrapJournal.cpp`).
 - How menus work with a controller:
   - Help: LB and RB switch tabs. Left and right switch the pages inside a tab.
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
-  - Left and right stay in the row you are on. Going back from a screen lands on the button it was opened with.
+  - Left and right stay in the row you are on, and a weapon you hold counts as one row with all its buttons. A wide button right above or below counts as straight ahead. Going back from a screen lands on the button it was opened with.
   - Clanker screen: X (M on the keyboard) switches the map. The game mode has no shortcut, on purpose.
-  - Mystery box: A takes the item, holding Y recycles it.
-  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for half a second rerolls (`HoldSeconds`, the same for selling and recycling; the button fills up, also at a level up; R and clicks work at once), B opens and closes the items list, the right stick or the mouse wheel scrolls the stats from anywhere, and View starts the next round. The items panel only shows pictures of the newest items and never scrolls. After buying there is a wait of a quarter of a second. The shop button shows the View icon, two stacked squares, and no longer says "Timeout". Combining has no controller shortcut any more, only its buttons.
+  - Mystery box: A takes the item, also while you are on a stat, and holding Y recycles it. A stat's description shows above the stats, beside the item.
+  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for 0.3 seconds rerolls (`HoldTime`, the same for recycling; selling takes 0.5, which the owner likes; the button fills up, also at a level up; R and clicks work at once), B opens and closes the items list, the right stick or the mouse wheel scrolls the stats from anywhere, and View starts the next round. The items panel only shows pictures of the newest items and never scrolls. After buying there is a wait of a quarter of a second. Combining has no controller shortcut, only its buttons.
   - After buying with a controller, the selection goes to the next card that can be bought, then to Reroll.
   - Only the main direction of a stick counts, and lists scroll smoothly.
   - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 
 ## Next steps
 
-- The owner plays 0.21 and says how it feels. Write it down in `PLAYER_FEEDBACK.md` and go from there.
+- Balancing, once the owner gives their full feedback and play logs of 0.2.2: read the logs, run bot games on every level, change what is needed, and then run `Tools/Goals.py` with the new games for the marks in the stats panel.
 - The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
 
 Set aside by the owner for later:
@@ -86,7 +84,7 @@ Set aside by the owner for later:
 - Work on `main`, commit after every working step, and push to `main` on GitHub when the work is finished and the checks it needs pass. This is standing permission: do not ask each time.
 - Do not make a branch or a pull request unless the owner asks for one.
 - If the owner says to hold something back or wants to test first, do not push it until they say so.
-- Every update of the game on `main` gets a new version: raise `ProjectVersion` in `Config/DefaultGame.ini` once per push, before packaging, and start that commit's message with it, such as "Version 0.21:". Small updates count up as 0.21, 0.22 and so on. Only larger changes get the next 0.x, such as 0.3. 1.0 is the launch. Changes to notes or tools alone get no new version.
+- Every update of the game on `main` gets a new version: raise `ProjectVersion` in `Config/DefaultGame.ini` once per push, before packaging, and start that commit's message with it, such as "Version 0.2.1:". Small updates count up as 0.2.1, 0.2.2 and so on (the first one went out as "0.21"). Only larger changes get the next 0.x, such as 0.3. 1.0 is the launch. Changes to notes or tools alone get no new version.
 - If something could not be fully tested, it can still go to `main`, but say so in the reply.
 - Never force push, and never push builds that do not compile. Check that no personal details are in what you push.
 
@@ -97,11 +95,11 @@ Set aside by the owner for later:
 - Keep it quick. Small fixes have taken too long before. Do what was asked, without extra features or clean-up.
 
 **The owner's feedback: `PLAYER_FEEDBACK.md`**
-- Whenever the owner says something about how the game plays, add it there in the same turn, under the version they played. Update the status when something is done about it.
+- Whenever the owner says something about how the game plays, add it there in the same turn, under the version they played. While they are still playing, write the change but hold the build until they ask for it. Update the status when something is done about it.
 - Read it before any balancing, and check what changed since the version a note is about.
 
 **Keeping these notes current**
-- Update "Where things stand" and "Next steps" when a piece of work is finished. Add lasting decisions and costly mistakes here without being asked, and remove what is no longer true. Keep it short.
+- The owner wants this file kept current without asking. Update "Where things stand" and "Next steps" when a piece of work is finished. Add lasting decisions and costly mistakes here without being asked, and remove what is no longer true. Keep it short.
 
 ## Analyzing the owner's games
 
@@ -134,7 +132,7 @@ Reading the logs correctly:
 - Weapons aim themselves only in the overhead view. In first person the player aims, with an auto-fire toggle.
 - Every hit does damage, except a dodged one. One enemy is fair, being surrounded is deadly, so the player leads the crowd around and fights it in bits.
 - A death should feel fair: with a good health build, no ordinary evil clanker kills from full health in one hit. Skipping health is still punished. Losing often is fine.
-- The shop sells weapons and items only, and "upgrade" means a level up. About three quarters of the items have a drawback (a check wants 68 to 82%). An item that turns one stat into another has a limit, and the card shows the real amount you would get.
+- The shop sells weapons and items only, and "upgrade" means a level up. 30 to 50% of the items have a drawback (owner, 2027-01-01; a check wants the same, now 41%). It belongs on strong items and real trade-offs, not as a small tax on simple ones. Items that put a turret, mines or something like it in the game have none, and give only that. An item that turns one stat into another has a limit, and the card shows the real amount you would get.
 - Four kinds of damage points, as in Brotato: Melee, Ranged, Fire and Engineering (`Shares` of a weapon). A weapon adds its share of them to its base damage, then % Damage multiplies. Points from items are worth more on weapons of a higher level (`WeaponTierShare`). Turrets, mines and other gadgets grow with Engineering only, not with % Damage.
 - Life steal gives back at most 7 HP a second (`MaxLeechPerSecond`), so that it keeps up with HP regen for the same bolts.
 - Plain guns go through one enemy. In late rounds ranged weapons were far behind melee without it. Going through more than that hardly helps.
@@ -187,7 +185,8 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance (`--port` lets two batches run side by side). The expert comes in three styles that only fight differently: `expert` (balanced, the one in the game), `aggressive` and `defensive`. A full batch shares its games out between them.
-- `rules` stages small fights for rules that only show while playing, such as turrets, piercing, pickup range and the shockwaves of bosses (`ScrapBotRules.cpp`). Add a case there for a new weapon or gadget.
+- `rules` stages small fights for rules that only show while playing, such as turrets, piercing, pickup range and the shockwaves of bosses (`ScrapBotRules.cpp`). Add a case there for a new weapon or gadget. `-ScrapBotRules -ScrapBotPictures` takes pictures of the healing turret and its ring instead.
+- `python Tools/Goals.py <folder>` works out the marks in the stats panel from won bot games (`StatGoals`): green dot, red arrow down, green arrow up. Only for the eight stats every build needs, as the right amount of the others depends on the build. Run it after changing the balance.
 - `python Tools/Hits.py` prints the worst single hit of each round and level as a share of a normal build's health.
 - `python Tools/PlayLog.py` reads the owner's play logs in `%LOCALAPPDATA%/Scrapheart/Saved/PlayLog`: see "Analyzing the owner's games". The logs stay on the PC and are saved between fights, so a crash loses that fight.
 - In the guide, half of a weapon's grade is short fights and half is long runs. Every item fight needs comparison fights with the same seeds, or all grades shift together. Items made for a build are graded inside it (`NEEDS_BUILD`). Items that are weak alone but strong in numbers, such as Loose Matches, get advice instead of a grade.

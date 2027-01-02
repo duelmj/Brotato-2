@@ -24,7 +24,8 @@ namespace
 	constexpr int32 NumModels = static_cast<int32>(EScrapModel::Count);
 	constexpr int32 LightBatch = (NumShapes + NumModels) * 2;
 	constexpr int32 MarkBatch = LightBatch + 1;
-	constexpr int32 NumBatches = MarkBatch + 1;
+	constexpr int32 SlowBatch = MarkBatch + 1, HealBatch = SlowBatch + 1; // your own rings, over all the others
+	constexpr int32 NumBatches = HealBatch + 1;
 	int32 FloatsIn(int32 Batch) { return Batch < NumShapes * 2 ? 4 : Batch < LightBatch ? 8 : 6; }
 
 	/** Draws the moving parts of one machine in one set of colours. */
@@ -85,6 +86,15 @@ void AScrapSwarm::DrawMark(EScrapSprite Kind, const FVector& Pos, float Size, co
 	FBatch& Batch = Batches[MarkBatch];
 	Batch.Transforms.Add(FTransform(FQuat::Identity, Pos, FVector(Size / 100.f)));
 	Batch.Data.Append({ Color.R, Color.G, Color.B, Strength, static_cast<float>(Kind), Progress });
+}
+
+void AScrapSwarm::DrawReach(const FVector& Pos, float Size, const FLinearColor& Color, float Strength, bool bHeals)
+{
+	// A darker color that covers more: as faint as before on the floor, but it does not drown in fire and light.
+	constexpr float Cover = 2.5f;
+	FBatch& Batch = Batches[bHeals ? HealBatch : SlowBatch];
+	Batch.Transforms.Add(FTransform(FQuat::Identity, Pos, FVector(Size / 100.f)));
+	Batch.Data.Append({ Color.R / Cover, Color.G / Cover, Color.B / Cover, Strength * Cover, static_cast<float>(EScrapSprite::Ring), 0.f });
 }
 
 void AScrapSwarm::DrawGun(const FTransform& Base, const FScrapWeaponDef& W, int32 Tier, float Recoil, bool bShadow)
@@ -193,7 +203,7 @@ void AScrapSwarm::DrawChickens()
 		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), CrowdRadius * 2.f * Click, FLinearColor(0.45f, 1.f, 0.1f), (0.10f + 0.28f * Hot2) * (1.f - Click), 0.f, true);
 	}
 	if (Game->GetPhase() == EScrapPhase::Combat && Run->GetPerk(EScrapPerk::Aura) > 0.f)
-		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), AuraRadius * 2.f, FLinearColor(0.3f, 0.7f, 1.f), 0.04f, 0.f, true); // barely visible, on purpose
+		DrawReach(Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), AuraRadius * 2.f, FLinearColor(0.3f, 0.7f, 1.f), 0.02f, false); // barely visible, on purpose
 }
 
 void AScrapSwarm::DrawBoss(const FScrapEnemy& E, const FTransform& Base)
@@ -576,9 +586,18 @@ void AScrapSwarm::DrawGadgets()
 		const int32 Kind = static_cast<int32>(S.Kind);
 		P.Paint = S.bServer ? FLinearColor(0.35f, 0.12f, 0.6f) : Paints[Kind];
 		P.Accent = Accents[Kind];
-		if (S.Kind == EScrapSentry::Medic) DrawMark(EScrapSprite::Ring, S.Pos + FVector(0, 0, 3), UScrapBalance::Get().Turrets[Kind].Range, P.Accent, 0.18f); // stand in here
+		if (S.Kind == EScrapSentry::Medic) DrawReach(S.Pos + FVector(0, 0, 3), UScrapBalance::Get().Turrets[Kind].Range * 2.f, P.Accent, 0.09f, true); // it heals you anywhere in here
 		DrawModel(EScrapModel::SentryBase, FTransform(FRotator(0, 45, 0), S.Pos), P);
 		DrawModel(EScrapModel::SentryHead, FTransform(FRotator(0, S.Yaw, 0), S.Pos + FVector(0, 0, 88) - FRotator(0, S.Yaw, 0).Vector() * 8.f * S.Recoil), P);
+		if (S.Kind == EScrapSentry::Medic)
+		{
+			// The lamp on its antenna covers the one in the model: green when it can heal, yellow while it recharges.
+			const FTransform Head(FRotator(0, S.Yaw, 0), S.Pos + FVector(0, 0, 88) - FRotator(0, S.Yaw, 0).Vector() * 8.f * S.Recoil);
+			const FVector Lamp(-14, 10, 31);
+			const FLinearColor Color = S.IsReady() ? FLinearColor(0.05f, 1.f, 0.15f) : FLinearColor(1.f, 0.65f, 0.03f);
+			Draw(EScrapShape::Sphere, Head, Lamp, FVector(11), Color, 1.2f, NoTurn, false);
+			DrawLight(EScrapSprite::Glow, Head.TransformPosition(Lamp), 34, Color, 0.5f);
+		}
 		if (S.Recoil > 0.7f) DrawLight(EScrapSprite::Star, S.Pos + FVector(0, 0, 90) + FRotator(0, S.Yaw, 0).Vector() * 62.f, 100, P.Accent, 1.f);
 	}
 	P.Paint = Mine;
@@ -875,8 +894,8 @@ void AScrapSwarm::FlushBatches()
 			C->SetNumCustomDataFloats(FloatsIn(i));
 			const bool bShape = i < NumShapes * 2, bSprite = i >= LightBatch;
 			C->SetStaticMesh(bShape ? Basic(Shapes[i / 2]) : bSprite ? Basic(TEXT("Plane")) : ScrapModels::LoadFor(Theme, ScrapModels::Name(static_cast<EScrapModel>(i / 2 - NumShapes))));
-			C->SetMaterial(0, Material(bShape ? TEXT("M_ScrapInstanced") : i == LightBatch ? TEXT("M_ScrapLight") : i == MarkBatch ? TEXT("M_ScrapMark") : TEXT("M_ScrapModel")));
-			C->SetTranslucentSortPriority(i == LightBatch ? 1 : 0);
+			C->SetMaterial(0, Material(bShape ? TEXT("M_ScrapInstanced") : i == LightBatch ? TEXT("M_ScrapLight") : i >= MarkBatch ? TEXT("M_ScrapMark") : TEXT("M_ScrapModel")));
+			C->SetTranslucentSortPriority(i == LightBatch ? 1 : i == SlowBatch ? 2 : i == HealBatch ? 3 : 0);
 			C->SetupAttachment(RootComponent);
 			C->RegisterComponent();
 			Instances[i] = C;

@@ -172,6 +172,16 @@ struct FScrapStatMod
 	UPROPERTY(EditAnywhere, Category = "Stat") float Amount = 0.f;
 };
 
+/** What winning builds have of a stat in each round: the middle half of them lies between Low and High. */
+USTRUCT()
+struct FScrapStatGoal
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, Category = "Stat") EScrapStat Stat = EScrapStat::MaxHP;
+	UPROPERTY(EditAnywhere, Category = "Stat") TArray<float> Low;
+	UPROPERTY(EditAnywhere, Category = "Stat") TArray<float> High;
+};
+
 USTRUCT()
 struct FScrapPerkMod
 {
