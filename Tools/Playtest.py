@@ -1,11 +1,14 @@
 """Plays long lists of runs with the test bot, several copies at once, and saves every result. Build first.
 
     python Tools/Playtest.py full   --plays 20 [--levels 1,2,3,4,5] [--who Pip,Leo] [--out Saved/Playtest/full.json]
+    python Tools/Playtest.py explore --plays 10 [--levels 2,3,4] [--maps Yard,Hellforge,Reactor] [--out Saved/Playtest/explore.json]
     python Tools/Playtest.py queue  lines.txt --out Saved/Playtest/x.json
     python Tools/Playtest.py show   Saved/Playtest/full.json
 
 A queue line is: tag character level[@map] view round full|expert|aggressive|defensive|trial seed gifts...
 Gifts are Item*2, @Stat=5 or #Weapon:Tier*6, and $IronBubble (or $no) for the special after round 10. A plan can follow the player, such as expert:tank, chicken or melee. expert is the balanced one, as in the game. aggressive and defensive have the same skills and shop the same way, but fight closer or keep away.
+After the plan, + adds how it shops (wild, second or curious) and how far it stays away (far or close), such as aggressive:guns+wild+close.
+explore plays such mixtures, every game another one, and its tag is the mixture. They show what is possible. Level targets need full.
 A trial has no shops or level ups, so it shows what the gifts do.
 """
 import argparse, collections, json, os, random, re, subprocess, sys, time
@@ -72,6 +75,47 @@ def play(lines, copies, minutes, name, port=8100):
     return runs
 
 
+PLANS = ["", "tank", "damage", "money", "speed", "gadgets", "melee", "guns", "sets", "chicken"]
+SHOPPERS = ["", "wild", "second", "curious"]
+FIGHTS = ["expert", "aggressive", "defensive", "expert+far", "expert+close"]
+
+
+def mixture(dice):
+    """One way to play: a plan, a way to shop and a way to fight."""
+    fight, _, space = dice.choice(FIGHTS).partition("+")
+    words = [w for w in (dice.choice(PLANS), dice.choice(SHOPPERS), space) if w]
+    return fight + (":" + "+".join(words) if words else "")
+
+
+def explored(runs):
+    """What the mixtures have in common that did well. Each game is compared with the average of its level and map, so that hard ones do not count against it."""
+    def good(r): return r["round"] + 5 * r["won"]
+    usual = collections.defaultdict(list)
+    for r in runs: usual[r["level"], r["map"]].append(good(r))
+    usual = {k: sum(v) / len(v) for k, v in usual.items()}
+    def table(title, groups, least=8, top=0):
+        rows = []
+        for name, mine in groups.items():
+            if len(mine) < least: continue
+            d = [good(r) - usual[r["level"], r["map"]] for r in mine]; mean = sum(d) / len(d)
+            error = (sum((x - mean) ** 2 for x in d) / len(d) / len(d)) ** 0.5
+            rows.append((mean, error, name, len(mine), 100 * sum(r["won"] for r in mine) / len(mine)))
+        rows.sort(reverse=True)
+        print(f"\n{title:<22} games  won   rounds more or less than usual")
+        for mean, error, name, n, won in (rows if not top or len(rows) <= 2 * top else rows[:top] + rows[-top:]):
+            print(f"{name or '(none)':<22}{n:>6}{won:>4.0f}%   {mean:+.1f} (give or take {error:.1f})")
+    by = {k: collections.defaultdict(list) for k in ("plan", "shopper", "fight", "who", "weapon", "item")}
+    for r in runs:
+        fight, _, rest = r["tag"].partition(":"); words = rest.split("+")
+        by["plan"][next((w for w in words if w in PLANS), "")].append(r)
+        by["shopper"][next((w for w in words if w in SHOPPERS), "")].append(r)
+        by["fight"][fight + "".join(" " + w for w in words if w in ("far", "close"))].append(r)
+        by["who"][r["who"]].append(r)
+        for thing in {re.sub(r"[*:]\d+$", "", k) for k in r["kit"]}: by["item"][thing].append(r)
+    for title in ("plan", "shopper", "fight", "who"): table("by " + title, by[title])
+    table("held at the end", by["item"], 12, 25)
+
+
 def show(runs):
     levels = sorted({r["level"] for r in runs})
     print("wins / plays" + "".join(f"{'level ' + str(l):>10}" for l in levels) + "   all   typical last round")
@@ -108,7 +152,7 @@ def show(runs):
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
-    a.add_argument("mode", choices=["full", "queue", "show"]); a.add_argument("file", nargs="?")
+    a.add_argument("mode", choices=["full", "explore", "queue", "show"]); a.add_argument("file", nargs="?")
     a.add_argument("--plays", type=int, default=21); a.add_argument("--levels", default="1,2,3,4,5"); a.add_argument("--who", default=""); a.add_argument("--maps", default="Yard")
     a.add_argument("--expert", type=int, default=2, help="from this level on, a very experienced player takes over. Below it the plain bot stands in for a newer player")
     a.add_argument("--styles", default="expert,aggressive,defensive", help="how the expert fights. The plays are shared out between them, with the same seeds for each")
@@ -117,9 +161,18 @@ if __name__ == "__main__":
     o = a.parse_args()
     if o.mode == "show":
         all_runs = json.load(open(o.file))
+        if any(":" in r["tag"] for r in all_runs): explored(all_runs); sys.exit()
         for m in sorted({r.get("map", "Yard") for r in all_runs}): print("\n=== " + m); show([r for r in all_runs if r.get("map", "Yard") == m])
         sys.exit()
     if o.mode == "queue": lines = [l.strip() for l in open(o.file) if l.strip()]
+    elif o.mode == "explore":
+        lines = []
+        for w in (o.who.split(",") if o.who else characters()):
+            for l in o.levels.split(","):
+                for m in o.maps.split(","):
+                    for n in range(o.plays):
+                        way = mixture(random.Random(f"{w} {l} {m} {o.seed + n}"))
+                        lines.append(f"{way} {w} {l}@{m} {'first' if n % 6 == 5 else 'top'} 1 {way} {o.seed + n}")
     else:
         styles = o.styles.split(",")
         k = len(styles)
@@ -139,3 +192,4 @@ if __name__ == "__main__":
     print(f"took {(time.time() - start) / 60:.1f} minutes")
     if o.mode == "full":
         for m in o.maps.split(","): print("\n=== " + m); show([r for r in runs if r["map"] == m])
+    if o.mode == "explore": explored(runs)

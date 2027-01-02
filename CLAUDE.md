@@ -50,7 +50,7 @@ These notes come before the general habits of any skill or plugin. For example, 
     - **Optimizers** always do what seems best, and use what the explorers found. They are for fine tuning and the level targets.
     - Record the plan, the taste and the fighting style of every game, and compare like with like. Level targets are measured with the expert alone.
   - Same goals as in "Design decisions": variety and fun, not everything equal. Confirm with new seeds.
-  - Then `Tools/Goals.py`, `Tools/Guide.py`, all checks and the notes. The data behind the 0.2 guide is in `Saved/Guide-0.2`, as `Tools/Guide.py` reads `Saved/Guide`.
+  - **The owner wants an updated strategy guide with 1.1** (01-02): new batches in `Saved/Guide`, `Tools/guide_notes.json`, `Tools/Guide.py`, and take the line about 0.2 out of `README.md`. Also `Tools/Goals.py`, all checks and the notes. The data behind the 0.2 guide is in `Saved/Guide-0.2`, as `Tools/Guide.py` reads `Saved/Guide`.
 - What is left from the code review: the list in `OVERNIGHT.md`.
 - **Publishing a version**: raise `ProjectVersion`, build, all checks, `Package.ps1 -Out Dist/New`, try it, swap it into `Dist/Windows`, `Installer.ps1`, push, then `gh release create v<version>` with `Dist/Rise-of-the-Clankers-Setup.exe`. The file must keep that name, as the link in `README.md` and the button in the game use it. The game compares its version with the tag of the newest release.
 - Decided by the owner for 1.0 (2027-01-01): the names Gonorrhea and Big Chungus stay, and the play log stays on for everyone. It is only saved on the player's own PC and sent nowhere, which `README.md` says.
