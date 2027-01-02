@@ -399,7 +399,7 @@ namespace
 		return Out;
 	}
 
-	/** Something with a line under it for every other stat that would change too, because of an item that turns one into another. */
+	/** Something with a line under it for every other stat that would change too, and right beside each, in a box of its own, the item of yours that causes it. */
 	TSharedRef<SWidget> WithLinks(TSharedRef<SWidget> What, const TArray<FScrapStatMod>& Links, int32 Size, const TArray<const FScrapItemDef*>& Source)
 	{
 		if (Links.IsEmpty()) return What;
@@ -414,23 +414,20 @@ namespace
 			FScrapStatMod Shown = M;
 			Shown.Amount = FMath::Abs(M.Amount) * (UScrapRun::IsGood(M.Stat, 1.f) ? 1.f : -1.f); // the picture of a stat is the same either way
 			if (Done++ % 2 == 0) Lines->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 3, 0, 0)[ SAssignNew(Side, SHorizontalBox) ];
-			Side->AddSlot().AutoWidth().Padding(2, 0)
+			Side->AddSlot().AutoWidth().VAlign(VAlign_Fill).Padding(3, 0, 2, 0)
 			[
-				SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.45f)).Padding(FMargin(8, 2))
+				SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.45f)).VAlign(VAlign_Center).Padding(FMargin(8, 2))
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)[ Picture(StatPicture({ Shown }), Size + 5) ]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(bNamed ? UScrapRun::DescribeMods({ Any[0] }) : FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(M.Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.32f, 0.25f)) ]
 				]
 			];
-		}
-		if (!Source.IsEmpty())
-		{
-			// The pictures of the items that cause it. Only one has room for its name.
-			const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox) + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)[ Label(TEXT("From"), Size - 1, Soft, false) ];
-			for (const FScrapItemDef* I : Source) Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)[ Picture(ItemPicture(*I), Size + 11) ];
-			if (Source.Num() == 1) Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(Source[0]->DisplayName, Size - 1, Soft, false) ];
-			Lines->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)[ Row ];
+			const TSharedRef<SHorizontalBox> Causes = SNew(SHorizontalBox);
+			for (const FScrapItemDef* I : Source)
+				if (I->FromMods.ContainsByPredicate([&M](const FScrapStatMod& F) { return F.Stat == M.Stat; })) Causes->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Picture(ItemPicture(*I), Size + 11) ];
+			if (Causes->NumSlots() > 0)
+				Side->AddSlot().AutoWidth().VAlign(VAlign_Fill).Padding(0, 0, 3, 0)[ SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(0.3f, 0.3f, 0.34f, 0.6f)).VAlign(VAlign_Center).Padding(FMargin(4, 1))[ Causes ] ];
 		}
 		return Lines;
 	}

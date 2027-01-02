@@ -22,6 +22,7 @@ Context: the owner is playing it now, more notes to come. To be changed in the n
 | 5 | Holding is only for the controller. With the mouse one click should be enough, without holding. | Reroll and recycle already worked with one click. Selling had to be held. | One click sells too. | Written, not built |
 | 6 | After buying with a controller, the selection should go to the closest card that can still be bought. With one on each side, the right one. With none, to Reroll. | It always went to the right, and from the last card round to the first. | Changed as asked. Cards that are too dear are skipped. | Written, not built |
 | 7 | The yellow border around the card you are on at a level up is not fully closed in the middle of its top edge. | It was drawn as one line around the card since 0.2.2, and its two ends did not quite meet. The same on every screen. | Drawn as one closed outline. | Written, not built. Look at it enlarged on a level up card, a shop card and a stat |
+| 8 | When a bonus comes from another item, do not write "From (picture) (name)" under it. Put the picture of that item on the same row as the bonus, in a second box next to it, so that it is clear that it is not a benefit but the item the bonus belongs to. | It was a line of its own under the bonus. | Two boxes side by side: a dark one with the bonus, and a lighter one with only the picture. With several, each bonus has its own item beside it. | Written, not built |
 
 ## Version 0.2.1 (first called 0.21, commit e8b1fa8, played 2027-01-01)
 
