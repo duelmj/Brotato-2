@@ -18,7 +18,8 @@
 
 ## To be picked up
 
-- **Levels 4 and 5 are still easier for the expert than planned**: 47 and 30% instead of 25 and 10%. See how they feel to the owner first, as a person dodges worse than this bot.
+- **Levels 4 and 5 are still easier for the expert than planned**: 47 and 30% instead of 25 and 10%. Settings that fit are found but not in the game: health 3.3 and damage 1.08 for level 4 (won 12 of 63), 4.4 and 1.2 for level 5 (7 of 63), against 2.8 and 0.97, and 3.5 and 1.06 in 1.1. `python Tools/Levels.py set 1.28 0.6 2.1 0.78 3.3 1.08 4.4 1.2` puts them in. Ask the owner first how 1.1 feels, as a person dodges worse than this bot. The guide then needs new numbers for both levels.
+- Level 3 is a little easy too: 19 of 30. With health 2.35 and damage 0.84 it was won 22 of 33 times, so that step was too small to show. Level 2 with 1.36 and 0.63: 28 of 33.
 - The short fights behind the item grades stopped at 5,384 of 7,752, as the hour was over. Every item and weapon has about 70% of its fights, so grades are a little less exact than in 0.2.
 - Only a few full runs for each clanker, so nothing was changed about single clankers. Soldier, Magma Carter, Tallow and Fuse looked weak, Big Chungus, Dukes and Hoarder strong.
 - Plan tips for each clanker still lean on games of 0.2.

@@ -26,7 +26,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 - While the owner plays, do not build or run checks, as that slows their game down.
 - Only the newest copy of the game is kept on the PC (owner, 2027-01-01). Older versions are in Git.
 - To be judged by the owner: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, how the specials feel now that they come once or twice a round, the Golden Cock, and items for Explosive Damage.
-- Speed in 0.2: 59 to 63 fps in round 13 and 56 to 63 in round 19, on every map.
+- Speed in 1.1: about 71 fps in round 13 on the Scrapyard. In 0.2 it was 59 to 63 in round 13 and 56 to 63 in round 19, over all maps.
 - Approved by the owner: the menus, the clanker screen and first person looking with a real Xbox controller, the shop's controller buttons, Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the shop cards.
 - The game writes a play log of every run (`ScrapJournal.cpp`).
 - How menus work with a controller:
@@ -193,6 +193,7 @@ Run from the project folder in PowerShell with `powershell -NoProfile -Execution
 - New pictures: run `Art/render.py -- icons <full folder> none Item_Name`, then `Tools/Art.ps1 import -Kinds Pictures` with `SCRAP_NAMES` set to the `T_` names.
 - `Tools/Package.ps1 -Out Dist/New` makes a playable copy next to the current one. Check that it opens, then swap it into `Dist/Windows` and remake the zip.
 - `Tools/Speed.ps1` measures frame rate (`-Speed 4` for faster play, `-Try "<engine settings>"` to test what costs time), and `Tools/Playtest.py` runs batches of bot games for balance (`--port` lets two batches run side by side). The expert comes in three styles that only fight differently: `expert` (balanced, the one in the game), `aggressive` and `defensive`. A full batch shares its games out between them.
+- `python Tools/Levels.py` sets and measures how hard levels 2 to 5 are.
 - `rules` stages small fights for rules that only show while playing, such as turrets, piercing, pickup range and the shockwaves of bosses (`ScrapBotRules.cpp`). Add a case there for a new weapon or gadget. `-ScrapBotRules -ScrapBotPictures` takes pictures of the healing turret and its ring instead.
 - `python Tools/Goals.py <folder>` works out the marks in the stats panel from won bot games (`StatGoals`): green dot, red arrow down, green arrow up. Only for the eight stats every build needs, as the right amount of the others depends on the build. Run it after changing the balance.
 - `python Tools/Hits.py` prints the worst single hit of each round and level as a share of a normal build's health.
