@@ -1,6 +1,6 @@
 #include "ScrapBalance.h"
-#include "ScrapRun.h"
 #include "Misc/ConfigCacheIni.h"
+#include "ScrapRun.h"
 
 const FScrapWeaponDef* UScrapBalance::FindWeapon(FName Id) const
 {

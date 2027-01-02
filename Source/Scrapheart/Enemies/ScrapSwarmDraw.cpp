@@ -5,8 +5,8 @@
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
+#include "ScrapStyle.h"
 #include "ScrapSwarm.h"
-#include "UI/ScrapStyle.h"
 
 namespace
 {

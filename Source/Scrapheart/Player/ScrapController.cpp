@@ -21,7 +21,7 @@
 #include "ScrapPad.h"
 #include "ScrapPlayer.h"
 #include "ScrapSave.h"
-#include "UI/SScrapRoot.h"
+#include "SScrapRoot.h"
 
 AScrapPlayer* AScrapController::GetScrapPlayer() const { return Cast<AScrapPlayer>(GetPawn()); }
 

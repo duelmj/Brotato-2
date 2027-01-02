@@ -6,9 +6,9 @@
 #include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
+#include "Scrapheart.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
-#include "Scrapheart.h"
 
 namespace
 {

@@ -7,14 +7,14 @@
 #include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapBot.h"
-#include "ScrapPilot.h"
 #include "ScrapController.h"
+#include "Scrapheart.h"
+#include "ScrapPilot.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
 #include "ScrapSwarm.h"
 #include "ScrapUpdate.h"
-#include "Scrapheart.h"
 
 AScrapGameMode::AScrapGameMode()
 {

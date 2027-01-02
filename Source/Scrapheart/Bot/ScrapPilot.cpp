@@ -7,7 +7,7 @@
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
 #include "ScrapSwarm.h"
-#include "UI/SScrapRoot.h"
+#include "SScrapRoot.h"
 
 void AScrapPilot::BeginPlay() { AActor::BeginPlay(); } // none of the test bot's set-up
 

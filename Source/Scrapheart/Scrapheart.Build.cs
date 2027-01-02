@@ -8,6 +8,8 @@ public class Scrapheart : ModuleRules
 		// Files are built in changing groups, so private names in one may match locals in another. That is harmless.
 		CppCompileWarningSettings.ShadowVariableWarningLevel = WarningLevel.Off;
 		PublicIncludePaths.Add(ModuleDirectory);
+		// One folder per topic, see ARCHITECTURE.md. Files name each other without the folder.
+		foreach (string Folder in new string[] { "Core", "Player", "Enemies", "World", "Bot", "UI" }) PublicIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, Folder));
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings"
 		});

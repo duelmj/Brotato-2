@@ -1,5 +1,4 @@
 #include "ScrapPad.h"
-#include "Scrapheart.h"
 #include "Containers/Ticker.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GenericPlatform/GenericApplicationMessageHandler.h"
@@ -11,6 +10,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/ScopeLock.h"
+#include "Scrapheart.h"
 #include <atomic>
 
 namespace

@@ -1,4 +1,4 @@
-#include "UI/ScrapStyle.h"
+#include "ScrapStyle.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateNoResource.h"
 #include "Brushes/SlateRoundedBoxBrush.h"

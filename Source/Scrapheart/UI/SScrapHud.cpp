@@ -1,10 +1,11 @@
-#include "UI/SScrapHud.h"
+#include "SScrapHud.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
+#include "SceneView.h"
 #include "ScrapBalance.h"
 #include "ScrapController.h"
 #include "ScrapGameMode.h"
@@ -12,9 +13,8 @@
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
+#include "ScrapStyle.h"
 #include "ScrapSwarm.h"
-#include "SceneView.h"
-#include "UI/ScrapStyle.h"
 
 namespace
 {

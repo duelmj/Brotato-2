@@ -1,16 +1,16 @@
 // What the other maps throw at you: burning and toxic ground, traps in the floor, and the tricks of their evil clankers.
 #include "ScrapAudio.h"
-#include "ScrapBalance.h"
-#include "ScrapGameMode.h"
-#include "ScrapPlayer.h"
-#include "ScrapRun.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "ScrapArena.h"
-#include "ScrapModels.h"
-#include "ScrapSwarm.h"
-#include "Scrapheart.h"
 #include "Misc/App.h"
+#include "ScrapArena.h"
+#include "ScrapBalance.h"
+#include "ScrapGameMode.h"
+#include "Scrapheart.h"
+#include "ScrapModels.h"
+#include "ScrapPlayer.h"
+#include "ScrapRun.h"
+#include "ScrapSwarm.h"
 
 EScrapPool AScrapSwarm::MapPool() const
 {
