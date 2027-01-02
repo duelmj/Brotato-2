@@ -71,6 +71,12 @@ protected:
 	// ---- The run it is playing (ScrapBot.cpp)
 	/** The last screen: looks at it, then goes on with whatever this test needs next. */
 	void TickEnd(EScrapPhase Phase);
+	bool EndRun(EScrapPhase Phase);
+	bool EndEndless(EScrapPhase Phase);
+	void LogResult(EScrapPhase Phase) const;
+	bool EndLostOnPurpose(EScrapPhase Phase);
+	bool EndTourRun(EScrapPhase Phase);
+	void LeaveEnd(EScrapPhase Phase);
 	/** Starts the next line of the queue. False when there is none left. */
 	bool NextInQueue();
 	/** Lines of "tag character level view round full|trial gifts". A trial has no shops or level ups, so it shows what the gifts do. */

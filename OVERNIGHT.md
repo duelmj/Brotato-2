@@ -52,7 +52,7 @@
 
 ## Left over from the review
 
-- Long functions: `TickRules`, `PlayPauseMenu`, `DrawMachine`, `AScrapBot::Play`, `BuildHelpCards`, `TickScreens`, `ThinkMiniBoss`, `ChooseDirection`, `DoTrick`, `TickEnd`, `BuildGuns`.
+- Long functions: `TickRules`, `PlayPauseMenu`, `DrawMachine`, `AScrapBot::Play`, `BuildHelpCards`, `TickScreens`, `ThinkMiniBoss`, `ChooseDirection`, `DoTrick`, `BuildGuns`.
 - Nearly the same code more than once: the screens where you pick one of three, the slam attacks, and the formula of `WantsLoot` in `TickLoot`.
 - Sometimes a check with the made-up controller fails ("the D-pad moves") when several copies run. Run it again before looking for a cause.
 

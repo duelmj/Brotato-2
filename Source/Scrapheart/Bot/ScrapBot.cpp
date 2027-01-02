@@ -507,119 +507,148 @@ bool AScrapBot::NextInQueue()
 	return false;
 }
 
+/** The last screen of a run. What is checked, and what comes next, depends on the kind of test. */
 void AScrapBot::TickEnd(EScrapPhase Phase)
 {
 	if (PhaseTime > 2.5f) Shot(Phase == EScrapPhase::Victory ? TEXT("90_victory") : TEXT("91_gameover"));
 	if (PhaseTime < 4.f) return;
-	if (!bTour && !bDie)
+	if (!bTour && !bDie && EndRun(Phase)) return;
+	if (bDie && EndLostOnPurpose(Phase)) return;
+	if (bTour && EndTourRun(Phase)) return;
+	LeaveEnd(Phase);
+}
+
+/** Ordinary runs: checks and logs the result, and starts the next run of a queue. True when there is nothing more to do here now. */
+bool AScrapBot::EndRun(EScrapPhase Phase)
+{
+	if (EndEndless(Phase)) return true;
+	if (Game->GetMapIndex() > 0 && Game->GetRound() >= 6 && !bQueue)
 	{
-		if (bEndless && Phase == EScrapPhase::Victory)
-		{
-			const int32 Wins = UScrapSave::Get().Wins.FindRef(Run->CharacterId);
-			Tap(EKeys::C);
-			Run->AddStat(EScrapStat::MaxHP, 400.f); // it has to last a little, as the records are what is checked
-			Run->Heal(9999.f);
-			Check(Wins == 1 && Game->IsEndless() && Run->bNoPauses && Run->PendingLevels == 0 && Run->PendingBoxes == 0,
-				TEXT("the win is saved and endless begins, without level ups and boxes"));
-			return;
-		}
-		if (bEndless || bNever)
-		{
-			const FScrapRecord R = UScrapSave::Get().GetRecord(Game->GetMode(), UScrapSave::LevelKey("Normal", Game->GetMap().Id));
-			Check(Game->IsEndless() && R.Longest == Game->GetEndlessTime() && R.Longest > 5.f && R.Runs == 1 && R.Wins == (bEndless ? 1 : 0),
-				FString::Printf(TEXT("the time survived is recorded once (%s, threat %.1f)"), *UScrapRun::FormatTime(R.Longest), Game->GetThreat()));
-			Check(R.Top.Num() == 1 && R.Top[0].Score == Game->GetScore() && R.HighScore > 0,
-				FString::Printf(TEXT("the score is recorded (%d)"), R.HighScore));
-			// After round 20 nothing stops the fight any more. Never Ending keeps its level ups.
-			if (bNever)
-				Check(LevelsPicked > 0 && Run->Level >= LevelsPicked, FString::Printf(TEXT("levels were gained and picked (%d)"), LevelsPicked));
-			else
-				Check(Run->PendingLevels == 0 && Run->PendingBoxes == 0, TEXT("endless brings no level ups or boxes"));
-			Tap(EKeys::C);
-			Check(Game->GetPhase() == EScrapPhase::GameOver, TEXT("endless cannot be continued"));
-			Finish(bNever ? TEXT("NEVER ENDING DONE") : TEXT("ENDLESS DONE"));
-			return;
-		}
-		if (Game->GetMapIndex() > 0 && Game->GetRound() >= 6 && !bQueue)
-		{
-			const AScrapSwarm* W = Game->GetSwarm();
-			Check(W->TrapsOpened > 0 && W->PoolsMade > 0 && W->TricksDone > 0,
-				FString::Printf(
-					TEXT("this map fights back (%d traps, %d burning or toxic pools, %d tricks)"), W->TrapsOpened, W->PoolsMade, W->TricksDone));
-		}
-		if (Game->GetRound() >= 6 && FirstRound == 1 && !bQueue)
-			Check(UScrapSave::Get().GetTotal("DataCenters") > 0,
-				FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"),
-					UScrapSave::Get().GetTotal("Boxes")));
-		FString Owned;
-		for (const FScrapOwnedWeapon& W : Run->Weapons) Owned += FString::Printf(TEXT(" #%s:%d"), *W.Id.ToString(), W.Tier);
-		if (!Run->Special.IsNone()) Owned += TEXT(" $") + Run->Special.ToString();
-		for (const TPair<FName, int32>& I : Run->Items) Owned += FString::Printf(TEXT(" %s*%d"), *I.Key.ToString(), I.Value);
-		FString Hurt;
-		for (const TPair<FName, float>& H : Game->HurtBy) Hurt += FString::Printf(TEXT(" %s:%.0f"), *H.Key.ToString(), H.Value);
-		UE_LOG(LogScrap, Display, TEXT("BOT HURT by=%s |%s"),
-			Phase == EScrapPhase::GameOver ? *Game->GetKilledBy().Replace(TEXT(" "), TEXT("_")) : TEXT("-"), *Hurt);
-		UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d level=%s map=%s view=%s tag=%s alive=%.0f dealt=%.0f earned=%d |%s"),
-			*Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0, *UScrapSave::Get().PickedDifficulty.ToString(),
-			*Game->GetMap().Id.ToString(), Player->IsFirstPerson() ? TEXT("first") : TEXT("top"), QueueTag.IsEmpty() ? TEXT("-") : *QueueTag,
-			Survived, Run->DamageDealt, Run->BoltsEarned, *Owned);
-		if (bQueue)
-		{
-			if (!NextInQueue())
-			{
-				ReportShops();
-				Finish(TEXT("QUEUE DONE"));
-			}
-			return;
-		}
-		if (bSurvive)
-		{
-			Check(Phase == EScrapPhase::Victory && !Game->WasBossKilled(), TEXT("outlasting the boss clock wins"));
-			Tap(EKeys::Enter);
-			Check(Game->GetPhase() == EScrapPhase::MainMenu && PC->GetInterface()->GetPage() == EScrapPage::Characters,
-				TEXT("New run after a win goes to choosing a clanker"));
-			Finish(TEXT("SURVIVED"));
-			return;
-		}
-		if (--RunsLeft > 0)
-		{
-			if (View.IsEmpty()) UScrapSave::Get().bStartFirstPerson = !UScrapSave::Get().bStartFirstPerson;
-			const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
-			const int32 Who = All.IndexOfByPredicate([this](const FScrapCharacterDef& C) { return C.Id == Run->CharacterId; });
-			Game->StartRunAt(FirstRound, All[(Who + 1) % All.Num()].Id);
-			return;
-		}
+		const AScrapSwarm* W = Game->GetSwarm();
+		Check(W->TrapsOpened > 0 && W->PoolsMade > 0 && W->TricksDone > 0,
+			FString::Printf(
+				TEXT("this map fights back (%d traps, %d burning or toxic pools, %d tricks)"), W->TrapsOpened, W->PoolsMade, W->TricksDone));
 	}
-	if (bDie) Check(Phase == EScrapPhase::GameOver && Run->HP <= 0.f, TEXT("standing still loses the run"));
-	if (bDie)
+	if (Game->GetRound() >= 6 && FirstRound == 1 && !bQueue)
+		Check(UScrapSave::Get().GetTotal("DataCenters") > 0,
+			FString::Printf(TEXT("data centers were found and broken (%.0f, with %.0f boxes)"), UScrapSave::Get().GetTotal("DataCenters"),
+				UScrapSave::Get().GetTotal("Boxes")));
+	LogResult(Phase);
+	if (bQueue)
 	{
-		UScrapSave& Save = UScrapSave::Get();
-		if (Game->CountsForStats())
+		if (!NextInQueue())
 		{
-			Check(Save.BestRound.Contains(Run->CharacterId), TEXT("an honest loss is recorded"));
-			Save.BestRound.Remove(Run->CharacterId);
-			const int32 Round = Game->GetRound();
-			if (PC->GetInterface()->GetPage() == EScrapPage::None) Tap(EKeys::C);
-			Check(PC->GetInterface()->GetPage() == EScrapPage::ContinueWarning && Game->GetPhase() == EScrapPhase::GameOver && Game->CountsForStats(),
-				TEXT("continuing asks first"));
-			if (bPictures && !Shots.Contains(TEXT("15_continue")))
-			{
-				Shot(TEXT("15_continue"));
-				Save.BestRound.Add(Run->CharacterId, 1);
-				return;
-			}
-			Tap(EKeys::Escape);
-			Check(PC->GetInterface()->GetPage() == EScrapPage::None && Game->GetPhase() == EScrapPhase::GameOver, TEXT("saying no goes back"));
-			Tap(EKeys::C);
-			Tap(EKeys::Enter);
-			Check((Game->GetPhase() == EScrapPhase::Shop || Game->GetPhase() == EScrapPhase::LevelUp) && Game->IsRetry() &&
-					Game->GetRound() == Round - 1 && Run->PendingLevels == 0 && Run->HP == Run->GetMaxHP() && !Game->CountsForStats(),
-				TEXT("continuing goes to the shop, with the lost round next"));
-			return;
+			ReportShops();
+			Finish(TEXT("QUEUE DONE"));
 		}
-		Check(!Save.BestRound.Contains(Run->CharacterId), TEXT("a continued run is not recorded"));
+		return true;
 	}
-	if (bTour && Phase == EScrapPhase::Victory)
+	if (bSurvive)
+	{
+		Check(Phase == EScrapPhase::Victory && !Game->WasBossKilled(), TEXT("outlasting the boss clock wins"));
+		Tap(EKeys::Enter);
+		Check(Game->GetPhase() == EScrapPhase::MainMenu && PC->GetInterface()->GetPage() == EScrapPage::Characters,
+			TEXT("New run after a win goes to choosing a clanker"));
+		Finish(TEXT("SURVIVED"));
+		return true;
+	}
+	if (--RunsLeft > 0)
+	{
+		if (View.IsEmpty()) UScrapSave::Get().bStartFirstPerson = !UScrapSave::Get().bStartFirstPerson;
+		const TArray<FScrapCharacterDef>& All = UScrapBalance::Get().Characters;
+		const int32 Who = All.IndexOfByPredicate([this](const FScrapCharacterDef& C) { return C.Id == Run->CharacterId; });
+		Game->StartRunAt(FirstRound, All[(Who + 1) % All.Num()].Id);
+		return true;
+	}
+	return false;
+}
+
+/** Endless and Never Ending: the win begins endless, and the time and score at its end are recorded. False for other runs. */
+bool AScrapBot::EndEndless(EScrapPhase Phase)
+{
+	if (bEndless && Phase == EScrapPhase::Victory)
+	{
+		const int32 Wins = UScrapSave::Get().Wins.FindRef(Run->CharacterId);
+		Tap(EKeys::C);
+		Run->AddStat(EScrapStat::MaxHP, 400.f); // it has to last a little, as the records are what is checked
+		Run->Heal(9999.f);
+		Check(Wins == 1 && Game->IsEndless() && Run->bNoPauses && Run->PendingLevels == 0 && Run->PendingBoxes == 0,
+			TEXT("the win is saved and endless begins, without level ups and boxes"));
+		return true;
+	}
+	if (bEndless || bNever)
+	{
+		const FScrapRecord R = UScrapSave::Get().GetRecord(Game->GetMode(), UScrapSave::LevelKey("Normal", Game->GetMap().Id));
+		Check(Game->IsEndless() && R.Longest == Game->GetEndlessTime() && R.Longest > 5.f && R.Runs == 1 && R.Wins == (bEndless ? 1 : 0),
+			FString::Printf(TEXT("the time survived is recorded once (%s, threat %.1f)"), *UScrapRun::FormatTime(R.Longest), Game->GetThreat()));
+		Check(R.Top.Num() == 1 && R.Top[0].Score == Game->GetScore() && R.HighScore > 0,
+			FString::Printf(TEXT("the score is recorded (%d)"), R.HighScore));
+		// After round 20 nothing stops the fight any more. Never Ending keeps its level ups.
+		if (bNever)
+			Check(LevelsPicked > 0 && Run->Level >= LevelsPicked, FString::Printf(TEXT("levels were gained and picked (%d)"), LevelsPicked));
+		else
+			Check(Run->PendingLevels == 0 && Run->PendingBoxes == 0, TEXT("endless brings no level ups or boxes"));
+		Tap(EKeys::C);
+		Check(Game->GetPhase() == EScrapPhase::GameOver, TEXT("endless cannot be continued"));
+		Finish(bNever ? TEXT("NEVER ENDING DONE") : TEXT("ENDLESS DONE"));
+		return true;
+	}
+	return false;
+}
+
+/** The lines that Playtest.py reads: what did the damage, and how the run went with which weapons and items. */
+void AScrapBot::LogResult(EScrapPhase Phase) const
+{
+	FString Owned;
+	for (const FScrapOwnedWeapon& W : Run->Weapons) Owned += FString::Printf(TEXT(" #%s:%d"), *W.Id.ToString(), W.Tier);
+	if (!Run->Special.IsNone()) Owned += TEXT(" $") + Run->Special.ToString();
+	for (const TPair<FName, int32>& I : Run->Items) Owned += FString::Printf(TEXT(" %s*%d"), *I.Key.ToString(), I.Value);
+	FString Hurt;
+	for (const TPair<FName, float>& H : Game->HurtBy) Hurt += FString::Printf(TEXT(" %s:%.0f"), *H.Key.ToString(), H.Value);
+	UE_LOG(LogScrap, Display, TEXT("BOT HURT by=%s |%s"),
+		Phase == EScrapPhase::GameOver ? *Game->GetKilledBy().Replace(TEXT(" "), TEXT("_")) : TEXT("-"), *Hurt);
+	UE_LOG(LogScrap, Display, TEXT("BOT FINAL character=%s round=%d won=%d level=%s map=%s view=%s tag=%s alive=%.0f dealt=%.0f earned=%d |%s"),
+		*Run->CharacterId.ToString(), Game->GetRound(), Phase == EScrapPhase::Victory ? 1 : 0, *UScrapSave::Get().PickedDifficulty.ToString(),
+		*Game->GetMap().Id.ToString(), Player->IsFirstPerson() ? TEXT("first") : TEXT("top"), QueueTag.IsEmpty() ? TEXT("-") : *QueueTag, Survived,
+		Run->DamageDealt, Run->BoltsEarned, *Owned);
+}
+
+/** The loss is recorded, and continuing asks first and goes to the shop. True until the continued run is lost as well. */
+bool AScrapBot::EndLostOnPurpose(EScrapPhase Phase)
+{
+	Check(Phase == EScrapPhase::GameOver && Run->HP <= 0.f, TEXT("standing still loses the run"));
+	UScrapSave& Save = UScrapSave::Get();
+	if (Game->CountsForStats())
+	{
+		Check(Save.BestRound.Contains(Run->CharacterId), TEXT("an honest loss is recorded"));
+		Save.BestRound.Remove(Run->CharacterId);
+		const int32 Round = Game->GetRound();
+		if (PC->GetInterface()->GetPage() == EScrapPage::None) Tap(EKeys::C);
+		Check(PC->GetInterface()->GetPage() == EScrapPage::ContinueWarning && Game->GetPhase() == EScrapPhase::GameOver && Game->CountsForStats(),
+			TEXT("continuing asks first"));
+		if (bPictures && !Shots.Contains(TEXT("15_continue")))
+		{
+			Shot(TEXT("15_continue"));
+			Save.BestRound.Add(Run->CharacterId, 1);
+			return true;
+		}
+		Tap(EKeys::Escape);
+		Check(PC->GetInterface()->GetPage() == EScrapPage::None && Game->GetPhase() == EScrapPhase::GameOver, TEXT("saying no goes back"));
+		Tap(EKeys::C);
+		Tap(EKeys::Enter);
+		Check((Game->GetPhase() == EScrapPhase::Shop || Game->GetPhase() == EScrapPhase::LevelUp) && Game->IsRetry() &&
+				Game->GetRound() == Round - 1 && Run->PendingLevels == 0 && Run->HP == Run->GetMaxHP() && !Game->CountsForStats(),
+			TEXT("continuing goes to the shop, with the lost round next"));
+		return true;
+	}
+	Check(!Save.BestRound.Contains(Run->CharacterId), TEXT("a continued run is not recorded"));
+	return false;
+}
+
+/** The tour wins, plays on in endless, and then loses on purpose to see that screen again. True until that is done. */
+bool AScrapBot::EndTourRun(EScrapPhase Phase)
+{
+	if (Phase == EScrapPhase::Victory)
 	{
 		bTourWon = true;
 		Check(UScrapSave::Get()
@@ -627,9 +656,9 @@ void AScrapBot::TickEnd(EScrapPhase Phase)
 					.WinsBy.FindRef(Run->CharacterId) > 0,
 			TEXT("the win is recorded under its difficulty"));
 		Check(Click(TEXT("Endless")), TEXT("endless can be chosen after a win"));
-		return;
+		return true;
 	}
-	if (bTour && !bTourNew)
+	if (!bTourNew)
 	{
 		bTourNew = true;
 		Check(Game->IsEndless() &&
@@ -647,33 +676,37 @@ void AScrapBot::TickEnd(EScrapPhase Phase)
 		Run->TakeHit(0.f, GetWorld()->GetTimeSeconds() - 100.f);
 		Game->HitPlayer(99999.f, FVector::ZeroVector);
 		if (Game->GetPhase() == EScrapPhase::Combat) Game->HitPlayer(99999.f, FVector::ZeroVector);
-		return;
+		return true;
 	}
+	return false;
+}
+
+/** Leaves the last screen by its first button, and ends the test. */
+void AScrapBot::LeaveEnd(EScrapPhase Phase)
+{
+	const FString Why = Phase == EScrapPhase::Victory ? TEXT("VICTORY") : bTour ? TEXT("TOUR DONE") : TEXT("DEFEAT");
+	const int32 Round = Game->GetRound();
+	UE_LOG(LogScrap, Display, TEXT("BOT ended on round %d of %d with %d kills"), Round, Game->GetRoundCount(), Run->Kills);
+	if (bTour) Check(SpecialsUsed >= 3, FString::Printf(TEXT("specials charge and fire (%d times)"), SpecialsUsed));
+	if (bTour) Check(FlashLooks > 20, FString::Printf(TEXT("new screens were looked at in their first frame (%d)"), FlashLooks));
+	if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
+	if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
+	if (bTour)
 	{
-		const FString Why = Phase == EScrapPhase::Victory ? TEXT("VICTORY") : bTour ? TEXT("TOUR DONE") : TEXT("DEFEAT");
-		const int32 Round = Game->GetRound();
-		UE_LOG(LogScrap, Display, TEXT("BOT ended on round %d of %d with %d kills"), Round, Game->GetRoundCount(), Run->Kills);
-		if (bTour) Check(SpecialsUsed >= 3, FString::Printf(TEXT("specials charge and fire (%d times)"), SpecialsUsed));
-		if (bTour) Check(FlashLooks > 20, FString::Printf(TEXT("new screens were looked at in their first frame (%d)"), FlashLooks));
-		if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
-		if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
-		if (bTour)
-		{
-			bTourEnd = true;
-			return;
-		} // one last look at the records
-		else if (Phase == EScrapPhase::Victory)
-		{
-			Tap(EKeys::Enter);
-			Check(Game->GetPhase() == EScrapPhase::MainMenu && PC->GetInterface()->GetPage() == EScrapPage::Characters,
-				TEXT("New run after a win goes to choosing a clanker"));
-		}
-		else
-		{
-			Tap(EKeys::Enter);
-			Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0 && Game->CountsForStats(),
-				TEXT("a new run starts clean"));
-		}
-		Finish(Why);
+		bTourEnd = true;
+		return;
+	} // one last look at the records
+	else if (Phase == EScrapPhase::Victory)
+	{
+		Tap(EKeys::Enter);
+		Check(Game->GetPhase() == EScrapPhase::MainMenu && PC->GetInterface()->GetPage() == EScrapPage::Characters,
+			TEXT("New run after a win goes to choosing a clanker"));
 	}
+	else
+	{
+		Tap(EKeys::Enter);
+		Check(Game->GetPhase() == EScrapPhase::Combat && Game->GetRound() == 1 && Run->Kills == 0 && Game->CountsForStats(),
+			TEXT("a new run starts clean"));
+	}
+	Finish(Why);
 }
