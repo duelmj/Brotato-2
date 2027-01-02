@@ -6,6 +6,18 @@ Rise of the Clankers is an arena survival roguelite made in Unreal Engine 5.9. F
 
 ![The Scrapyard, Hellforge and Reactor Nine](Art/maps.jpg)
 
+## Download and play
+
+**[Download the game for Windows](https://github.com/duelmj/Brotato-2/releases/latest/download/Rise-of-the-Clankers-Setup.exe)** (about 280 MB, for 64-bit Windows 10 and 11)
+
+1. Open the file you downloaded. Your browser may say that it is not often downloaded: choose to keep it.
+2. Windows may show a blue window, "Windows protected your PC", because the game is free and not signed by a company. Click **More info**, then **Run anyway**.
+3. Click through the setup. It needs no administrator and nothing else installed, and puts an icon on your desktop and in the Start menu.
+
+When a newer version is out, the main menu says so, with a button to this download. Installing it over the old one keeps your progress. To remove the game, use **Installed apps** in the Windows settings.
+
+The game keeps a log of each run, such as what you bought and what hurt you, in `%LOCALAPPDATA%\Scrapheart\Saved\PlayLog`. It stays on your PC and is never sent anywhere. The only time the game goes online is when it starts, to ask GitHub for the number of the newest version.
+
 ## Three maps
 
 - **The Scrapyard**: where it all began to rust.

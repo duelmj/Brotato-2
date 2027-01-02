@@ -128,7 +128,7 @@ bool AScrapBot::Click(const FString& Label, bool bDown, bool bUp)
 	const FPointerEvent Up(0, At, At, {}, EKeys::LeftMouseButton, 0, FModifierKeysState());
 	App.ProcessMouseMoveEvent(FPointerEvent(0, At, At - FVector2D(3, 3), {}, EKeys::Invalid, 0, FModifierKeysState()));
 	if (bDown) App.ProcessMouseButtonDownEvent(nullptr, Down);
-	if (FParse::Param(FCommandLine::Get(), TEXT("ScrapBotClicks")))
+	if (bTrace)
 		UE_LOG(LogScrap, Display, TEXT("BOT click %s at %.0f, %.0f: %s"), *Label, At.X, At.Y, *App.LocateWindowUnderMouse(At, App.GetInteractiveTopLevelWindows(), false).ToString());
 	if (bUp) App.ProcessMouseButtonUpEvent(Up);
 	return true;
@@ -559,7 +559,9 @@ void AScrapBot::TickScreens()
 	// Watch the home screen for a moment first, then every other screen once it has been drawn.
 	if (ScreenAt == 0 && HomeFrames < 90)
 	{
+		const TSharedPtr<SScrapRoot> UI0 = PC->GetInterface();
 		if (++HomeFrames > 10) LookForShaking();
+		if (HomeFrames == 90) Check(UI0->FindButton(TEXT("Download")).IsValid(), TEXT("the main menu says when a newer version is out"));
 		if (HomeFrames > 40 && HomeFrames <= 56) Shot(FString::Printf(TEXT("home_%02d"), HomeFrames - 40));
 		return;
 	}
@@ -627,6 +629,7 @@ void AScrapBot::TickScreens()
 	{
 		// The button that leads to the boss, with every name it can have.
 		const int32 i = Now - AtBoss;
+		if (i == 1 && HomeFrames < 110) { ++HomeFrames; --ScreenAt; return; } // pictures load in the background the first time
 		if (i > 0) Look(FString::Printf(TEXT("boss_%02d"), i - 1), i == Bosses ? FString() : i == 1 || Game->GetBoss()->DisplayName.Len() > 18 ? TEXT("boss_") + Game->GetBoss()->DisplayName.Replace(TEXT(" "), TEXT("")) : FString());
 		if (i > 0) Check(Game->GetBossesOf(20).Num() == 1 + Game->GetLevel().MiniBosses.FilterByPredicate([](const FScrapMiniBoss& M) { return M.Round == 20; }).Num(), TEXT("the shop knows who comes in round 20"));
 		if (i == Bosses) { Game->ShowForTest(20, EScrapPhase::Victory); return; }
@@ -696,7 +699,6 @@ void AScrapBot::TickScreens()
 	}
 }
 
-/** Clicks through every menu on the tour. Other bots just press Enter twice. */
 void AScrapBot::TickBites()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
@@ -771,6 +773,7 @@ void AScrapBot::TickBites()
 	Next();
 }
 
+/** Clicks through every menu on the tour. Other bots just press Enter twice. */
 void AScrapBot::TickMenus()
 {
 	if (PhaseTime < 6.f || StepTime < 1.5f) return;
@@ -1043,7 +1046,6 @@ void AScrapBot::TickLevelUp()
 	if (Game->GetEndlessTime() != TimeAtLevelUp) Check(false, TEXT("the clock waits"));
 }
 
-/** Keeps the first box, recycles the second, and so on. */
 /** A careful player knows which special helps most. Others just take one. */
 int32 AScrapBot::WantsWhichSpecial() const
 {
@@ -1073,6 +1075,7 @@ void AScrapBot::TickSpecialPick()
 	if (!OnlySpecial.IsNone()) Run->Special = OnlySpecial == "no" ? NAME_None : OnlySpecial;
 }
 
+/** Keeps the first box, recycles the second, and so on. */
 void AScrapBot::TickLoot()
 {
 	if (!PC->IsPaused()) Check(false, TEXT("the game stays paused while a box is open"));

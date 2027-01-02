@@ -203,6 +203,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 	AScrapSwarm* Swarm = Game->GetSwarm();
 	const UScrapBalance& B = UScrapBalance::Get();
 	const int32 Num = Run->Weapons.Num();
+	auto NextShotIn = [&](const FScrapWeaponDef& W) { return (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W.Cooldown) : W.Cooldown * Run->GetCooldownMultiplier()) * FMath::FRandRange(0.95f, 1.05f); };
 	while (Cooldowns.Num() < Num) Cooldowns.Add(0.12f * Cooldowns.Num()); // staggered so guns do not fire as one
 	Cooldowns.SetNum(Num);
 	Recoils.SetNumZeroed(Num);
@@ -271,7 +272,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 				if (Recoils[i] <= 0.3f) GunAims[i] = Way.Rotation();
 			}
 			if (Cooldowns[i] > 0.f) continue;
-			Cooldowns[i] = (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W->Cooldown) : W->Cooldown * Run->GetCooldownMultiplier()) * FMath::FRandRange(0.95f, 1.05f);
+			Cooldowns[i] = NextShotIn(*W);
 			Recoils[i] = 1.f;
 			Swarm->Strike(GetActorLocation(), Way, *W, Run->Weapons[i].Tier, Reach, i);
 			if (Game->GetPhase() != EScrapPhase::Combat) return; // that was the boss
@@ -301,7 +302,7 @@ void AScrapPlayer::TickWeapons(float Dt)
 			Muzzle = From + Dir * 38.f;
 		}
 		if (Cooldowns[i] > 0.f) continue;
-		Cooldowns[i] = (Game->HasRapidFire() ? FMath::Min(B.RapidFireCooldown, W->Cooldown) : W->Cooldown * Run->GetCooldownMultiplier()) * FMath::FRandRange(0.95f, 1.05f);
+		Cooldowns[i] = NextShotIn(*W);
 		Recoils[i] = 1.f;
 		Swarm->Fire(Muzzle, Dir, *W, Run->Weapons[i].Tier, RangeScale, i);
 	}

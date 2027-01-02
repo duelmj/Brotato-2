@@ -6,6 +6,7 @@
 #include "ScrapPad.h"
 #include "ScrapRun.h"
 #include "ScrapSave.h"
+#include "ScrapUpdate.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,6 +34,8 @@ bool FScrapBalanceTest::RunTest(const FString&)
 {
 	for (const FString& Problem : UScrapBalance::Get().Validate()) AddError(Problem);
 	TestTrue("The game knows its version", UScrapBalance::GetVersion().Contains(TEXT(".")));
+	TestTrue("A higher number is newer", ScrapUpdate::IsNewer("1.0", "0.2.3") && ScrapUpdate::IsNewer("0.10", "0.9") && ScrapUpdate::IsNewer("1.0.1", "1.0"));
+	TestFalse("The same or an older one is not", ScrapUpdate::IsNewer("1.0", "1.0.0") || ScrapUpdate::IsNewer("0.2.9", "1.0") || ScrapUpdate::IsNewer("", "1.0"));
 	UScrapSave* Fresh = NewObject<UScrapSave>();
 	Fresh->bStartFirstPerson = true;
 	Fresh->ResetSettings();

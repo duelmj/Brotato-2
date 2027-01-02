@@ -33,9 +33,9 @@ void AScrapSwarm::ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread,
 	AddHostileShot(From, Dir.RotateAngleAxis(Yaw, FVector::UpVector) * Speed, E.Damage * DamageScale, 18.f * E.Scale);
 }
 
-void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom)
+FScrapBlast* AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom)
 {
-	if (Blasts.Num() >= 90) return;
+	if (Blasts.Num() >= 90) return nullptr;
 	FScrapBlast B;
 	B.Pos = FVector(Pos.X, Pos.Y, bHostile ? 0.0 : Pos.Z);
 	B.Radius = Radius;
@@ -57,7 +57,20 @@ void AScrapSwarm::AddBlast(const FVector& Pos, float Radius, float Damage, float
 		AScrapAudio::PlayAt(this, "Mortar", *LobbedFrom);
 		Puff(*LobbedFrom, 2, 160.f, 42.f);
 	}
-	Blasts.Add(B);
+	return &Blasts.Add_GetRef(B);
+}
+
+bool AScrapSwarm::BounceOffWalls(FScrapEnemy& E, const FVector& Dir, double Lean, double Least) const
+{
+	const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
+	const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
+	if (!bX && !bY) return false;
+	FVector Out(bX ? -E.Aim.X : E.Aim.X, bY ? -E.Aim.Y : E.Aim.Y, 0);
+	Out = (Out + Dir * Lean).GetSafeNormal2D();
+	if (bX) Out.X = -FMath::Sign(E.Pos.X) * FMath::Max(Least, FMath::Abs(Out.X));
+	if (bY) Out.Y = -FMath::Sign(E.Pos.Y) * FMath::Max(Least, FMath::Abs(Out.Y));
+	E.Aim = Out.GetSafeNormal2D();
+	return true;
 }
 
 void AScrapSwarm::AddRing(const FVector& Pos, float Damage, float Speed)
@@ -551,16 +564,8 @@ void AScrapSwarm::Think(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt)
 	case EScrapBrain::Roller: // never stops, and bounces off the walls
 	{
 		if (E.State == 0) { E.State = 1; E.Aim = Dir; }
-		const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
-		const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
-		if (bX || bY)
+		if (BounceOffWalls(E, Dir, 0.55f, 0.2f))
 		{
-			if (bX) E.Aim.X *= -1.f;
-			if (bY) E.Aim.Y *= -1.f;
-			E.Aim = (E.Aim + Dir * 0.55f).GetSafeNormal2D();
-			if (bX) E.Aim.X = -FMath::Sign(E.Pos.X) * FMath::Max(0.2, FMath::Abs(E.Aim.X));
-			if (bY) E.Aim.Y = -FMath::Sign(E.Pos.Y) * FMath::Max(0.2, FMath::Abs(E.Aim.Y));
-			E.Aim = E.Aim.GetSafeNormal2D();
 			E.Lunge = 0.5f;
 			if (D.Trick == EScrapTrick::Accelerate) { E.Speed = FMath::Min(E.Speed * 1.1f, D.Speed * 1.8f); ++TricksDone; }
 			Burst(EnemyCenter(E), FLinearColor(1.f, 0.6f, 0.15f), 3, 300.f, 3.f);
@@ -632,17 +637,9 @@ void AScrapSwarm::ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 		}
 		else if (E.State == Act)
 		{
-			const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
-			const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
-			if (bX || bY)
+			if (BounceOffWalls(E, Dir, 0.9f, 0.15f))
 			{
 				if (++E.Count > (bHurt ? 5 : 3)) { Go(Rest); E.Lunge = 1.f; Player->AddShake(0.4f); break; }
-				// Bounces off, leaning towards the player.
-				FVector Out(bX ? -E.Aim.X : E.Aim.X, bY ? -E.Aim.Y : E.Aim.Y, 0);
-				Out = (Out + Dir * 0.9f).GetSafeNormal2D();
-				if (bX) Out.X = -FMath::Sign(E.Pos.X) * FMath::Max(0.15, FMath::Abs(Out.X));
-				if (bY) Out.Y = -FMath::Sign(E.Pos.Y) * FMath::Max(0.15, FMath::Abs(Out.Y));
-				E.Aim = Out.GetSafeNormal2D();
 				Burst(E.Pos + FVector(0, 0, 60), FLinearColor(1.f, 0.6f, 0.15f), 14, 600.f, 3.f);
 				AScrapAudio::PlayAt(this, "Slam", E.Pos, 0.8f, 1.4f);
 			}

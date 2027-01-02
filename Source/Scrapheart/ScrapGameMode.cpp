@@ -13,6 +13,7 @@
 #include "ScrapRun.h"
 #include "ScrapSave.h"
 #include "ScrapSwarm.h"
+#include "ScrapUpdate.h"
 #include "Scrapheart.h"
 
 AScrapGameMode::AScrapGameMode()
@@ -41,6 +42,7 @@ void AScrapGameMode::InitGame(const FString& MapName, const FString& Options, FS
 void AScrapGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	ScrapUpdate::Check();
 	SetPhase(EScrapPhase::MainMenu);
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("ScrapBot"))) GetWorld()->SpawnActor<AScrapBot>();

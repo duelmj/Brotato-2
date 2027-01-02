@@ -897,14 +897,11 @@ void AScrapSwarm::TickShots(float Dt)
 		if (!bGone) continue;
 		if (S.Explosion > 0.f)
 		{
-			const int32 Before = Blasts.Num();
-			AddBlast(S.Pos, S.Explosion, S.Damage, 0.f, false);
-			if (Blasts.Num() > Before)
+			if (FScrapBlast* B = AddBlast(S.Pos, S.Explosion, S.Damage, 0.f, false))
 			{
-				FScrapBlast& B = Blasts.Last();
-				B.bNuke = S.Shape == EScrapGunShape::Nuke;
-				B.PoolSeconds = S.GroundFire;
-				if (S.GroundFire > 0.f) B.Pool = B.bNuke ? EScrapPool::Toxic : EScrapPool::Fire;
+				B->bNuke = S.Shape == EScrapGunShape::Nuke;
+				B->PoolSeconds = S.GroundFire;
+				if (S.GroundFire > 0.f) B->Pool = B->bNuke ? EScrapPool::Toxic : EScrapPool::Fire;
 			}
 		}
 		Shots.RemoveAtSwap(i);
@@ -1025,11 +1022,10 @@ void AScrapSwarm::DropScrap(float Damage, int32 Count, float Spread)
 		FVector At = i == 0 ? Lead : Lead + FRotator(0, Turn + 120.f * i, 0).Vector() * FMath::FRandRange(420.f, 700.f + 260.f * i * (Spread - 1.f));
 		At = FVector(FMath::Clamp(At.X, -Limit, Limit), FMath::Clamp(At.Y, -Limit, Limit), 0);
 		const FVector Sky = At + FVector(250, 0, 2600);
-		const int32 Before = Blasts.Num();
-		AddBlast(At, 180.f, Damage, 1.5f + 0.12f * i, true, &Sky);
-		if (Blasts.Num() == Before) return;
-		Blasts.Last().Pool = Pool;
-		Blasts.Last().Source = Pool == EScrapPool::Fire ? ScrapHazard::Lava : Pool == EScrapPool::Toxic ? ScrapHazard::Fallout : ScrapHazard::Scrapfall;
+		FScrapBlast* Junk = AddBlast(At, 180.f, Damage, 1.5f + 0.12f * i, true, &Sky);
+		if (!Junk) return;
+		Junk->Pool = Pool;
+		Junk->Source = Pool == EScrapPool::Fire ? ScrapHazard::Lava : Pool == EScrapPool::Toxic ? ScrapHazard::Fallout : ScrapHazard::Scrapfall;
 	}
 }
 
@@ -1427,9 +1423,7 @@ void AScrapSwarm::HurtBlast(const FVector& Pos)
 	UScrapRun* Run = Game->GetRun();
 	const float Damage = Run->GetHurtBlast();
 	if (Damage <= 0.f || !Run->TakeHurtBlast(GetWorld()->GetTimeSeconds())) return;
-	const int32 Before = Blasts.Num();
-	AddBlast(FVector(Pos.X, Pos.Y, 0), 300.f, Damage, 0.05f, false);
-	if (Blasts.Num() > Before) Blasts.Last().bBody = true;
+	if (FScrapBlast* Mine = AddBlast(FVector(Pos.X, Pos.Y, 0), 300.f, Damage, 0.05f, false)) Mine->bBody = true;
 }
 
 void AScrapSwarm::Zap(const FVector& From, float Range, float Damage, const FLinearColor& Color)
@@ -1539,9 +1533,7 @@ void AScrapSwarm::TickChickens(float Dt)
 	for (int32 i = Eggs.Num() - 1; i >= 0; --i)
 	{
 		if ((Eggs[i].Age += Dt) < 1.1f) continue;
-		const int32 Before = Blasts.Num();
-		AddBlast(Eggs[i].Pos, 190.f, Bite * 2.2f, 0.f, false);
-		if (Blasts.Num() > Before) Blasts.Last().bChicken = true;
+		if (FScrapBlast* Egg = AddBlast(Eggs[i].Pos, 190.f, Bite * 2.2f, 0.f, false)) Egg->bChicken = true;
 		Eggs.RemoveAtSwap(i);
 	}
 }

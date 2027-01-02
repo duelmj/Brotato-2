@@ -218,6 +218,7 @@ private:
 	int32 KeySlot = 0;
 	FString KeyNote;
 	int32 PendingShown = 0;
+	FString UpdateShown;
 	int32 GiveTier = 1;
 	bool bKeepScroll = false;
 	FString GiveNotice;

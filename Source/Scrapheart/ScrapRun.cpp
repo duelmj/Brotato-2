@@ -1,8 +1,6 @@
 #include "ScrapRun.h"
 #include "ScrapBalance.h"
 
-
-
 void UScrapRun::StartRun(int32 Seed, FName InCharacterId)
 {
 	const UScrapBalance& B = UScrapBalance::Get();

@@ -74,15 +74,8 @@ void AScrapSwarm::ThinkCarousel(FScrapEnemy& E, const FScrapEnemyDef& D, float D
 	case Whirl:
 	{
 		E.Charge = 1.f;
-		const float Wall = Game->GetArenaHalf() - RadiusOf(E) * 0.8f - 2.f;
-		const bool bX = FMath::Abs(E.Pos.X) >= Wall && E.Pos.X * E.Aim.X > 0.f, bY = FMath::Abs(E.Pos.Y) >= Wall && E.Pos.Y * E.Aim.Y > 0.f;
-		if (bX || bY)
+		if (BounceOffWalls(E, Dir, 0.7f, 0.2f))
 		{
-			FVector Out(bX ? -E.Aim.X : E.Aim.X, bY ? -E.Aim.Y : E.Aim.Y, 0);
-			Out = (Out + Dir * 0.7f).GetSafeNormal2D();
-			if (bX) Out.X = -FMath::Sign(E.Pos.X) * FMath::Max(0.2, FMath::Abs(Out.X));
-			if (bY) Out.Y = -FMath::Sign(E.Pos.Y) * FMath::Max(0.2, FMath::Abs(Out.Y));
-			E.Aim = Out.GetSafeNormal2D();
 			Burst(E.Pos + FVector(0, 0, 80), FLinearColor(1.f, 0.6f, 0.15f), 14, 600.f, 3.f);
 			AScrapAudio::PlayAt(this, "Slam", E.Pos, 0.9f, 1.4f);
 			Player->AddShake(0.35f);
@@ -176,8 +169,7 @@ void AScrapSwarm::ThinkDredger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt
 		{
 			const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
 			const FVector Off = Turned(FMath::FRandRange(0.f, 360.f)) * (E.Count % 3 == 0 ? 0.f : FMath::FRandRange(200.f, 600.f));
-			AddBlast(Player->GetActorLocation() + Off, D.BlastRadius * 0.85f, E.Damage * 0.8f, 1.25f, true, &From);
-			if (!Blasts.IsEmpty()) Blasts.Last().Pool = MapPool() == EScrapPool::None ? EScrapPool::Oil : MapPool();
+			if (FScrapBlast* Sludge = AddBlast(Player->GetActorLocation() + Off, D.BlastRadius * 0.85f, E.Damage * 0.8f, 1.25f, true, &From)) Sludge->Pool = MapPool() == EScrapPool::None ? EScrapPool::Oil : MapPool();
 		}
 		E.StateTime = 0.f;
 		if (++E.Count >= (bAngry ? 13 : 8)) Go(E, Walk);

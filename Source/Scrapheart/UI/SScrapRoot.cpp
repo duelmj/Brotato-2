@@ -10,6 +10,7 @@
 #include "ScrapKeys.h"
 #include "ScrapRun.h"
 #include "ScrapSwarm.h"
+#include "ScrapUpdate.h"
 #include "ScrapSave.h"
 #include "UI/SScrapHud.h"
 #include "Styling/CoreStyle.h"
@@ -161,6 +162,8 @@ namespace
 
 	const FLinearColor Soft = ScrapStyle::Cream.CopyWithNewOpacity(0.75f);
 	constexpr float BodyHeight = 638.f; // the room between the rows at the top and the bottom
+
+	const TCHAR* ChargeSpeed(const FScrapSpecialDef& S) { return S.ChargeScale > 1.05f ? TEXT("Charges slowly") : S.ChargeScale < 0.95f ? TEXT("Charges quickly") : TEXT("Charges at normal speed"); }
 
 	TSharedRef<SWidget> Picture(const FString& Name, float Height)
 	{
@@ -982,6 +985,8 @@ void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float 
 	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons().IsEmpty()) SwitchPad(false);
 	TickHold();
 	TickSticks(Dt);
+	// The answer about a newer version can come while the main menu is open.
+	if (UpdateShown != ScrapUpdate::Newer() && Page == EScrapPage::None && GetGame() && GetGame()->GetPhase() == EScrapPhase::MainMenu && App.GetPressedMouseButtons().IsEmpty()) Rebuild();
 	// The sizes for this frame are worked out already, so a screen made just now needs its own, or everything on it is missing for one frame.
 	if (Builds != Before) Screen->SlatePrepass(Screen->GetCachedGeometry().Scale);
 	// The place of the popup for this frame was set before it moved, so this makes up for it.
@@ -1238,8 +1243,8 @@ TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, T
 	];
 	if (bEnabled)
 	{
-		Buttons.Add(TestName.IsEmpty() ? Text : TestName, Button);
-		Presses.Add(TestName.IsEmpty() ? Text : TestName, Press);
+		Buttons.Add(Known, Button);
+		Presses.Add(Known, Press);
 	}
 	return Result;
 }
@@ -1280,6 +1285,12 @@ TSharedRef<SWidget> SScrapRoot::BuildMainMenu()
 	const FString Record = Best == 0 ? TEXT("No runs yet") : FString::Printf(TEXT("Best round %d        Wins %d        Badges %d of %d"), Best, Wins, Badges, B.DifficultyLevels.Num() * B.Characters.Num() * B.Maps.Num());
 	const int32 Done = Save.NumCompleted(), All = B.Achievements.Num();
 
+	// Under everything else, so that it never moves the other buttons.
+	UpdateShown = ScrapUpdate::Newer();
+	const TSharedRef<SWidget> Update = UpdateShown.IsEmpty() ? SNullWidget::NullWidget : StaticCastSharedRef<SWidget>(SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 16, 0)[ Label(FString::Printf(TEXT("Version %s is out!"), *UpdateShown), 17, ScrapStyle::Gold) ]
+		+ SHorizontalBox::Slot().AutoWidth()[ MakeButton(TEXT("Download"), false, []() { ScrapUpdate::OpenDownloads(); }, true, 16, 150) ]);
+
 	// The robot stands on the right, so everything else keeps to the left.
 	return SNew(SBox).HAlign(HAlign_Left)
 	[
@@ -1297,6 +1308,7 @@ TSharedRef<SWidget> SScrapRoot::BuildMainMenu()
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0, 7)[ MakeButton(TEXT("Quit"), false, [PC]() { if (PC.IsValid()) PC->QuitGame(); }) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 34, 0, 0)[ Label(Record, 16, ScrapStyle::Cream, false) ]
 		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 8, 0, 0)[ Label(TEXT("Version ") + UScrapBalance::GetVersion(), 14, ScrapStyle::Cream, false) ]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 8, 0, 0)[ SNew(SBox).HeightOverride(44).VAlign(VAlign_Center)[ Update ] ]
 		]
 	];
 }
@@ -1336,7 +1348,6 @@ void SScrapRoot::ScrollHelp(float By)
 	if (HelpList) ScrollGoal = FMath::Clamp((ScrollGoal >= 0.f ? ScrollGoal : HelpList->GetScrollOffset()) + By, 0.f, HelpList->GetScrollOffsetOfEnd());
 }
 
-/** Everything that can turn up in a run. It reads the same data as the game, so it is never out of date. */
 TSharedRef<SWidget> SScrapRoot::BuildMaps()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
@@ -1501,7 +1512,7 @@ TSharedRef<SWidget> SScrapRoot::BuildHelpCards(FString& Note)
 	case 2:
 		Note = FString::Printf(TEXT("After round %d you choose one of three, and keep it for the run. Deal damage to charge it, then press %s. It starts empty every round."), B.SpecialRound, *ScrapKeys::Hint("Special", Controller->IsUsingPad()));
 		for (const FScrapSpecialDef& S : B.Specials)
-			Add(S.Picture, S.DisplayName, S.ChargeScale > 1.05f ? TEXT("Charges slowly") : S.ChargeScale < 0.95f ? TEXT("Charges quickly") : TEXT("Charges at normal speed"), SpecialEffect(S), S.Description, 4, Card(EScrapOfferKind::Special, S.Id, 1));
+			Add(S.Picture, S.DisplayName, ChargeSpeed(S), SpecialEffect(S), S.Description, 4, Card(EScrapOfferKind::Special, S.Id, 1));
 		break;
 	case 3:
 		Note = TEXT("Hold two or more weapons from a set, or two of the same weapon, and you get its bonus for as long as you hold them. Each extra one adds the same again, up to six.");
@@ -1589,6 +1600,7 @@ void SScrapRoot::SearchGive(const FString& Text)
 	ScrollGoal = -1.f;
 }
 
+/** Everything that can turn up in a run. It reads the same data as the game, so it is never out of date. */
 TSharedRef<SWidget> SScrapRoot::BuildHelp()
 {
 	const UScrapBalance& B = UScrapBalance::Get();
@@ -2994,7 +3006,7 @@ TSharedRef<SWidget> SScrapRoot::BuildSpecialPick()
 	{
 		const FScrapSpecialDef* S = UScrapBalance::Get().FindSpecial(Run.SpecialChoices[i]);
 		if (!S) continue;
-		const FString Speed = S->ChargeScale > 1.05f ? TEXT("Charges slowly") : S->ChargeScale < 0.95f ? TEXT("Charges quickly") : TEXT("Charges at normal speed");
+		const FString Speed = ChargeSpeed(*S);
 		auto Left = [](TSharedRef<STextBlock> Text) { Text->SetJustification(ETextJustify::Left); return Text; };
 		const TSharedRef<SWidget> What = SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[ Left(Label(SpecialEffect(*S), 21, ScrapStyle::Cream, true, 420.f)) ]

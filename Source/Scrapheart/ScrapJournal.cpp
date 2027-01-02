@@ -57,6 +57,11 @@ void FScrapJournal::Begin(const AScrapGameMode& Game, bool bWatched)
 	const FDateTime Now = FDateTime::Now();
 	FString Slot;
 	FParse::Value(FCommandLine::Get(), TEXT("ScrapBotSlot="), Slot);
+	// The newest thousand are plenty, and the names sort by date.
+	TArray<FString> Old;
+	IFileManager::Get().FindFiles(Old, *(Folder() / TEXT("*.jsonl")), true, false);
+	Old.Sort();
+	for (int32 i = 0; i <= Old.Num() - 1000; ++i) IFileManager::Get().Delete(*(Folder() / Old[i]));
 	File = Folder() / FString::Printf(TEXT("%s_%s%s.jsonl"), *Now.ToString(TEXT("%Y%m%d-%H%M%S-%s")), *Run.CharacterId.ToString(), Slot.IsEmpty() ? TEXT("") : *(TEXT("_") + Slot));
 	Started = FPlatformTime::Seconds();
 	bFighting = bEnded = false;

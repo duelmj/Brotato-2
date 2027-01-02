@@ -11,7 +11,7 @@ public class Scrapheart : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "DeveloperSettings"
 		});
-		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "Slate", "SlateCore", "AudioMixer", "RenderCore", "RHI" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "Slate", "SlateCore", "AudioMixer", "RenderCore", "RHI", "HTTP", "Json" });
 		if (Target.Platform == UnrealTargetPlatform.Win64) PublicSystemLibraries.Add("hid.lib"); // ScrapPad reads controllers directly
 	}
 }

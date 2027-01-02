@@ -23,7 +23,7 @@ $runs = [ordered]@{
 	nuketour = '-game -RenderOffscreen -windowed -ResX=1600 -ResY=900 -ScrapBot -ScrapBotTour -ScrapBotSpeed=4 -ScrapBotMap=Reactor -ExecCmds="DisableAllScreenMessages"'
 	play  = "$headless -ScrapBot"
 	top   = "$headless -ScrapBot -ScrapBotView=top"
-	screens = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotScreens -ExecCmds="DisableAllScreenMessages"'
+	screens = '-game -RenderOffscreen -windowed -ResX=1920 -ResY=1080 -ScrapBot -ScrapBotScreens -ScrapLatest=99.0 -ExecCmds="DisableAllScreenMessages"'
 	lose  = "$headless -ScrapBot -ScrapBotDie"
 	boss  = "$headless -ScrapBot -ScrapBotRound=20 -ScrapBotSurvive"
 	ten   = "$headless -ScrapBot -ScrapBotRound=10 -ScrapBotSurvive"

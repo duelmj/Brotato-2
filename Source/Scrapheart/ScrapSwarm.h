@@ -421,7 +421,10 @@ private:
 	void DrawWeather();
 	void DrawFlame(const FVector& Pos, float Wide, float Tall, float Strength, float Seed, bool bToxic = false);
 	void AddHostileShot(const FVector& Pos, const FVector& Vel, float Damage, float Radius);
-	void AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom = nullptr);
+	/** Turns an enemy that runs into a wall around, leaning towards the player. Least keeps it from sliding along the wall. */
+	bool BounceOffWalls(FScrapEnemy& E, const FVector& Dir, double Lean, double Least) const;
+	/** Nothing when there are too many already. */
+	FScrapBlast* AddBlast(const FVector& Pos, float Radius, float Damage, float Delay, bool bHostile, const FVector* LobbedFrom = nullptr);
 	void AddRing(const FVector& Pos, float Damage, float Speed);
 
 	// Simulation

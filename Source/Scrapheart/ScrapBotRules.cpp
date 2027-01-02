@@ -163,9 +163,28 @@ void AScrapBot::TickRules()
 		if (At(0.01f)) { Stage(19); Spawn(*B.BanditEnemy.ToString(), FVector(700, 0, 0), 1.f); }
 		if (At(25.f)) { Check(Swarm->GetEnemies().Num() == 1 && !Swarm->GetEnemies()[0].bSpent, TEXT("a Bolt Bandit is still running around after 25 s")); Next(); }
 		break;
+	case 14: // what explodes does the damage on its card, also with items that make explosions stronger
+		if (At(0.01f))
+		{
+			Stage();
+			Run->Weapons = { { "BoomKettle", 2 } };
+			Run->AddStat(EScrapStat::CritChance, -1000.f);
+			Run->AddStat(EScrapStat::Explosive, 50.f);
+			Give(TEXT("CriticalMass"));
+			Give(TEXT("CriticalMass"));
+		}
+		if (At(0.5f)) Spawn(TEXT("Slab"), FVector(500, 0, 0), 60.f);
+		if (RuleTime > 0.6f && Swarm->GetEnemies().Num() && Swarm->GetEnemies()[0].HP < Swarm->GetEnemies()[0].MaxHP)
+		{
+			const float Card = Run->GetWeaponDamage(*B.FindWeapon("BoomKettle"), 2), Did = Swarm->GetEnemies()[0].MaxHP - Swarm->GetEnemies()[0].HP;
+			Check(Run->GetExplosiveMultiplier() > 1.4f && FMath::Abs(Did - Card) < Card * 0.03f, FString::Printf(TEXT("an explosion does what its card says (%.1f, and the card says %.1f)"), Did, Card));
+			Next();
+		}
+		else if (RuleTime > 8.f) { Check(false, TEXT("the kettle hits something")); Next(); }
+		break;
 	default: // the shockwaves of the five bosses, first calm and then angry
 	{
-		const int32 Level = RuleCase - 14;
+		const int32 Level = RuleCase - 15;
 		if (Level >= B.DifficultyLevels.Num()) { Finish(TEXT("RULES DONE")); return; }
 		constexpr float Half = 42.f; // the round lasts 90 s
 		const FName Boss = B.DifficultyLevels[Level].Boss.IsNone() ? B.Rounds.Last().Boss : B.DifficultyLevels[Level].Boss;

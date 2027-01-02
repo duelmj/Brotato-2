@@ -199,7 +199,7 @@ void AScrapSwarm::DrawChickens()
 	{
 		// Clicks faster and shines brighter the closer they get.
 		const float Hot2 = FMath::Min(Run->Nearby, UScrapRun::MostNearby) / static_cast<float>(UScrapRun::MostNearby);
-		const float Click = FMath::Frac(GetWorld()->GetTimeSeconds() * (0.6f + 2.4f * Hot2));
+		const float Click = FMath::Frac(Now * (0.6f + 2.4f * Hot2));
 		DrawLight(EScrapSprite::Ring, Player->GetActorLocation() * FVector(1, 1, 0) + FVector(0, 0, 4), CrowdRadius * 2.f * Click, FLinearColor(0.45f, 1.f, 0.1f), (0.10f + 0.28f * Hot2) * (1.f - Click), 0.f, true);
 	}
 	if (Game->GetPhase() == EScrapPhase::Combat && Run->GetPerk(EScrapPerk::Aura) > 0.f)
