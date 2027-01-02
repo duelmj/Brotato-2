@@ -2226,12 +2226,10 @@ void SScrapRoot::Buy(int32 Index)
 	}
 	Rebuild();
 	if (!Controller->IsUsingPad() || (Result != EScrapBuyResult::Bought && Result != EScrapBuyResult::Combined)) return;
-	// On to the next card that can be bought, going round from the last to the first. With none left, to Reroll, or to the next round when even that costs too much.
+	// On to the closest card that can be bought, the right one when there is one on each side. With none left, to Reroll, or to the next round when even that costs too much.
 	const UScrapRun& Run = *Game->GetRun();
 	Selected = bRestocked ? TEXT("Buy 1") : Buttons.Contains(TEXT("Reroll")) ? TEXT("Reroll") : TEXT("Next round");
-	if (bRestocked) Index = Run.Offers.Num() - 1; // new cards: start from the first
-	for (int32 i = 1; i < Run.Offers.Num(); ++i)
-		if (const int32 Next = (Index + i) % Run.Offers.Num(); Run.CanBuy(Next)) { Selected = FString::Printf(TEXT("Buy %d"), Next + 1); break; }
+	if (const int32 Next = Run.FindNextCard(bRestocked ? -1 : Index); Next != INDEX_NONE) Selected = FString::Printf(TEXT("Buy %d"), Next + 1); // new cards: from the first
 }
 
 void SScrapRoot::ToggleLock(int32 Index)

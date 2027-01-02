@@ -834,6 +834,16 @@ int32 UScrapRun::FindPartner(const FScrapOwnedWeapon& Weapon, int32 Ignore) cons
 	return INDEX_NONE;
 }
 
+int32 UScrapRun::FindNextCard(int32 From) const
+{
+	for (int32 i = 1; i <= Offers.Num(); ++i)
+	{
+		if (CanBuy(From + i)) return From + i;
+		if (CanBuy(From - i)) return From - i;
+	}
+	return INDEX_NONE;
+}
+
 bool UScrapRun::CanBuy(int32 OfferIndex) const
 {
 	if (!Offers.IsValidIndex(OfferIndex) || Offers[OfferIndex].bSold || Bolts < Offers[OfferIndex].Price) return false;

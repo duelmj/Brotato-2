@@ -36,7 +36,7 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Clanker screen: X (M on the keyboard) switches the map. The game mode has no shortcut, on purpose.
   - Mystery box: A takes the item, also while you are on a stat, and holding Y recycles it. A stat's description shows above the stats, beside the item.
   - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for 0.1 seconds rerolls (`HoldTime`; recycling and selling take 0.3; the button fills up in its own round shape; at a level up one press of Y rerolls; only the controller has to hold a button, as the mouse and R work at once, also for selling), B opens and closes the items list, the right stick or the mouse wheel scrolls the stats from anywhere, and View starts the next round. The items panel only shows pictures of the newest items and never scrolls. After buying there is a wait of a quarter of a second. Combining has no controller shortcut, only its buttons.
-  - After buying with a controller, the selection goes to the next card that can be bought, then to Reroll.
+  - After buying with a controller, the selection goes to the closest card that can be bought, the right one when there is one on each side, and to Reroll when there is none.
   - Only the main direction of a stick counts, and lists scroll smoothly.
   - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 

@@ -707,6 +707,16 @@ bool FScrapPerkTest::RunTest(const FString&)
 	Run->Bolts = 100000;
 	Run->OpenShop(3);
 	TestTrue("A reroll costs something", Run->GetRerollCost() > 0);
+	// After buying, the selection goes to the closest card that can be bought.
+	auto Next = [Run](const TArray<int32>& Sold, int32 From) { for (int32 i = 0; i < Run->Offers.Num(); ++i) Run->Offers[i].bSold = Sold.Contains(i); return Run->FindNextCard(From); };
+	if (TestEqual("Five cards", Run->Offers.Num(), 5))
+	{
+		TestEqual("With a card on each side, the right one", Next({ 2 }, 2), 3);
+		TestEqual("The closest one, also to the left", Next({ 2, 3 }, 2), 1);
+		TestEqual("Two away on both sides, the right one", Next({ 1, 2, 3 }, 2), 4);
+		TestEqual("From the last card to the left", Next({ 4 }, 4), 3);
+		TestEqual("With none left, none", Next({ 0, 1, 2, 3, 4 }, 2), static_cast<int32>(INDEX_NONE));
+	}
 	for (FScrapOffer& O : Run->Offers) O.bSold = true;
 	Run->Bolts = 0;
 	TestTrue("An empty shelf rerolls for free", Run->GetRerollCost() == 0 && Run->TryReroll() && Run->Bolts == 0);

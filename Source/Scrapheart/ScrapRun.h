@@ -152,6 +152,8 @@ public:
 	EScrapBuyResult TryBuy(int32 OfferIndex);
 	/** Whether TryBuy would work: enough bolts, and room for it. */
 	bool CanBuy(int32 OfferIndex) const;
+	/** The card closest to this one that can be bought, the right one when two are as close, or INDEX_NONE. */
+	int32 FindNextCard(int32 From) const;
 	/** Hands over what a card shows, without paying. Forced, it swaps out the weakest weapon or the current special when there is no room. */
 	EScrapBuyResult Grant(const FScrapOffer& Offer, bool bForce = false);
 	/** Percent more often that cards raising this stat turn up. */

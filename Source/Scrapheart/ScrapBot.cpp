@@ -1328,8 +1328,9 @@ void AScrapBot::TickTourShop()
 	case 16:
 	{
 		// The first time there is more to buy, the second time everything else is too dear.
-		const int32 Card = FCString::Atoi(*UI->GetSelected().RightChop(4)) - 1, Num = Run->Offers.Num();
 		const bool bLast = Step == 17;
+		if (!bLast) UI->SelectForTest(TEXT("Buy 5")); // the last card, so the closest one is to its left
+		const int32 Card = FCString::Atoi(*UI->GetSelected().RightChop(4)) - 1, Num = Run->Offers.Num();
 		// The shop ignores a second purchase for a quarter of a second.
 		if (bLast && FPlatformTime::Seconds() - HeldSince < 0.3) { --Step; break; }
 		if (!UI->GetSelected().StartsWith(TEXT("Buy")) || !Run->Offers.IsValidIndex(Card)) { HeldSince = 0.0; Check(false, TEXT("Buy is selected: ") + UI->GetSelected()); break; }
@@ -1339,7 +1340,7 @@ void AScrapBot::TickTourShop()
 			Run->Bolts = Run->Offers[Card].Price + Run->GetRerollCost();
 		}
 		FString Want = TEXT("Reroll");
-		if (!bLast) for (int32 i = 1; i < Num; ++i) if (const int32 Next = (Card + i) % Num; !Run->Offers[Next].bSold) { Want = FString::Printf(TEXT("Buy %d"), Next + 1); break; }
+		if (!bLast) for (int32 i = Card - 1; i >= 0; --i) if (!Run->Offers[i].bSold) { Want = FString::Printf(TEXT("Buy %d"), i + 1); break; }
 		Tap(EKeys::Gamepad_FaceButton_Bottom);
 		Check(Run->Offers[Card].bSold && UI->GetSelected() == Want, FString::Printf(TEXT("after buying, the selection goes to %s (%s)"), *Want, *UI->GetSelected()));
 		if (UI->GetSelected().StartsWith(TEXT("Buy")))
