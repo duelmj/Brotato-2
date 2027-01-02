@@ -49,6 +49,10 @@ These notes come before the general habits of any skill or plugin. For example, 
   4. Balance with the same goals as in "Design decisions" and as for 0.2: variety and fun, in line with what was done then, not everything equal. Confirm with new seeds.
   5. `Tools/Goals.py`, `Tools/Guide.py`, all checks, and these notes kept up to date along the way.
   6. Version 1.0: a setup file (Inno Setup) that puts an icon on the desktop and in the Start menu, needs nothing else installed (Visual C++ files included), and a message in the game with a download button when a newer version is out. Publish it as a release on GitHub, with a plain download link and the steps for the Windows warning in `README.md`. Keep enough time and budget for this step: stop balancing by about 4:00.
+  - Early in the night, before the long bot games: build the setup file once with 0.2.2, install it, start the game from it and remove it again, so that nothing about publishing is new at the end.
+  - Hold 1.0 back if a check or something important fails (owner). Commit every working step, so there is always a good version to go back to.
+  - If time or budget runs out, write down here and tell the owner exactly what is not finished.
+  - Still open, ask before publishing: whether the names Gonorrhea and Big Chungus stay, and whether the play log is off for other players (suggested: rename both, log off for others).
 - The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
 
 Set aside by the owner for later:
