@@ -488,9 +488,6 @@ void AScrapBot::TickLoot()
 		// Recycling takes a moment of holding Y.
 		if (FPlatformTime::Seconds() - HeldSince < 0.8)
 		{
-			// Saving a picture takes longer than the hold itself, so it is taken here, where the weapon may be sold.
-			if (FPlatformTime::Seconds() - HeldSince > 0.08) Shot(TEXT("shop01_hold"));
-			StepTime = 1.15f;
 			if (FPlatformTime::Seconds() - HeldSince > 0.1) Shot(TEXT("19_mystery_box_hold"));
 			return;
 		}
@@ -707,6 +704,9 @@ void AScrapBot::TourShopCards(int32 At)
 		{
 			if (FPlatformTime::Seconds() - HeldSince < 0.8)
 			{
+				// Saving a picture takes longer than the hold itself, so it is taken here, where the weapon may be sold.
+				if (FPlatformTime::Seconds() - HeldSince > 0.08) Shot(TEXT("shop01_hold"));
+				StepTime = 1.15f;
 				--Step;
 				break;
 			}
