@@ -52,14 +52,12 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Early in the night, before the long bot games: build the setup file once with 0.2.2, install it, start the game from it and remove it again, so that nothing about publishing is new at the end.
   - Hold 1.0 back if a check or something important fails (owner). Commit every working step, so there is always a good version to go back to.
   - If time or budget runs out, write down here and tell the owner exactly what is not finished.
-  - Still open, ask before publishing: whether the names Gonorrhea and Big Chungus stay, and whether the play log is off for other players (suggested: rename both, log off for others).
-- The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
+  - Decided by the owner for 1.0 (2027-01-01): the names Gonorrhea and Big Chungus stay, and the play log stays on for everyone. It is only saved on the player's own PC and sent nowhere; say so in `README.md`.
 
 Set aside by the owner for later:
 - New clankers: none for now, as more is harder to test and balance. New weapons and items are fine since 2026-12-31 where you see a gap or a balance problem. Add one only when it fills a real gap or makes balancing easier. The one gap found (2026-12-31) is a clanker built around guns, the opposite of Dukes (`Knuckles` in the code).
 - Buffs for first person, such as enemies about 10% slower. The owner wants to playtest that mode first.
 - More work on sound.
-- A public version 1.0 release. Before it, decide with the owner whether the play log is turned off or asks players first. The game is still in development, so wait until the owner brings it up.
 
 ## How to work here
 
@@ -165,7 +163,7 @@ Reading the logs correctly:
 - After round 10 is won, before level ups, boxes and the shop, you choose one of three random specials for the rest of the run, with no reroll (`SpecialRound`, `EScrapPhase::Special`). The shop never sells them. Never Ending has no round 10, so the choice comes before its one shop. They charge up from damage each round; the owner looked at charging by time instead and said not for now.
 - Explosive Damage multiplies every explosion of the player's once more, after Damage, so the two compound (`GetExplosiveMultiplier`, applied in `AddBlast`). Enemy explosions ignore it.
 - Exploding when hurt belongs to Big Chungus alone. No item gives it (Short Temper was removed for that, 2026-12-31).
-- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 50, plus 5 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. The shop and level ups never offer him what does nothing for him, such as Range (`IsWasted`). Letting Attack Speed trigger more explosions was tested and did not help, so do not try it again. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, so ask the owner about them before a public release.
+- Big Chungus works like Bull in Brotato: he holds no weapons and is never offered any, and explodes when he loses health, at most every 0.8 seconds (`HurtBlastSeconds`), so in a crowd about every second hit sets him off. His explosion can crit for 1.5x and never steals life (`HurtBlast`: 50, plus 5 for every 1% Damage; Bull starts at 30, but rounds 4 to 11 were too hard). The test bot walks into crowds with him while he is above half health. The shop and level ups never offer him what does nothing for him, such as Range (`IsWasted`). Letting Attack Speed trigger more explosions was tested and did not help, so do not try it again. HP regen gains from items and level ups count 50% more for him, losses do not. His model is his whole body (`bOwnBody`). His name and look come from a meme, and the owner keeps them for the public release.
 - Soldier works like Soldier in Brotato: his weapons only work while he stands still (`bStandToAttack`, `CanAttack`), and pushing against a wall counts as moving. They still reload while he walks, and are held low so you can see it. Specials, chickens and other gadgets are not affected. The bot holds its ground with him until something is about to touch him.
 - Cheats, continuing after a loss, and runs played by the bot do not count towards stats or achievements.
 - A level up can be rerolled at the shop's prices, starting at the lowest on each visit. Free rerolls only work in the shop. It counts as a paid reroll for Loaded Dice and the achievement for winning without one.
