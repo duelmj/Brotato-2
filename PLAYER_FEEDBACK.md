@@ -9,6 +9,14 @@ How to use it:
 - Status is one of: open, planned, written (not built), in the game, confirmed by the owner, replaced, dropped. Update it when the work is done.
 - No play logs, results or personal details here, as the repository is public.
 
+## Version 0.2.2 (commit a545ffb, played 2027-01-01)
+
+Context: the owner is playing it now, more notes to come. To be changed in the night before 1.0.
+
+| # | What the owner said | What Claude found | Decision | Status |
+|---|---|---|---|---|
+| 1 | In the weapons tile of the shop, it has to be clear which category each badge is (Cutlery, Sharpshooters and so on). Show a picture for the category as well as what it gives and costs. | The badge showed the picture of the stat, and there were no pictures for the categories. | Nine new pictures (`Set_` and the id, in `Art/models.py`). The badge shows the category's picture, how many you hold, then what it gives. The same picture stands next to the name on weapon cards and in Help. | Written, not built. The pictures still have to be made |
+
 ## Version 0.2.1 (first called 0.21, commit e8b1fa8, played 2027-01-01)
 
 Context: first notes, all of them changed in 0.2.2. The balance of 0.2.2 was not tested with bot games: the owner gives full feedback and play logs first, and balancing comes after that.

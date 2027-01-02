@@ -373,7 +373,7 @@ else:  # after the font, names such as Gun_HighNoon make only those pictures
         gun(field(line, "Shape"), field(line, "Color"))
         shoot(os.path.join(folder, f"T_Gun_{field(line, 'Id')}.png"), 256, 160, yaw=68, pitch=20)
     for name in MODELS:
-        if name.startswith(("Stat_", "Badge_", "Item_")) and (not only or name in only):
+        if name.startswith(("Stat_", "Badge_", "Item_", "Set_")) and (not only or name in only):
             clear()
             place(name)
             shoot(os.path.join(folder, f"T_{name}.png"), 160, 160, yaw=24, pitch=14)

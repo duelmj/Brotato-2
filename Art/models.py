@@ -2754,3 +2754,77 @@ def Stat_Mixed(m):  # half a hammer, half a gun
     m.cyl((0, 0, 37), 4.5, 14, DARK, seg=12)
     m.box((0, 11, -18), (12, 24, 13), WOOD, rot=(-14, 0, 0), bevel=3)
     m.pop()
+
+
+# The classes of weapons. They are shown small, so each is one plain shape.
+@picture
+def Set_Sharp(m):  # a target with a hit in the middle
+    for r, x, c in ((36, 0, PALE), (27, 4, Mat((0.8, 0.06, 0.04), wear=1)), (17, 8, PALE), (8, 12, Mat((0.8, 0.06, 0.04), wear=1))):
+        m.cyl((x, 0, 0), r, 8, c, "x", seg=28)
+
+
+@picture
+def Set_Rapid(m):  # three bullets in a row
+    for i in range(3):
+        y = (i - 1) * 23
+        m.cyl((0, y, -12), 9.5, 44, BRASS, seg=14)
+        m.cone((0, y, 21), 9.5, 24, RUST, seg=14)
+
+
+@picture
+def Set_Boom(m):  # a bomb with a burning fuse
+    m.ball((0, -4, -8), 56, DARK, seg=20, rings=12)
+    m.cyl((0, 12, 20), 9, 12, STEEL, seg=12)
+    m.pipe([(0, 12, 24), (0, 18, 34), (0, 28, 36)], 3, BRASS, seg=6)
+    m.star((4, 30, 36), 26, 8, HOT, "x", points=8, inner=0.5)
+
+
+@picture
+def Set_Hazard(m):  # a warning sign
+    m.poly((0, 0, 0), [(-40, -32), (0, 38), (40, -32)], 8, DARK, bevel=3)
+    m.poly((5, 0, -1), [(-32, -27), (0, 29), (32, -27)], 8, Mat((1.0, 0.62, 0.02), wear=0.6), bevel=2)
+    m.box((11, 0, 2), (6, 8, 24), DARK, bevel=1)
+    m.ball((11, 0, -18), 9, DARK)
+
+
+@picture
+def Set_Blades(m):  # two crossed knives
+    for s in SIDES:
+        m.push((s * 4, 0, 0), rot=(s * 42, 0, 0))
+        m.poly((0, 0, 12), [(-7, -22), (7, -22), (7, 16), (-7, 32)], 5, PALE, bevel=1)
+        m.box((0, 0, -12), (10, 20, 5), BRASS, bevel=1)
+        m.box((0, 0, -26), (9, 11, 26), Mat((0.55, 0.05, 0.12), wear=1), bevel=2)
+        m.pop()
+
+
+@picture
+def Set_Blunt(m):  # an anvil
+    m.box((0, 2, 18), (26, 56, 20), STEEL, bevel=3)
+    m.box((0, -32, 21), (16, 18, 11), STEEL, bevel=4)
+    m.box((0, 2, -2), (18, 26, 24), DARK, bevel=3)
+    m.box((0, 2, -20), (28, 52, 16), STEEL, bevel=3)
+
+
+@picture
+def Set_Tools(m):  # a red toolbox
+    red = Mat((0.75, 0.05, 0.03), wear=1.2)
+    m.box((0, 0, -12), (34, 72, 34), red, bevel=4)
+    m.box((0, 0, 10), (36, 74, 12), Mat((0.45, 0.03, 0.02), wear=1.2), bevel=3)
+    m.pipe([(0, -18, 15), (0, -18, 30), (0, 18, 30), (0, 18, 15)], 4, STEEL, seg=8)
+    m.box((19, 0, 4), (5, 14, 14), BRASS, bevel=1)
+
+
+@picture
+def Set_Kitchen(m):  # a cooking pot with a lid
+    m.cyl((0, 0, -10), 28, 38, STEEL, seg=24)
+    m.cyl((0, 0, 12), 31, 7, PALE, seg=24)
+    m.ball((0, 0, 22), 13, DARK)
+    for s in SIDES:
+        m.box((0, s * 35, 0), (12, 16, 8), DARK, bevel=2)
+
+
+@picture
+def Set_Thrower(m):  # a boomerang
+    m.poly((0, 0, 0), [(-36, -24), (-24, -32), (0, 8), (24, -32), (36, -24), (8, 32), (-8, 32)], 10, Mat((0.75, 0.36, 0.08), wear=1), bevel=3)
+    for s in SIDES:
+        m.box((6, s * 21, -12), (4, 17, 6), PALE, rot=(s * 30, 0, 0), bevel=1)

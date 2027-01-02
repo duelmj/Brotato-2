@@ -236,12 +236,15 @@ namespace
 		return Colors[FMath::Max(0, UScrapBalance::Get().Sets.IndexOfByPredicate([Id](const FScrapSetDef& S) { return S.Id == Id; })) % UE_ARRAY_COUNT(Colors)];
 	}
 
-	/** A class as a badge: what it helps with, its name, how many you hold and what that gives. */
+	/** Every class of weapon has a picture of its own. */
+	const FSlateBrush* SetPicture(const FScrapSetDef& Set, int32 Size) { return ScrapStyle::Picture(TEXT("Set_") + Set.Id.ToString(), Size); }
+
+	/** A class as a badge: its picture, its name, how many you hold and what that gives. */
 	TSharedRef<SWidget> SetBadge(const FScrapSetDef& Set, const FString& Count, const FString& Bonus, int32 Size, bool bStrong = true)
 	{
 		const FLinearColor Color = SetColor(Set.Id), Text = FMath::Lerp(Color, FLinearColor::White, 0.35f).CopyWithNewOpacity(bStrong ? 1.f : 0.65f);
 		const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 4, 0)[ SNew(SImage).Image(ScrapStyle::Picture(StatPicture(Set.Mods), Size + 5)).ColorAndOpacity(FLinearColor(1, 1, 1, bStrong ? 1.f : 0.5f)) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 4, 0)[ SNew(SImage).Image(SetPicture(Set, Size + 5)).ColorAndOpacity(FLinearColor(1, 1, 1, bStrong ? 1.f : 0.5f)) ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(Set.DisplayName, Size, Text) ];
 		// What it costs is red.
 		const TSharedRef<SHorizontalBox> Bonuses = SNew(SHorizontalBox);
@@ -253,22 +256,23 @@ namespace
 		return SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(Color * 0.16f).CopyWithNewOpacity(bStrong ? 0.95f : 0.45f)).Padding(FMargin(6, 2))[ Row ];
 	}
 
-	/** A class under your weapons, without words: a picture and an amount for each stat it changes, and how many you hold. */
+	/** A class under your weapons, without words: its picture, how many you hold, and a picture and an amount for each stat it changes. */
 	TSharedRef<SWidget> SetChip(const FScrapSetDef& Set, const UScrapRun& Run, int32 Size)
 	{
 		const int32 Have = Run.GetSetCount(Set.Id);
 		const bool bWorks = Have >= 2;
 		const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 4, 0)[ SNew(SImage).Image(SetPicture(Set, Size + 9)).ColorAndOpacity(FLinearColor(1, 1, 1, bWorks ? 1.f : 0.5f)) ];
+		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(FString::Printf(TEXT("%d/6"), FMath::Min(Have, 6)), Size, bWorks ? ScrapStyle::Cream : ScrapStyle::Muted) ];
+		if (bWorks) // one weapon gives nothing yet
 		for (const FScrapStatMod& M : Set.Mods)
 		{
 			FScrapStatMod Shown = M;
 			Shown.Amount = UScrapRun::IsGood(M.Stat, 1.f) ? 1.f : -1.f; // the picture of a stat is the same either way
-			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 4, 0)[ SNew(SImage).Image(ScrapStyle::Picture(StatPicture({ Shown }), Size + 6)).ColorAndOpacity(FLinearColor(1, 1, 1, bWorks ? 1.f : 0.5f)) ];
-			if (!bWorks) break; // one weapon gives nothing yet, so only its own picture
+			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(9, 0, 3, 0)[ SNew(SImage).Image(ScrapStyle::Picture(StatPicture({ Shown }), Size + 3))];
 			const float Amount = M.Amount * FMath::Min(Have - 1, 5) * Run.GetCharacter().SetScale;
-			Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[ Label(FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.42f, 0.35f)) ];
+			Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.42f, 0.35f)) ];
 		}
-		Row->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Label(FString::Printf(TEXT("%d/6"), FMath::Min(Have, 6)), Size, bWorks ? ScrapStyle::Cream : ScrapStyle::Muted) ];
 		return SNew(SBorder).BorderImage(ScrapStyle::Pill()).BorderBackgroundColor(FLinearColor(SetColor(Set.Id) * 0.16f).CopyWithNewOpacity(bWorks ? 0.95f : 0.45f)).Padding(FMargin(8, 1))[ Row ];
 	}
 
