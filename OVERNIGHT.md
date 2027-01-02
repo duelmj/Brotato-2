@@ -1,3 +1,18 @@
+# Night of 2027-01-02: changes, full review, balance, 1.0 (in progress)
+
+Progress, newest last. Resume from here.
+
+- [x] Shop: boss warning line under the start button (`GetBossesOf`), Steel Ballet Shoes patch. The boss picture in that line came out blank in the `screens` pictures: look again, maybe only loaded too late.
+- [ ] Bot leads the crowd in circles (habit `Circles`, `s63` is the old bot). Compare with `Saved/Playtest/ab1.json` (first try) and `ab2.json` (walls feared more).
+- [ ] Installer: `Installer/Setup.iss` and `Tools/Installer.ps1`. Trial with 0.2.3, install silently, start, remove.
+- Review, read so far: ScrapRun, ScrapGameMode, ScrapSave, ScrapController, ScrapPlayer, ScrapPad, ScrapJournal, ScrapAudio, ScrapSwarm up to TickShots. Still to read: rest of ScrapSwarm, SwarmBrains, SwarmBosses, SwarmHazards, SwarmDraw, SScrapRoot, SScrapHud, ScrapArena, ScrapBalance, ScrapShopper, ScrapBot, tests, tools.
+- Fixed in the review:
+  - Weapons that explode counted Explosive Damage and bigger-explosion items twice, so they hit harder than their card said. Needs a check in `rules`, and a look at explosive builds when balancing.
+  - Leaving Never Ending from a level up or a box did not save the record.
+  - A save file broken by a crash lost everything. There is a copy now, made at every start.
+
+---
+
 # Version 0.2: the night of 2026-12-31
 
 **Where:** on `main` and in `Dist/Windows`. Version 0.1 is kept in `Dist/Windows-0.1`.

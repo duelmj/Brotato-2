@@ -1909,7 +1909,8 @@ FVector AScrapBot::ChooseDirection()
 				if (P.Age + T > P.Warn - 0.35f && P.Age + T < P.Warn + P.Lasts() + 0.1f && FVector::Dist2D(At, P.Pos) < P.Radius + Body + 20.f) Cost += 12.f * Weight;
 			if (Prey) Cost += Weight * FMath::Max(0.f, FVector::Dist2D(At, Prey->Pos) - Swarm.RadiusOf(*Prey) - Reach) * 0.012f;
 			const float Edge = Wall - FMath::Max(FMath::Abs(At.X), FMath::Abs(At.Y));
-			if (Edge < 420.f) Cost += (420.f - Edge) / 420.f * 5.f * Weight;
+			const float Near = Pull > 0.f ? 750.f : 420.f; // with a crowd near, a wall is half a trap
+			if (Edge < Near) Cost += (Near - Edge) / Near * (Pull > 0.f ? 11.f : 5.f) * Weight;
 		}
 		if (Has(Plans) && !bPlant)
 		{

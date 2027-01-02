@@ -17,7 +17,11 @@ UScrapSave& UScrapSave::Get()
 	static TWeakObjectPtr<UScrapSave> Loaded;
 	if (!Loaded.IsValid())
 	{
+		// A crash or a power cut while saving can leave a broken file, so there is a copy from the last time the game was started.
+		const FString Copy = SlotName() + TEXT("Backup");
 		UScrapSave* Save = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
+		if (Save) UGameplayStatics::SaveGameToSlot(Save, Copy, 0);
+		else if (UGameplayStatics::DoesSaveGameExist(SlotName(), 0)) Save = Cast<UScrapSave>(UGameplayStatics::LoadGameFromSlot(Copy, 0));
 		if (!Save)
 		{
 			Save = NewObject<UScrapSave>();

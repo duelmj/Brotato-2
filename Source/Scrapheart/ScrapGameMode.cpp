@@ -352,7 +352,8 @@ void AScrapGameMode::OpenRoundShop()
 
 void AScrapGameMode::RecordAbandoned()
 {
-	if (bEndless && Phase == EScrapPhase::Combat) Record(false);
+	// Never Ending stops for level ups and boxes, and leaving from there counts too.
+	if (bEndless && (Phase == EScrapPhase::Combat || Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot)) Record(false);
 }
 
 void AScrapGameMode::StartRunAt(int32 FirstRound, FName Character)

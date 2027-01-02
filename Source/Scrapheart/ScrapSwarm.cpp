@@ -220,7 +220,7 @@ void AScrapSwarm::Fire(const FVector& Pos, const FVector& Dir, const FScrapWeapo
 		S.Knockback = W.Knockback;
 		S.Radius = W.ShotRadius;
 		S.Explosion = W.ExplosionRadius * (1.f + Run->GetPerk(EScrapPerk::BlastPower) / 300.f);
-		if (S.Explosion > 0.f) S.Damage *= 1.f + Run->GetPerk(EScrapPerk::BlastPower) / 100.f;
+		if (S.Explosion > 0.f) S.Damage /= Run->GetExplosiveMultiplier(); // AddBlast counts Explosive Damage for everything that explodes
 		S.GroundFire = W.GroundFire;
 		S.Burn = Run->GetBaseBurn(W, Tier) * Run->GetDamageMultiplier();
 		S.Homing = Player && Player->IsFirstPerson() ? 0.f : W.Homing; // in first person you do the aiming
