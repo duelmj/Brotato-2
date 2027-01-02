@@ -313,6 +313,7 @@ void AScrapBot::Tick(float Dt)
 		return;
 	}
 
+	if (bTour && (Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot || Phase == EScrapPhase::Shop)) LookForFlash();
 	switch (Phase)
 	{
 	case EScrapPhase::MainMenu:
@@ -476,6 +477,7 @@ void AScrapBot::Tick(float Dt)
 			const int32 Round = Game->GetRound();
 			UE_LOG(LogScrap, Display, TEXT("BOT ended on round %d of %d with %d kills"), Round, Game->GetRoundCount(), Run->Kills);
 			if (bTour) Check(SpecialsUsed >= 3, FString::Printf(TEXT("specials charge and fire (%d times)"), SpecialsUsed));
+			if (bTour) Check(FlashLooks > 20, FString::Printf(TEXT("new screens were looked at in their first frame (%d)"), FlashLooks));
 			if (bTour) Check(bTourWon, TEXT("the tour reached the boss and won"));
 			if (bTour) Check(Click(TEXT("Main menu")) && Game->GetPhase() == EScrapPhase::MainMenu, TEXT("clicking Main menu goes back"));
 			if (bTour) { bTourEnd = true; break; } // one last look at the records
@@ -492,6 +494,38 @@ void AScrapBot::Tick(float Dt)
 	default:
 		break;
 	}
+}
+
+/** A screen that was just made has to look right in its very first frame, and the popup of a weapon or stat must not jump. */
+void AScrapBot::LookForFlash()
+{
+	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
+	TMap<const SWidget*, TPair<FString, FSlateRect>> Now;
+	if (bFlashDue && UI->GetBuilds() == FlashBuilds)
+	{
+		UI->FindSpots(Now);
+		TArray<FString> Wrong;
+		for (const auto& [Widget, Spot] : Now)
+		{
+			const TPair<FString, FSlateRect>* Was = FlashSpots.Find(Widget);
+			const FSlateRect A = Was ? Was->Value : FSlateRect(), &B = Spot.Value;
+			if (FMath::Abs(A.Left - B.Left) + FMath::Abs(A.Top - B.Top) + FMath::Abs(A.Right - B.Right) + FMath::Abs(A.Bottom - B.Bottom) > 4.f) Wrong.Add(Spot.Key);
+		}
+		++FlashLooks;
+		if (Wrong.Num() > 0) Check(false, FString::Printf(TEXT("the first frame of a new screen is right (%d of %d things were elsewhere, such as %s)"), Wrong.Num(), Now.Num(), *Wrong[0]));
+	}
+	bFlashDue = false;
+	if (UI->GetBuilds() != FlashBuilds)
+	{
+		if (!UI->IsDrawn()) return; // the game made it just now
+		FlashBuilds = UI->GetBuilds();
+		FlashSpots.Reset();
+		UI->FindSpots(FlashSpots);
+		bFlashDue = true;
+		if (!FlashTip.IsEmpty() && FlashTip == UI->GetTip() && !FlashTipAt.Equals(UI->GetTipAt(), 2.0)) Check(false, FString::Printf(TEXT("the popup stays in place (%s went from %s to %s)"), *FlashTip, *FlashTipAt.ToString(), *UI->GetTipAt().ToString()));
+	}
+	FlashTip = UI->GetTip();
+	FlashTipAt = UI->GetTipAt();
 }
 
 void AScrapBot::LookForShaking()
@@ -974,7 +1008,7 @@ void AScrapBot::TickLevelUp()
 		int32 Had = Run->Bolts;
 		if (bTour)
 		{
-			// Y has to be held for a second.
+			// Y has to be held for half a second.
 			if (HeldSince == 0.0) { HeldBolts = Had; HeldCost = Cost; HeldSince = FPlatformTime::Seconds(); Hold(EKeys::Gamepad_FaceButton_Top, true); return; }
 			if (FPlatformTime::Seconds() - HeldSince < 1.3) return;
 			Hold(EKeys::Gamepad_FaceButton_Top, false);
@@ -1038,6 +1072,16 @@ void AScrapBot::TickLoot()
 	StepTime = 0.f;
 	if (bTour && Step == 0) { Shot(BoxesOpened == 0 ? TEXT("19_mystery_box") : TEXT("19_mystery_box2")); Step = 1; return; }
 	if (Run->bNoPauses) Check(false, TEXT("no box stops the fight in endless after a win"));
+	if (bTour && HeldSince > 0.0)
+	{
+		// Recycling takes half a second of holding Y.
+		if (FPlatformTime::Seconds() - HeldSince < 0.8) return;
+		Hold(EKeys::Gamepad_FaceButton_Top, false);
+		HeldSince = 0.0;
+		Check(Run->PendingBoxes == HeldCost - 1 && Run->Bolts > HeldBolts, TEXT("a mystery box is recycled by holding Y"));
+		++BoxesOpened;
+		return;
+	}
 	const int32 Pending = Run->PendingBoxes, Bolts = Run->Bolts, Value = Run->GetRecycleValue();
 	const FName Item = Run->LootItem;
 	const int32 Have = Run->Items.FindRef(Item);
@@ -1045,7 +1089,19 @@ void AScrapBot::TickLoot()
 	if (Has(Boxes))
 		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Item))
 			bKeep = WorthOfItem(*Run, *I, FMath::Max(1, Game->GetRoundCount() - Game->GetRound())) * (1.f + UScrapBalance::Get().PriceGrowthPerRound * (Run->ShopRound - 1)) > 0.45f * Value;
-	if (bTour && !bKeep) Tap(EKeys::Gamepad_FaceButton_Top); else if (bTour) Click(TEXT("Take it")); else Tap(bKeep ? EKeys::One : EKeys::Two);
+	if (bTour && !bKeep && BoxesOpened < 2)
+	{
+		Tap(EKeys::Gamepad_FaceButton_Top);
+		if (!bPadAtBox) { bPadAtBox = true; return; } // the first press only takes over from the mouse
+		Check(Run->PendingBoxes == Pending, TEXT("a short press of Y does not recycle"));
+		HeldCost = Pending;
+		HeldBolts = Bolts;
+		HeldSince = FPlatformTime::Seconds();
+		// The last box ends this screen, so that is checked in the shop.
+		Hold(EKeys::Gamepad_FaceButton_Top, true);
+		return;
+	}
+	if (bTour && !bKeep) Tap(EKeys::Two); else if (bTour) Click(TEXT("Take it")); else Tap(bKeep ? EKeys::One : EKeys::Two);
 	if (Run->PendingBoxes == Pending) return; // the screen ignores input for a moment
 	if (BoxesOpened++ < 2) Check(bKeep ? Run->Items.FindRef(Item) >= Have + 1 : Run->Bolts == Bolts + Value && Value > 0, bKeep ? TEXT("the item in a mystery box can be kept") : TEXT("or recycled for bolts"));
 }
@@ -1053,6 +1109,12 @@ void AScrapBot::TickLoot()
 /** Uses every shop button once, then jumps to the next stop. */
 void AScrapBot::TickTourShop()
 {
+	if (Step == 0 && HeldSince > 0.0)
+	{
+		HeldSince = 0.0;
+		++BoxesOpened;
+		Check(Run->PendingBoxes == HeldCost - 1, TEXT("the last mystery box is recycled by holding Y"));
+	}
 	if (StepTime < 1.2f) return;
 	StepTime = 0.f;
 	const int32 Round = Game->GetRound();
@@ -1102,7 +1164,20 @@ void AScrapBot::TickTourShop()
 		Shot(TEXT("shop01_weapon"));
 		break;
 	case 4: Check(Click(TEXT("Combine 1")) && Run->Weapons.Num() == 2 && Run->Weapons[0].Tier == 2, TEXT("two weapons combine")); break;
-	case 5: // selling takes a second of holding the button
+	case 5: // selling takes half a second of holding the button
+		if (SellPart < 12)
+		{
+			// With a controller first: letting go too soon sells nothing, and the popup of the weapon stays where it is.
+			if (SellPart == 0) Tap(EKeys::Gamepad_DPad_Down); // only shows where you are
+			else if (SellPart < 8) { if (!UI->GetSelected().StartsWith(TEXT("Sell "))) Tap(UI->GetSelected().StartsWith(TEXT("Buy")) ? EKeys::Gamepad_DPad_Down : EKeys::Gamepad_DPad_Left); }
+			else if (SellPart == 8) { Check(UI->GetSelected().StartsWith(TEXT("Sell ")) && UI->GetTip().StartsWith(TEXT("Gun ")), TEXT("a controller gets to a weapon: ") + UI->GetSelected() + TEXT(", ") + UI->GetTip()); Hold(EKeys::Gamepad_FaceButton_Bottom, true); }
+			else if (SellPart == 9) { Hold(EKeys::Gamepad_FaceButton_Bottom, false); Check(Run->Weapons.Num() == 2, TEXT("letting go of A too soon does not sell")); }
+			else if (SellPart == 11) { Check(UI->GetTip().StartsWith(TEXT("Gun ")) && Run->Weapons.Num() == 2, TEXT("and the popup is still there")); Shot(TEXT("shop01_sell_pad")); }
+			++SellPart;
+			StepTime = SellPart < 12 ? 0.6f : 0.f; // quickly
+			--Step;
+			break;
+		}
 		if (HeldSince == 0.0)
 		{
 			Check(Click(TEXT("Sell 2")) && Run->Weapons.Num() == 2, TEXT("one click does not sell a weapon"));
@@ -1164,19 +1239,19 @@ void AScrapBot::TickTourShop()
 			Hold(EKeys::Gamepad_FaceButton_Top, true);
 			HeldSince = FPlatformTime::Seconds();
 			Check(Run->Bolts == HeldBolts, TEXT("a short press of Y does not reroll"));
-			StepTime = 0.7f; // look again halfway
+			StepTime = 0.95f; // look again halfway
 			--Step;
 			break;
 		}
 		if (const double For = FPlatformTime::Seconds() - HeldSince; For < 1.3)
 		{
-			if (For < 0.95) { Check(Run->Bolts == HeldBolts, TEXT("half a second of Y does not reroll either")); Shot(TEXT("shop01_hold")); }
+			if (For < 0.45) { Check(Run->Bolts == HeldBolts, TEXT("a quarter of a second of Y does not reroll either")); Shot(TEXT("shop01_hold")); }
 			--Step;
 			break;
 		}
 		Hold(EKeys::Gamepad_FaceButton_Top, false);
 		HeldSince = 0.0;
-		Check(HeldCost > 0 && Run->Bolts == HeldBolts - HeldCost, TEXT("holding Y for a second rerolls once"));
+		Check(HeldCost > 0 && Run->Bolts == HeldBolts - HeldCost, TEXT("holding Y for half a second rerolls once"));
 		const TArray<FScrapOffer> Shelf = Run->Offers;
 		Tap(EKeys::Escape);
 		Check(PC->IsPauseMenuOpen() && PC->IsPaused(), TEXT("Escape pauses the shop"));
@@ -1192,8 +1267,8 @@ void AScrapBot::TickTourShop()
 		// The first time there is more to buy, the second time everything else is too dear.
 		const int32 Card = FCString::Atoi(*UI->GetSelected().RightChop(4)) - 1, Num = Run->Offers.Num();
 		const bool bLast = Step == 17;
-		// The shop ignores a second purchase for half a second.
-		if (bLast && FPlatformTime::Seconds() - HeldSince < 0.7) { --Step; break; }
+		// The shop ignores a second purchase for a quarter of a second.
+		if (bLast && FPlatformTime::Seconds() - HeldSince < 0.3) { --Step; break; }
 		if (!UI->GetSelected().StartsWith(TEXT("Buy")) || !Run->Offers.IsValidIndex(Card)) { HeldSince = 0.0; Check(false, TEXT("Buy is selected: ") + UI->GetSelected()); break; }
 		if (bLast)
 		{
@@ -1244,7 +1319,19 @@ void AScrapBot::TickTourShop()
 		break;
 	}
 	case 18: Stick(-1.f); break;
-	case 19: Stick(0.f); Check(UI->GetItemScroll() > 20.f, FString::Printf(TEXT("the right stick scrolls the items (%.0f)"), UI->GetItemScroll())); Shot(TEXT("shop01_items")); break;
+	case 19:
+	{
+		Stick(0.f);
+		const float Was = UI->GetStatScroll();
+		Check(Was > 20.f && !UI->GetSelected().StartsWith(TEXT("Stat ")), FString::Printf(TEXT("the right stick scrolls the stats from anywhere in the shop (%.0f, on %s)"), Was, *UI->GetSelected()));
+		// The mouse wheel does too, here over the button that starts the round.
+		const TSharedPtr<SWidget> Over = UI->FindButton(TEXT("Next round"));
+		const FVector2D At = FVector2D(Over->GetCachedGeometry().LocalToAbsolute(Over->GetCachedGeometry().GetLocalSize() * 0.5f));
+		FSlateApplication::Get().ProcessMouseWheelOrGestureEvent(FPointerEvent(0, At, At, {}, EKeys::Invalid, 1.f, FModifierKeysState()), nullptr);
+		Check(UI->GetStatScroll() < Was, FString::Printf(TEXT("and so does the mouse wheel (%.0f to %.0f)"), Was, UI->GetStatScroll()));
+		Shot(TEXT("shop01_items"));
+		break;
+	}
 	case 20:
 	{
 		// An empty spot in the corner. The game behind the menu gets the keys, until the menu takes them back.
@@ -1873,6 +1960,9 @@ void AScrapBot::Play(float Dt)
 	{
 		auto Stick = [this](const FKey& Axis, float Amount) { PC->InputKey(FInputKeyEventArgs(nullptr, IPlatformInputDeviceMapper::Get().GetDefaultInputDevice(), Axis, IE_Axis, Amount, false, FPlatformTime::Cycles64())); };
 		const bool bAuto = UScrapSave::Get().bAutoFire;
+		// After letting go of the right stick, wait until the last push is over: a long frame can still turn the view.
+		if ((PadStep == 37 || PadStep == 40) && ++PadRest < 5) return;
+		PadRest = 0;
 		switch (PadStep++)
 		{
 		case 0: ReleaseAll(); LookYaw = PC->GetControlRotation().Yaw; PadFrom = Me; // fall through

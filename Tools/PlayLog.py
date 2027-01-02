@@ -177,7 +177,8 @@ def check(run):
         e = r["end"]
         if not e: continue
         by_guns = sum(w[2] for w in e["weapons"]) + e["other"][0]
-        if abs(by_guns - e["dealt"]) > 20 + 0.02 * e["dealt"] and not r["endless"]: bad.append(f"round {r['round']}: damage per weapon {by_guns} is not {e['dealt']}")
+        # Leaving a round halfway with a cheat empties the damage per weapon first.
+        if abs(by_guns - e["dealt"]) > 20 + 0.02 * e["dealt"] and not r["endless"] and e["how"] != "restarted": bad.append(f"round {r['round']}: damage per weapon {by_guns} is not {e['dealt']}")
         cheated = any(h["d"] > 9999 for h in r["hit_list"])  # the test bot ends runs with a blow that partly skips the game
         if len(r["hit_list"]) < e["hits"] and not cheated: bad.append(f"round {r['round']}: {len(r['hit_list'])} hits written, {e['hits']} counted")
         if abs(sum(h["d"] for h in r["hit_list"]) - sum(e["hurt"].values())) > 2: bad.append(f"round {r['round']}: damage taken does not add up")

@@ -21,7 +21,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Where things stand (2027-01-01)
 
-- **Version 0.2 is on `main`** and in `Dist/Windows`. It answers almost 90 notes the owner gave after playing version 0.1 for a day. The report is at the top of `OVERNIGHT.md`, and every note with its status is in `PLAYER_FEEDBACK.md`. The owner has not played it yet.
+- **Version 0.21 is on `main`** and in `Dist/Windows`. It is a small update with the owner's first notes on the menus of 0.2: shorter holds, no flashes, a new picture for Ranged Damage, and a shop where only the stats scroll. The report on 0.2 is at the top of `OVERNIGHT.md`, and every note with its status is in `PLAYER_FEEDBACK.md`. The owner has started playing 0.2, and has not said yet how its fights feel.
 - Version 0.1 is kept in `Dist/Windows-0.1`, so the owner can go back.
 - Next to judge by playing 0.2: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, and how the specials feel now that they come once or twice a round.
 - Hardly tried by the owner yet: the Golden Cock, and items for Explosive Damage (Short Fuse, Demolition Permit, Lucky Matchbox). Magma Carter's maroon footprints were approved from pictures.
@@ -36,15 +36,15 @@ These notes come before the general habits of any skill or plugin. For example, 
   - Pause and main menu: up from the first button goes to the last, and down from the last goes to the first. Holding a direction stops at the end.
   - Left and right stay in the row you are on. Going back from a screen lands on the button it was opened with.
   - Clanker screen: X (M on the keyboard) switches the map. The game mode has no shortcut, on purpose.
-  - Mystery box: A takes the item, Y recycles it.
-  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for a second rerolls (the button fills up, also at a level up; R and clicks work at once), B opens and closes the items list, the right stick scrolls the items from anywhere, and View starts the next round. The shop button shows the View icon, two stacked squares, and no longer says "Timeout". Combining has no controller shortcut any more, only its buttons.
+  - Mystery box: A takes the item, holding Y recycles it.
+  - Shop: a whole card is one tile, so the lock is never selected by itself. A buys, X locks or unlocks the card you are on, holding Y, or A on the Reroll button, for half a second rerolls (`HoldSeconds`, the same for selling and recycling; the button fills up, also at a level up; R and clicks work at once), B opens and closes the items list, the right stick or the mouse wheel scrolls the stats from anywhere, and View starts the next round. The items panel only shows pictures of the newest items and never scrolls. After buying there is a wait of a quarter of a second. The shop button shows the View icon, two stacked squares, and no longer says "Timeout". Combining has no controller shortcut any more, only its buttons.
   - After buying with a controller, the selection goes to the next card that can be bought, then to Reroll.
   - Only the main direction of a stick counts, and lists scroll smoothly.
   - The code is in `ScrapPad.cpp` and in `TickSticks`, `OnPadKey` and `MoveSelection` in `UI/SScrapRoot.cpp`.
 
 ## Next steps
 
-- The owner plays 0.2 and says how it feels. Write it down in `PLAYER_FEEDBACK.md` and go from there.
+- The owner plays 0.21 and says how it feels. Write it down in `PLAYER_FEEDBACK.md` and go from there.
 - The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
 
 Set aside by the owner for later:
@@ -86,7 +86,7 @@ Set aside by the owner for later:
 - Work on `main`, commit after every working step, and push to `main` on GitHub when the work is finished and the checks it needs pass. This is standing permission: do not ask each time.
 - Do not make a branch or a pull request unless the owner asks for one.
 - If the owner says to hold something back or wants to test first, do not push it until they say so.
-- Every update of the game on `main` gets a new version: raise `ProjectVersion` in `Config/DefaultGame.ini` by 0.1 once per push, before packaging, and start that commit's message with "Version 0.3:". 0.9 is followed by 0.10, as 1.0 is kept for the public release. Changes to notes or tools alone get no new version.
+- Every update of the game on `main` gets a new version: raise `ProjectVersion` in `Config/DefaultGame.ini` once per push, before packaging, and start that commit's message with it, such as "Version 0.21:". Small updates count up as 0.21, 0.22 and so on. Only larger changes get the next 0.x, such as 0.3. 1.0 is the launch. Changes to notes or tools alone get no new version.
 - If something could not be fully tested, it can still go to `main`, but say so in the reply.
 - Never force push, and never push builds that do not compile. Check that no personal details are in what you push.
 
@@ -207,7 +207,8 @@ Balance numbers are in `Config/DefaultGame.ini`. The code's working title is Scr
 - The owner's Bluetooth Xbox controller shows up in Windows without the XInput route, the only one Unreal reads, so `ScrapPad.cpp` reads it directly and steps aside when XInput has a controller.
 - Do not use the engine's `SScaleBox`: it sometimes draws nothing. `SFit` in `SScrapRoot.cpp` replaces it. It must measure its text once and keep that size, or menus shake. The `screens` check looks for anything that moves by itself.
 - The engine turns the right stick's up and down upside down before the game gets it, so `AScrapPlayer::LookStick` turns it back. The mouse is not affected.
-- `BuildItems` is shared by the shop, the pause menu and the last screen. It is only a button in the shop.
+- `BuildItems` is for the pause menu and the last screen. The shop has its own `BuildShopItems`.
+- A screen that is rebuilt inside `SScrapRoot::Tick` has no sizes for one frame, which shows as a flash. `Tick` measures it again at once, and the tour's `LookForFlash` checks it.
 - A click on an empty spot gives the focus to the game's viewport. `SScrapRoot::Tick` takes it back while a menu is open.
 - In menu tests, leave a few frames between button presses, as the menu has to be drawn again first.
 - Give Blender's `Art/render.py` a full output path. A relative one writes to `C:\Saved`.

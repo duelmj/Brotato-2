@@ -516,6 +516,8 @@ void SScrapRoot::Rebuild()
 	Tiles.Reset();
 	GunCards.Reset();
 	ScrollGoal = -1.f;
+	++Builds;
+	TipWait = Controller->IsUsingPad() ? 1 : 3; // the mouse only finds the new cards a moment later
 
 	const EScrapPhase Phase = Game->GetPhase();
 	// Look, but do not touch, while a bot is shopping.
@@ -749,7 +751,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	if (Key == EKeys::Gamepad_FaceButton_Bottom)
 	{
 		// After the last card is bought the selection jumps to Reroll, so one A too many must not reroll.
-		if (Selected == TEXT("Reroll") || Selected == TEXT("Reroll level")) HoldReroll(Selected, Key);
+		if (Selected == TEXT("Reroll") || Selected == TEXT("Reroll level") || Selected == TEXT("Recycle")) HoldReroll(Selected, Key);
 		else if (IsSell(Selected)) HoldSell(Selected, Key);
 		else PressSelected();
 	}
@@ -775,7 +777,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	else if (Game->GetPhase() == EScrapPhase::Victory && Key == EKeys::Gamepad_FaceButton_Left) Game->ContinueToEndless();
 	else if (bShop && Key == EKeys::Gamepad_FaceButton_Left) LockSelected();
 	else if (bShop && Key == EKeys::Gamepad_FaceButton_Top) HoldReroll(TEXT("Reroll"), Key);
-	else if (Game->GetPhase() == EScrapPhase::Loot && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) TakeLoot(false);
+	else if (Game->GetPhase() == EScrapPhase::Loot && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) HoldReroll(TEXT("Recycle"), Key);
 	else if (Game->GetPhase() == EScrapPhase::LevelUp && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) HoldReroll(TEXT("Reroll level"), Key);
 	return true;
 }
@@ -793,6 +795,15 @@ FReply SScrapRoot::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& E
 {
 	MouseTravel += Event.GetCursorDelta().Size();
 	return FReply::Unhandled();
+}
+
+/** In the shop the wheel scrolls the stats, wherever the mouse is. Lists under the mouse take it before it gets here. */
+FReply SScrapRoot::OnMouseWheel(const FGeometry&, const FPointerEvent& Event)
+{
+	const AScrapGameMode* Game = GetGame();
+	if (!Game || !StatList || Game->GetPhase() != EScrapPhase::Shop || Page != EScrapPage::None || Controller->IsPauseMenuOpen() || Game->IsWatching()) return FReply::Unhandled();
+	StatList->SetScrollOffset(FMath::Clamp(StatList->GetScrollOffset() - Event.GetWheelDelta() * 60.f, 0.f, StatList->GetScrollOffsetOfEnd()));
+	return FReply::Handled();
 }
 
 FReply SScrapRoot::OnAnalogValueChanged(const FGeometry&, const FAnalogInputEvent& Event)
@@ -819,6 +830,8 @@ float SScrapRoot::GetStatScroll() const { return StatList ? StatList->GetScrollO
 float SScrapRoot::GetItemScroll() const { return ItemList ? ItemList->GetScrollOffset() : 0.f; }
 void SScrapRoot::SetItemScroll(float To) { if (ItemList) ItemList->SetScrollOffset(To); }
 
+bool SScrapRoot::IsDrawn() const { return Screen && !Screen->GetChildren()->GetChildAt(0)->GetCachedGeometry().GetLocalSize().IsNearlyZero(); }
+
 float SScrapRoot::GetScroll() const { return HelpList ? HelpList->GetScrollOffset() : 0.f; }
 
 void SScrapRoot::TickSticks(float Dt)
@@ -843,12 +856,11 @@ void SScrapRoot::TickSticks(float Dt)
 	// The sticks scroll as fast as they are pushed.
 	const bool bLeftScrolls = Page == EScrapPage::Help || Page == EScrapPage::Items || (Page == EScrapPage::Achievements && AwardTab == 0);
 	const float Scroll = FMath::Abs(RightStickY) > 0.25f ? RightStickY : bLeftScrolls && Push.Y > 0.25 && Push.Y > Push.X ? LeftStick.Y : 0.f;
-	// Wherever your items are shown, the right stick scrolls them from anywhere on the screen.
+	// The right stick scrolls from anywhere on the screen: the stats in the shop and while choosing, your items where only those are shown.
 	const EScrapPhase Phase = GetGame() ? GetGame()->GetPhase() : EScrapPhase::MainMenu;
-	// On a stat, or where there are no items to see, it scrolls the stats instead.
-	const bool bPicking = Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot;
+	const bool bPicking = Phase == EScrapPhase::LevelUp || Phase == EScrapPhase::Loot || Phase == EScrapPhase::Shop;
 	const TSharedPtr<SScrollBox> Beside = StatList && (IsStatRow(Selected) || (bPicking && !Controller->IsPauseMenuOpen())) ? StatList : ItemList;
-	const bool bShopList = Beside && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || bPicking || Phase == EScrapPhase::GameOver || Phase == EScrapPhase::Victory || (Phase == EScrapPhase::Shop && !GetGame()->IsWatching()));
+	const bool bShopList = Beside && Page == EScrapPage::None && (Controller->IsPauseMenuOpen() || (bPicking && !GetGame()->IsWatching()) || Phase == EScrapPhase::GameOver || Phase == EScrapPhase::Victory);
 	if ((bList || bShopList) && Scroll != 0.f)
 	{
 		SwitchPad(true);
@@ -878,10 +890,13 @@ void SScrapRoot::Tick(const FGeometry& Geometry, const double Time, const float 
 	FSlateApplication& App = FSlateApplication::Get();
 	if (const UGameViewportClient* View = Controller->GetWorld()->GetGameViewport(); View && !Controller->CanAct() && App.GetPressedMouseButtons().IsEmpty())
 		if (const TSharedPtr<SWidget> Focus = App.GetUserFocusedWidget(App.GetUserIndexForKeyboard()); Focus && Focus == View->GetGameViewportWidget()) App.SetUserFocus(App.GetUserIndexForKeyboard(), AsShared());
+	const int32 Before = Builds;
 	// This redraws the menu, so never do it halfway through a click.
 	if (MouseTravel > 12.f && Controller->IsUsingPad() && !Buttons.IsEmpty() && FSlateApplication::Get().GetPressedMouseButtons().IsEmpty()) SwitchPad(false);
 	TickHold();
 	TickSticks(Dt);
+	// The sizes for this frame are worked out already, so a screen made just now needs its own, or everything on it is missing for one frame.
+	if (Builds != Before) Screen->SlatePrepass(Screen->GetCachedGeometry().Scale);
 	UpdateTip(Geometry);
 	if (!Controller->IsUsingPad() || Buttons.IsEmpty()) return;
 
@@ -1116,7 +1131,7 @@ TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, T
 		.OnClicked_Lambda([Me, Press, Known]()
 		{
 			Me->Selected = Known;
-			if (IsSell(Known)) Me->ShowNotice(TEXT("Hold the button for a second to sell.")); // let go too soon
+			if (IsSell(Known)) Me->ShowNotice(TEXT("Hold the button to sell.")); // let go too soon
 			else Press();
 			return FReply::Handled();
 		})
@@ -2034,7 +2049,7 @@ void SScrapRoot::Buy(int32 Index)
 {
 	AScrapGameMode* Game = GetGame();
 	if (!Game || Game->GetPhase() != EScrapPhase::Shop) return;
-	if (FPlatformTime::Seconds() - BoughtAt < 0.5) return; // a press too many must not buy the next card as well
+	if (FPlatformTime::Seconds() - BoughtAt < 0.25) return; // a press too many must not buy the next card as well
 	const EScrapBuyResult Result = Game->GetRun()->TryBuy(Index);
 	switch (Result)
 	{
@@ -2082,7 +2097,7 @@ void SScrapRoot::LockSelected()
 void SScrapRoot::HoldReroll(const FString& Name, const FKey& Key)
 {
 	// Not enough bolts: say so right away, there is nothing to hold.
-	if (!Buttons.Contains(Name)) { if (Name == TEXT("Reroll")) Reroll(); else RerollLevelUp(); return; }
+	if (!Buttons.Contains(Name)) { if (Name == TEXT("Reroll")) Reroll(); else if (Name == TEXT("Reroll level")) RerollLevelUp(); return; }
 	HoldName = Name;
 	HoldKey = Key;
 	HoldFrom = FPlatformTime::Seconds();
@@ -2108,6 +2123,7 @@ void SScrapRoot::TickHold()
 	HoldName.Reset(); // the next one needs a new press
 	if (Done == TEXT("Reroll")) Reroll();
 	else if (Done == TEXT("Reroll level")) RerollLevelUp();
+	else if (Done == TEXT("Recycle")) { AScrapAudio::Play(Controller.Get(), "Click"); TakeLoot(false); }
 	else { Selected = Done; PressSelected(); }
 }
 
@@ -2117,7 +2133,7 @@ FReply SScrapRoot::OnKeyUp(const FGeometry&, const FKeyEvent& Event)
 	{
 		const bool bSell = IsSell(HoldName);
 		HoldName.Reset();
-		if (bSell) ShowNotice(TEXT("Hold the button for a second to sell."));
+		if (bSell) ShowNotice(TEXT("Hold the button to sell."));
 	}
 	return FReply::Unhandled();
 }
@@ -2300,6 +2316,15 @@ bool SScrapRoot::IsRowVisible(const FString& Name) const
 
 void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 {
+	// A screen that was just made has no places for its cards yet. Until it does, the popup stays as it is, unless what it is about is gone.
+	if (TipWait > 0)
+	{
+		--TipWait;
+		if (TipFor.IsEmpty() || Buttons.Contains(TipFor) || GunCards.Contains(TipFor)) return;
+		TipFor.Reset();
+		Tip->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
 	FString Now;
 	if (Controller->IsUsingPad())
 	{
@@ -2386,6 +2411,41 @@ TSharedRef<SWidget> SScrapRoot::GunTip(const FString& Name) const
 		[ SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(FLinearColor(0.02f, 0.021f, 0.03f, 1.f)).Padding(14)[ Lines ] ];
 }
 
+/** In the shop: the pictures of your newest items on one button, which opens the big list. Nothing here scrolls. */
+TSharedRef<SWidget> SScrapRoot::BuildShopItems()
+{
+	const UScrapRun& Run = *GetGame()->GetRun();
+	constexpr int32 Columns = 6, Room = Columns * 2;
+	TArray<FString> Images;
+	if (const FScrapSpecialDef* S = Run.GetSpecial()) Images.Add(S->Picture);
+	for (int32 i = Run.ItemOrder.Num() - 1; i >= 0; --i)
+		if (const FScrapItemDef* I = UScrapBalance::Get().FindItem(Run.ItemOrder[i])) Images.Add(ItemPicture(*I));
+	const int32 Shown = Images.Num() > Room ? Room - 1 : Images.Num();
+	const TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).MinDesiredSlotWidth(48.f).MinDesiredSlotHeight(62.f);
+	for (int32 i = 0; i < Shown; ++i)
+		Grid->AddSlot(i % Columns, i / Columns)[ SNew(SBox).WidthOverride(48).HeightOverride(62).Padding(FMargin(2, 6))[ Fit(Picture(Images[i], 44), VAlign_Center) ] ];
+	if (Shown < Images.Num())
+		Grid->AddSlot(Shown % Columns, Shown / Columns)[ SNew(SBox).WidthOverride(48).HeightOverride(62).HAlign(HAlign_Center).VAlign(VAlign_Center)[ Label(FString::Printf(TEXT("+%d"), Images.Num() - Shown), 16, Soft) ] ];
+	const TSharedRef<SWidget> Body = Images.IsEmpty() ? StaticCastSharedRef<SWidget>(SNew(SBox).HAlign(HAlign_Center)[ Label(TEXT("Nothing yet"), 12, Soft, false) ]) : StaticCastSharedRef<SWidget>(Grid);
+
+	const TFunction<void()> Open = [this]() { AScrapAudio::Play(Controller.Get(), "Click"); OpenPage(EScrapPage::Items); };
+	TSharedPtr<SButton> Button;
+	const TSharedRef<SWidget> Result = SNew(SBox).WidthOverride(320)
+	[
+		SAssignNew(Button, SButton).ButtonStyle(ScrapStyle::Button(false)).IsFocusable(false).ContentPadding(FMargin(12, 8)).HAlign(HAlign_Fill)
+		.OnHovered_Lambda([PC = Controller]() { AScrapAudio::Play(PC.Get(), "Hover"); })
+		.OnClicked_Lambda([this, Open]() { Selected = TEXT("Items"); Open(); return FReply::Handled(); })
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 5)[ Label(Hint(TEXT("Items  (see all)"), TEXT("Items  (B)")), 15) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).HeightOverride(124)[ Body ] ]
+		]
+	];
+	Buttons.Add(TEXT("Items"), Button);
+	Presses.Add(TEXT("Items"), Open);
+	return Result;
+}
+
 TSharedRef<SWidget> SScrapRoot::BuildItems()
 {
 	const UScrapRun& Run = *GetGame()->GetRun();
@@ -2414,26 +2474,11 @@ TSharedRef<SWidget> SScrapRoot::BuildItems()
 			Add(ItemPicture(*I), I->DisplayName + (Run.Items.FindRef(I->Id) > 1 ? FString::Printf(TEXT("  x%d, each:"), Run.Items.FindRef(I->Id)) : FString()), Run.DescribeForMe(*I), FMath::Lerp(ScrapStyle::Tier(I->Tier), FLinearColor::White, 0.45f));
 	if (Count == 0) List->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Label(TEXT("Nothing yet"), 12, Soft, false) ];
 
-	const bool bShop = GetGame()->GetPhase() == EScrapPhase::Shop && !Controller->IsPauseMenuOpen();
 	const TSharedRef<SWidget> Inside = SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 5)[ Label(bShop ? Hint(TEXT("Items  (see all)"), TEXT("Items  (B)")) : FString(TEXT("Items")), 15) ]
+		+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 5)[ Label(TEXT("Items"), 15) ]
 		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).HeightOverride(124)[ SAssignNew(ItemList, SScrollBox) + SScrollBox::Slot()[ List ] ] ];
 	ItemList->SetScrollOffset(Place);
-	if (!bShop) return Panel(Inside, 320); // the pause menu and the last screen only show them
-
-	// In the shop the whole panel is one button, which opens the big list.
-	const TFunction<void()> Open = [this]() { AScrapAudio::Play(Controller.Get(), "Click"); OpenPage(EScrapPage::Items); };
-	TSharedPtr<SButton> Button;
-	const TSharedRef<SWidget> Result = SNew(SBox).WidthOverride(320)
-	[
-		SAssignNew(Button, SButton).ButtonStyle(ScrapStyle::Button(false)).IsFocusable(false).ContentPadding(FMargin(12, 8)).HAlign(HAlign_Fill)
-		.OnHovered_Lambda([PC = Controller]() { AScrapAudio::Play(PC.Get(), "Hover"); })
-		.OnClicked_Lambda([this, Open]() { Selected = TEXT("Items"); Open(); return FReply::Handled(); })
-		[ Inside ]
-	];
-	Buttons.Add(TEXT("Items"), Button);
-	Presses.Add(TEXT("Items"), Open);
-	return Result;
+	return Panel(Inside, 320);
 }
 
 TSharedRef<SWidget> SScrapRoot::BuildOwned()
@@ -2659,7 +2704,7 @@ TSharedRef<SWidget> SScrapRoot::BuildShop()
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ MakeButton(FString::Printf(TEXT("Reroll  %s  (%s)"), Run.GetRerollCost() > 0 ? *FString::FromInt(Run.GetRerollCost()) : Run.GetFreeRerolls() > 1 ? *FString::Printf(TEXT("free x%d"), Run.GetFreeRerolls()) : TEXT("free"), *Hint(TEXT("R"), TEXT("hold Y"))), Run.IsShelfEmpty(), [this]() { Reroll(); }, Run.Bolts >= Run.GetRerollCost(), 18, 320, TEXT("Reroll")) ]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + Hint(TEXT("  (Enter)"), TEXT("")), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round"), Controller->IsUsingPad() ? TSharedPtr<SWidget>(SNew(SViewIcon)) : nullptr) ]
-				+ SVerticalBox::Slot().AutoHeight()[ BuildItems() ]
+				+ SVerticalBox::Slot().AutoHeight()[ BuildShopItems() ]
 			]
 		],
 		FString(), SNullWidget::NullWidget, 0.82f);
@@ -2701,7 +2746,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLoot()
 					+ SVerticalBox::Slot().FillHeight(1).Padding(0, 4)[ Fit(WithWarning(WithLinks(Label(Run.DescribeForMe(*I), 19, ScrapStyle::Cream, true, 430.f), Run.GetLinked(I->Mods, I), 16), Run.CapWarning(*I), 14, 430.f), VAlign_Center) ]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 0, 0, 10)[ Label(I->Description, 14, Soft, false, 430.f) ]
 					+ SVerticalBox::Slot().AutoHeight()[ MakeButton(bPad ? TEXT("Take it  (A)") : TEXT("Take it  (1)"), true, [this]() { TakeLoot(true); }, true, 20, 0.f, TEXT("Take it")) ]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(Bin + (bPad ? TEXT("  (Y)") : TEXT("  (2)")), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10, 0, 0)[ MakeButton(Bin + (bPad ? TEXT("  (hold Y)") : TEXT("  (2)")), false, [this]() { TakeLoot(false); }, true, 18, 0.f, TEXT("Recycle")) ]
 				]
 			]
 		]

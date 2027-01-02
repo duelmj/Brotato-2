@@ -39,6 +39,11 @@ public:
 	/** Test helper: where every text, picture and button is right now. Called again a frame later, what differs is shaking. */
 	void FindSpots(TMap<const SWidget*, TPair<FString, FSlateRect>>& Out) const;
 	float GetStatScroll() const;
+	/** For the bot: where the popup is, and how often a screen was made. */
+	FVector2D GetTipAt() const { return TipAt; }
+	int32 GetBuilds() const { return Builds; }
+	/** False until the newest screen has been on the screen once. */
+	bool IsDrawn() const;
 	/** The stat being explained, such as Stat Luck. */
 	const FString& GetTip() const { return TipFor; }
 	void ClosePage() { bGoingBack = true; OpenPage(Page == EScrapPage::Give ? EScrapPage::Cheats : Page == EScrapPage::Keys ? EScrapPage::Settings : Page == EScrapPage::Characters ? EScrapPage::Maps : EScrapPage::None); bGoingBack = false; }
@@ -56,6 +61,7 @@ public:
 	virtual void OnFocusLost(const FFocusEvent& Event) override;
 	virtual FReply OnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
+	virtual FReply OnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual FReply OnAnalogValueChanged(const FGeometry& Geometry, const FAnalogInputEvent& Event) override;
 	virtual void Tick(const FGeometry& Geometry, const double Time, const float Dt) override;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
@@ -129,8 +135,11 @@ private:
 	TSharedPtr<SBox> Tip;
 	FString TipFor;
 	FVector2D TipAt = FVector2D::ZeroVector;
+	int32 TipWait = 0; // frames until the popup looks at a new screen
+	int32 Builds = 0; // how often a screen was made
 	TSharedRef<SWidget> BuildGuns();
 	TSharedRef<SWidget> BuildItems();
+	TSharedRef<SWidget> BuildShopItems();
 	/** Every item you own on a card, opened from the shop. */
 	TSharedRef<SWidget> BuildOwned();
 	TSharedRef<SWidget> BuildEnd(bool bWon);
@@ -142,8 +151,8 @@ private:
 	void Buy(int32 Index);
 	void Reroll();
 	void RerollLevelUp();
-	/** Y, or A on the button itself, has to be held this long, so nobody rerolls by accident. Selling takes it too, with the mouse as well. The button fills up meanwhile. */
-	static constexpr double HoldSeconds = 1.0;
+	/** Y, or A on the button itself, has to be held this long, so nobody rerolls by accident. Recycling a mystery box too, and selling, with the mouse as well. The button fills up meanwhile. */
+	static constexpr double HoldSeconds = 0.5;
 	void HoldReroll(const FString& Name, const FKey& Key);
 	static bool IsSell(const FString& Name) { return Name.StartsWith(TEXT("Sell ")); }
 	void HoldSell(const FString& Name, const FKey& Key);

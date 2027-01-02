@@ -78,6 +78,12 @@ protected:
 	/** Notes anything in a menu that moves while nobody touches it. */
 	void LookForShaking();
 	TMap<const SWidget*, TPair<FString, FSlateRect>> Spots;
+	void LookForFlash();
+	TMap<const SWidget*, TPair<FString, FSlateRect>> FlashSpots;
+	int32 FlashBuilds = -1, FlashLooks = 0, SellPart = 0;
+	bool bFlashDue = false, bPadAtBox = false;
+	FString FlashTip;
+	FVector2D FlashTipAt = FVector2D::ZeroVector;
 	TMap<FString, int32> Moves; // how many frames in a row each thing on this screen has moved
 	TSet<FString> Shakes;
 	int32 HomeFrames = 0;
@@ -165,7 +171,7 @@ protected:
 	int32 PauseStep = 0;
 	int32 PauseRetries = 0;
 	int32 LookStep = 0;
-	int32 PadStep = 0;
+	int32 PadStep = 0, PadRest = 0;
 	FVector PadFrom = FVector::ZeroVector;
 	int32 CheatBolts = 0;
 	float PostcardYaw = -999.f; // pictures for the map menu

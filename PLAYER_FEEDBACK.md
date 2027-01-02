@@ -9,6 +9,21 @@ How to use it:
 - Status is one of: open, planned, written (not built), in the game, confirmed by the owner, replaced, dropped. Update it when the work is done.
 - No play logs, results or personal details here, as the repository is public.
 
+## Version 0.2 (commit d1d53a4, played 2027-01-01)
+
+Context: first notes, all about the menus.
+
+| # | What the owner said | What Claude found | Decision | Status |
+|---|---|---|---|---|
+| 1 | Holding Y should take half a second, not a whole one. The same for recycling and selling. | Recycling a mystery box was a single press of Y. | Rerolling and selling take half a second. Recycling with a controller is now a half second hold too. The 2 key and mouse clicks on Recycle still work at once. | In 0.21, not yet confirmed by the owner |
+| 2 | Letting go of A halfway on a Sell button makes two more sets of weapon stats pop up for a moment. | The popup jumped to the top left corner for one frame. | It stays where it is. | In 0.21, not yet confirmed by the owner |
+| 3 | Buying twice quickly works as expected, but the wait should be 0.25 seconds. | It was half a second. | A quarter of a second. | In 0.21, not yet confirmed by the owner |
+| 4 | The picture for Ranged Damage should be an assault rifle such as an AK-47, in the style of the other pictures. | It was two bullets. | New picture. | In 0.21, not yet confirmed by the owner |
+| 5 | Rerolling a level up by holding Y makes the screen flash, as if the cards are gone for a split second. | True: a screen changed by holding a button had nothing in place for one frame. The same happened when going from the controller to the mouse. | Fixed for every screen. The tour now checks the first frame after each change. | In 0.21, not yet confirmed by the owner |
+| 6 | Selling a weapon also makes the screen glitch, as if the weapon tile shows several times. | The same cause. | Fixed along with the flash. | In 0.21, not yet confirmed by the owner |
+| 7 | The items list in the shop should not scroll. Press B to open Your items, and see and scroll all of them there. |  | The shop shows the pictures of the newest items, and how many more there are. | In 0.21, not yet confirmed by the owner |
+| 8 | The stats in the shop should still scroll, from anywhere in the shop. | The right stick scrolled the items, unless you were on a stat. | The right stick and the mouse wheel scroll the stats from anywhere. | In 0.21, not yet confirmed by the owner |
+
 ## Version 0.1 (commit f418bf3, played 2026-12-31)
 
 Context: one long day of play. Rows 1 to 19 come from Big Chungus in first person, the rest mostly from Soldier, Dukes, Tinker, Pip, Zipper and Octave in the overhead view, on levels 1 to 5. Rows 75 to 88 come from the last hours, mostly melee games with Dukes on level 2.

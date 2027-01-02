@@ -2634,13 +2634,26 @@ def Stat_Melee(m):  # a fist
 
 
 @picture
-def Stat_Ranged(m):  # two bullets
-    for s in SIDES:
-        m.push((s * 4, s * 13, s * 4), (-16, 0, 0))
-        m.cyl((0, 0, -12), 10, 36, BRASS, seg=18)
-        m.cyl((0, 0, -31), 11.5, 5, BRASS, seg=18)
-        m.lathe((0, 0, 6), [(9, 0), (9, 9), (6, 22), (1, 29)], Mat((0.10, 0.40, 0.80), wear=1.3), seg=18)
-        m.pop()
+def Stat_Ranged(m):  # an assault rifle with a curved magazine, drawn stout so that it still reads at the size of a letter
+    wood = Mat((0.62, 0.20, 0.04), wear=1.3)
+    metal = Mat((0.24, 0.28, 0.35), wear=1.5)
+    m.push((0, 0, 0), (0, 0, 35))      # square to the camera
+    m.push((0, 0, 0), (-38, 0, 0))     # aiming up to the right
+    m.push((0, 0, 0), (0, 0, 180), (1.2, 1, 1.35))
+    m.poly((0, 0, 0), [(-16, 9), (-16, -5), (-47, -16), (-50, 4), (-26, 8)], 11, wood, bevel=2)          # stock
+    m.box((0, 2, 2), (13, 38, 15), metal, bevel=2)                                                       # body
+    m.box((0, 0, 11), (10, 30, 6), STEEL, bevel=2)
+    m.box((0, -9, -13), (9, 10, 19), wood, rot=(-20, 0, 0), bevel=2)                                     # grip
+    m.poly((0, 0, 0), [(5, -4), (18, -4), (21, -15), (27, -26), (17, -32), (9, -19)], 9, STEEL, bevel=1.5)  # magazine
+    m.box((0, 31, 2), (13, 22, 13), wood, bevel=3)                                                       # handguard
+    m.cyl((0, 31, 11), 3.2, 22, STEEL, "y", seg=12)
+    m.cyl((0, 53, 3), 3.4, 26, metal, "y", seg=12)                                                       # barrel
+    m.cyl((0, 65, 3), 5, 7, STEEL, "y", seg=12)
+    m.box((0, 57, 10), (4, 5, 13), metal, bevel=1)                                                       # sights
+    m.box((0, 13, 15), (5, 6, 5), metal, bevel=1)
+    m.pop()
+    m.pop()
+    m.pop()
 
 
 @picture
