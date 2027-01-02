@@ -44,6 +44,8 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 - **The night of 2027-01-01 to 01-02: balance, then publish 1.0. Everything has to be finished by 6:00 in the morning on 01-02.** Start when the owner says they are done playing. In this order:
   1. Write down and make the owner's last notes (`PLAYER_FEEDBACK.md`), and read their play logs of 0.2.2.
+     - Balance from the owner's games of 0.2.2 only. Games of 0.1 and older are from before the last big balance change (0.2), so they only show what to look at again, never that something is still a problem. There was no full game without cheats on 0.2 or 0.2.1.
+     - Setups the owner was asked to play, overhead: Dukes with hand weapons (Scrapyard, level 2), Pip with guns only (Scrapyard, 2), Tinker with gadgets (Reactor Nine, 3), any clanker without a plan (Hellforge, 2), their best build on level 4. Play the same setups with the bots and compare.
   2. Extremely extensive bot games and gameplay checks: every clanker, level and map, overhead first.
   3. **Give the bots variety.** They must not always make the best choice: some games shop by a fixed plan, some with a random taste, some take the second or third best, and weapons and items that are hardly ever bought have to be tried on purpose. Record which kind of shopper played each game, and compare like with like, so that weak choices can be told from choices that are only never made. Level targets are still measured with the expert alone.
   4. Balance with the same goals as in "Design decisions" and as for 0.2: variety and fun, in line with what was done then, not everything equal. Confirm with new seeds.
