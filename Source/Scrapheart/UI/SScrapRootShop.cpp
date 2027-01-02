@@ -23,6 +23,16 @@
 
 using namespace ScrapUI;
 
+namespace
+{
+	/** The dark box with a thin gold line that every popup has. */
+	TSharedRef<SWidget> TipFrame(const TSharedRef<SWidget>& Inside)
+	{
+		return SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(ScrapStyle::Gold).Padding(1.5f)
+			[ SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(FLinearColor(0.02f, 0.021f, 0.03f, 1.f)).Padding(14)[ Inside ] ];
+	}
+}
+
 FString SScrapRoot::PictureOfItem(const FScrapItemDef& Item) { return ItemPicture(Item); }
 
 float SScrapRoot::GetStatScroll() const { return StatList ? StatList->GetScrollOffset() : 0.f; }
@@ -303,17 +313,9 @@ bool SScrapRoot::IsTipInSight() const
 		&& !(Card && FSlateRect::DoRectanglesIntersect(Popup, Card->GetCachedGeometry().GetLayoutBoundingRect()));
 }
 
-void SScrapRoot::UpdateTip(const FGeometry& Geometry)
+/** What the popup should be about: the stat or weapon that is selected or pointed at. Empty when there is none. */
+FString SScrapRoot::FindTip() const
 {
-	// A screen that was just made has no places for its cards yet. Until it does, the popup stays as it is, unless what it is about is gone.
-	if (TipWait > 0)
-	{
-		--TipWait;
-		if (TipFor.IsEmpty() || Buttons.Contains(TipFor) || GunCards.Contains(TipFor)) return;
-		TipFor.Reset();
-		Tip->SetVisibility(EVisibility::Collapsed);
-		return;
-	}
 	FString Now;
 	if (Controller->IsUsingPad())
 	{
@@ -327,65 +329,39 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 		&& B.Value.Pin()->IsHovered()) { Now = B.Key; break; }
 	if (!Controller->IsUsingPad() && Now.IsEmpty()) for (const TPair<FString, TWeakPtr<SWidget>>& G : GunCards) if (G.Value.IsValid()
 		&& G.Value.Pin()->IsHovered()) { Now = G.Key; break; }
-	AScrapGameMode* Game = GetGame();
-	const TSharedPtr<SWidget> Gun = GunCards.Contains(Now) ? GunCards[Now].Pin() : nullptr;
-	if (!Now.IsEmpty() && (!Game || !(Gun || IsRowVisible(Now)))) Now.Reset();
-	if (Now != TipFor)
+	const bool bGun = GunCards.Contains(Now) && GunCards[Now].IsValid();
+	return GetGame() && (bGun || (!Now.IsEmpty() && IsRowVisible(Now))) ? Now : FString();
+}
+
+void SScrapRoot::UpdateTip(const FGeometry& Geometry)
+{
+	// A screen that was just made has no places for its cards yet. Until it does, the popup stays as it is, unless what it is about is gone.
+	if (TipWait > 0)
+	{
+		--TipWait;
+		if (TipFor.IsEmpty() || Buttons.Contains(TipFor) || GunCards.Contains(TipFor)) return;
+		TipFor.Reset();
+		Tip->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
+	if (const FString Now = FindTip(); Now != TipFor)
 	{
 		TipFor = Now;
 		Tip->SetVisibility(Now.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible);
-		if (Gun)
+		if (!Now.IsEmpty())
 		{
-			Tip->SetContent(GunTip(Now));
-			Tip->GetParentWidget()->SlatePrepass(Geometry.Scale); // what is around it too, or its first frame has the size of the last one
-		}
-		else if (!Now.IsEmpty())
-		{
-			const UScrapRun& Run = *Game->GetRun();
-			const EScrapStat Stat = static_cast<EScrapStat>(StaticEnum<EScrapStat>()->GetValueByNameString(Now.RightChop(5)));
-			auto Text = [](const FString& What, int32 Size, const FLinearColor& Color, bool bBold = false) { return SNew(STextBlock)
-				.Text(FText::FromString(What)).Font(ScrapStyle::Font(Size, bBold)).ColorAndOpacity(Color).WrapTextAt(300.f); };
-			const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[ Picture(TEXT("Stat_") + StatId(Stat), 28) ]
-					+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[ Text(UScrapRun::StatName(Stat), 18, ScrapStyle::Gold, true) ]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-					[
-						Text(FString::Printf(TEXT("%g"), FMath::RoundToFloat(Run.GetStat(Stat) * 10.f) / 10.f), 18, ScrapStyle::Cream, true)
-					]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[ Text(StatHelp(Stat), 14, ScrapStyle::Cream) ];
-			if (const FString Means = StatNow(Run, Stat); !Means.IsEmpty()) Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)
-			[
-				Text(Means, 14, ScrapStyle::Green, true)
-			];
-			// What the mark beside it means.
-			if (float Low = 0.f, High = 0.f; !Run.IsCapped(Stat) && Run.GetGoal(Stat, GetGame()->GetGoalRound(), Low, High))
-			{
-				const int32 Way = UScrapRun::CompareGoal(Run.GetStat(Stat), Low, High);
-				Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)
-				[
-					Text(FString::Printf(TEXT("%s for round %d. Winning builds often have %.0f to %.0f."), Way < 0 ? TEXT("Low") : Way > 0
-						? TEXT("More than enough") : TEXT("About right"), GetGame()->GetGoalRound(), Low, High), 14, Way < 0 ? ScrapStyle::Orange
-							: ScrapStyle::Green)
-				];
-			}
-			if (const TOptional<float> Cap = Run.GetStatCap(Stat))
-				Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)
-				[
-					Run.IsCapped(Stat) ? Text(FString::Printf(TEXT("At its max of %.0f. More does nothing."), *Cap), 14, ScrapStyle::Orange, true)
-						: Text(FString::Printf(TEXT("It stops at %.0f."), *Cap), 14, Soft)
-				];
-			Tip->SetContent(SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(ScrapStyle::Gold).Padding(1.5f)
-				[
-					SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(FLinearColor(0.02f, 0.021f, 0.03f, 1.f)).Padding(14)[ Lines ]
-				]);
+			Tip->SetContent(GunCards.Contains(Now) ? GunTip(Now)
+				: StatTip(static_cast<EScrapStat>(StaticEnum<EScrapStat>()->GetValueByNameString(Now.RightChop(5)))));
 			Tip->GetParentWidget()->SlatePrepass(Geometry.Scale); // what is around it too, or its first frame has the size of the last one
 		}
 	}
-	if (Gun)
+	PlaceTip(Geometry);
+}
+
+/** Puts the popup beside what it is about, without covering that. */
+void SScrapRoot::PlaceTip(const FGeometry& Geometry)
+{
+	if (const TSharedPtr<SWidget> Gun = GunCards.Contains(TipFor) ? GunCards[TipFor].Pin() : nullptr)
 	{
 		// Right above the weapon, so that it and its buttons stay in sight.
 		const FGeometry& Card = Gun->GetCachedGeometry();
@@ -396,7 +372,7 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 		return;
 	}
 	FVector2D Middle;
-	if (Now.IsEmpty() || !CentreOf(Now, Middle)) return;
+	if (TipFor.IsEmpty() || !CentreOf(TipFor, Middle)) return;
 	// Left of the list where there is room, or else to the right.
 	const FGeometry& List = StatList->GetCachedGeometry();
 	const FVector2D Size = Tip->GetDesiredSize() * 1.2f;
@@ -416,6 +392,48 @@ void SScrapRoot::UpdateTip(const FGeometry& Geometry)
 	}
 	TipAt.X = Left - Size.X > 10.f ? Left - Size.X : FMath::Clamp(static_cast<double>(Right), 10.0, FMath::Max(10.0, Wide - Size.X - 10.0));
 	TipAt.Y = FMath::Clamp(Geometry.AbsoluteToLocal(Middle).Y - Size.Y * 0.5, 10.0, FMath::Max(10.0, Geometry.GetLocalSize().Y - Size.Y - 10.0));
+}
+
+/** What a stat does, what your number means, and how it compares with winning builds. */
+TSharedRef<SWidget> SScrapRoot::StatTip(EScrapStat Stat) const
+{
+	const UScrapRun& Run = *GetGame()->GetRun();
+	auto Text = [](const FString& What, int32 Size, const FLinearColor& Color, bool bBold = false) { return SNew(STextBlock)
+		.Text(FText::FromString(What)).Font(ScrapStyle::Font(Size, bBold)).ColorAndOpacity(Color).WrapTextAt(300.f); };
+	const TSharedRef<SVerticalBox> Lines = SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)[ Picture(TEXT("Stat_") + StatId(Stat), 28) ]
+			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[ Text(UScrapRun::StatName(Stat), 18, ScrapStyle::Gold, true) ]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				Text(FString::Printf(TEXT("%g"), FMath::RoundToFloat(Run.GetStat(Stat) * 10.f) / 10.f), 18, ScrapStyle::Cream, true)
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[ Text(StatHelp(Stat), 14, ScrapStyle::Cream) ];
+	if (const FString Means = StatNow(Run, Stat); !Means.IsEmpty()) Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)
+	[
+		Text(Means, 14, ScrapStyle::Green, true)
+	];
+	// What the mark beside it means.
+	if (float Low = 0.f, High = 0.f; !Run.IsCapped(Stat) && Run.GetGoal(Stat, GetGame()->GetGoalRound(), Low, High))
+	{
+		const int32 Way = UScrapRun::CompareGoal(Run.GetStat(Stat), Low, High);
+		Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)
+		[
+			Text(FString::Printf(TEXT("%s for round %d. Winning builds often have %.0f to %.0f."), Way < 0 ? TEXT("Low") : Way > 0
+				? TEXT("More than enough") : TEXT("About right"), GetGame()->GetGoalRound(), Low, High), 14, Way < 0 ? ScrapStyle::Orange
+					: ScrapStyle::Green)
+		];
+	}
+	if (const TOptional<float> Cap = Run.GetStatCap(Stat))
+		Lines->AddSlot().AutoHeight().Padding(0, 8, 0, 0)
+		[
+			Run.IsCapped(Stat) ? Text(FString::Printf(TEXT("At its max of %.0f. More does nothing."), *Cap), 14, ScrapStyle::Orange, true)
+				: Text(FString::Printf(TEXT("It stops at %.0f."), *Cap), 14, Soft)
+		];
+	return TipFrame(Lines);
 }
 
 /** Everything about a weapon you hold: its numbers with your stats, its classes and what it did in the last round. */
@@ -448,8 +466,7 @@ TSharedRef<SWidget> SScrapRoot::GunTip(const FString& Name) const
 				: 0.0, Own.RoundKills, Own.RoundKills == 1 ? TEXT("kill") : TEXT("kills")), 13, ScrapStyle::Gold)
 		];
 	}
-	return SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(ScrapStyle::Gold).Padding(1.5f)
-		[ SNew(SBorder).BorderImage(ScrapStyle::White()).BorderBackgroundColor(FLinearColor(0.02f, 0.021f, 0.03f, 1.f)).Padding(14)[ Lines ] ];
+	return TipFrame(Lines);
 }
 
 /** In the shop: the pictures of your newest items on one button, which opens the big list. Nothing here scrolls. */

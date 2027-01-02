@@ -220,7 +220,10 @@ private:
 
 	// ---- The popup that explains a stat or a weapon (SScrapRootShop.cpp)
 	/** Shows what the thing under the mouse or the selection does, next to it. */
+	FString FindTip() const;
 	void UpdateTip(const FGeometry& Geometry);
+	void PlaceTip(const FGeometry& Geometry);
+	TSharedRef<SWidget> StatTip(EScrapStat Stat) const;
 	TSharedRef<SWidget> GunTip(const FString& Name) const;
 	static bool IsStatRow(const FString& Name) { return Name.StartsWith(TEXT("Stat ")); }
 	TSharedPtr<SBox> Tip;
