@@ -19,10 +19,10 @@ These notes come before the general habits of any skill or plugin. For example, 
 - **"Add", "change" or "fix"**: do it all the way, through testing, packaging and pushing.
 - **"The instructions" or "the notes"**: this file.
 
-## Where things stand (2027-01-01)
+## Where things stand (2027-01-02)
 
-- **Version 0.2.3 is on `main`** and in `Dist/Windows`. Every note of the owner with its status is in `PLAYER_FEEDBACK.md`, and the report on 0.2 is at the top of `OVERNIGHT.md`.
-- **The balance of 0.2.2 is untested**, as the owner wanted no balancing yet. Players are stronger than in 0.2: 66 items lost their drawback, and Bolt Bandits stay until they are caught, which means more bolts. Seven turret and mine items give nothing else any more. The marks in the stats panel still come from bot games of 0.2.
+- **Version 1.0 is out**: on `main`, in `Dist/Windows` and as a download on GitHub (Releases). Every note of the owner with its status is in `PLAYER_FEEDBACK.md`, and the report on 1.0, with what is left from the review, is at the top of `OVERNIGHT.md`.
+- **The balance since 0.2.2 is untested**, as the owner wanted no balancing yet. Players are stronger than in 0.2: 66 items lost their drawback, and Bolt Bandits stay until they are caught, which means more bolts. Seven turret and mine items give nothing else any more. Explosive builds got weaker in 1.0, as a mistake counted their bonuses twice. The marks in the stats panel still come from bot games of 0.2.
 - While the owner plays, do not build or run checks, as that slows their game down.
 - Only the newest copy of the game is kept on the PC (owner, 2027-01-01). Older versions are in Git.
 - To be judged by the owner: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, how the specials feel now that they come once or twice a round, the Golden Cock, and items for Explosive Damage.
@@ -42,30 +42,18 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Next steps
 
-- **The night of 2027-01-01 to 01-02: changes, then a full code review with clean-up and polish, then balancing.** Order set by the owner on 01-02, and it replaces the earlier one. **The review matters more than the balancing.** Start when the owner says they are done playing.
-  - **Use as much as possible of the weekly token limit before it resets at 7:00** (owner). Do not stop early or save tokens: when a step is done, go on with the next. The owner does not expect the 5-hour limit to get in the way (it resets at 2:00). Check `get_usage` at each step anyway, so that the release still fits.
-  - **Version 1.0 has to be out tonight, before 7:00** (owner, 01-02). Start the final checks and the release at 4:30 at the latest and aim to publish by 5:30, so that an hour and a half is left for problems (the owner asked for a buffer). Keep a token buffer too: start the release at once, whatever the time, when the weekly limit reaches 90% used, or when the 5-hour limit would run out before the release is done. Use up the rest only after 1.0 is out. Other times are a guide: changes until about 1:30, review and clean-up until about 3:45, balancing until 4:30. If it gets late, shorten the balancing first, then the clean-up, never the release. After 1.0, go on until 7:00 with what is left of the review list, in commits on `main` that are not part of 1.0.
-  1. **Changes.** The open notes in `PLAYER_FEEDBACK.md`:
-     - Items that count a stat always show what they change, also at +0: apply `Saved/later-ballet-shoes.patch` (written, never built).
-     - A small line in the shop when a boss or mini boss comes in the next round, with its name and picture.
-     - Anything else the owner adds before the start.
-     - Build the setup file (Inno Setup 6 is installed) once with the game as it is, install it, start the game from it and remove it again, so that nothing about publishing is new at the end.
-     - **Make the bot move like the owner** (note 13), as all numbers rest on it: run in big circles and lead the crowd, dive through gaps and dodge, stay out of corners and away from walls with a crowd near. Only Soldier stands still to shoot. Measure how often it dies in a corner before and after.
-  2. **Full code review, clean-up and polish.** All of the game's code and the tools, file by file, with the biggest and most used first (`SScrapRoot`, `ScrapBot`, `ScrapSwarm*`, `ScrapRun`, `ScrapGameMode`).
-     - First real problems: crashes, wrong numbers, saving, controller and menu states, memory and speed. Fix each one and add a check where a bot can test it.
-     - Then clean up: dead code, things written twice, files and functions that are too long, unclear names, outdated comments and notes.
-     - Then polish: look at every screen in the tour pictures for text, spacing and pictures that are off, and fix them.
-     - Cleaning up must not change how the game plays: compare bot games with the same seeds before and after. Commit in small steps, build often, and run all checks at the end of this step. What is left goes on a list in `OVERNIGHT.md`.
-     - Bot games may run meanwhile on a build that is already made, but not during a build.
-  3. **Balancing**: the lowest priority of all (owner, 01-02, later the same night). Clean-up, polish and long-term preparation come first and may take their time; 1.0 goes out with the balance as it is. **The balancing is version 1.1**, done at the end, after 1.0 is out: The balance since 0.2.2 is untested and players got stronger, so look at levels 2 to 5 first. Level 1 stays as easy as it is.
-     - Read the owner's play logs. Balance from games of 0.2.2 and newer only: 0.1 and older only show what to look at again. Setups the owner was asked to play, overhead: Dukes with hand weapons (Scrapyard, level 2), Pip with guns only (Scrapyard, 2), Tinker with gadgets (Reactor Nine, 3), any clanker without a plan (Hellforge, 2), their best build on level 4. Play the same with the bots and compare.
-     - Bot games over every clanker, level and map, overhead first. Give the bots variety: some shop by a fixed plan, some with a random taste, some take the second or third best, and things hardly ever bought are tried on purpose. Record the kind of shopper and compare like with like. Level targets are measured with the expert alone.
-     - Same goals as in "Design decisions": variety and fun, not everything equal. Confirm with new seeds.
-  4. `Tools/Goals.py`, `Tools/Guide.py`, all checks, these notes and the report at the top of `OVERNIGHT.md`. The data behind the 0.2 guide is in `Saved/Guide-0.2`, as `Tools/Guide.py` reads `Saved/Guide`.
-  5. Version 1.0: a setup file that puts an icon on the desktop and in the Start menu, needs nothing else installed (Visual C++ files included), and a message in the game with a download button when a newer version is out. Publish it as a release on GitHub, with a plain download link and the steps for the Windows warning in `README.md`.
-  - Hold 1.0 back if a check or something important fails (owner). Try first to fix it, or to go back to the last good commit and release that. Commit every working step, so there is always a good version to go back to.
-  - If time or budget runs out, write down here and tell the owner exactly what is not finished.
-  - Decided by the owner for 1.0 (2027-01-01): the names Gonorrhea and Big Chungus stay, and the play log stays on for everyone. It is only saved on the player's own PC and sent nowhere; say so in `README.md`.
+- **Version 1.1: the balancing**, the lowest priority of the owner's plan for 1.0 and so done after it. The owner wants it finished before 7:00 on 01-02 too. Whatever is not finished by then goes on a list here, so that it can be picked up later. The balance since 0.2.2 is untested and players got stronger, so look at levels 2 to 5 first. Level 1 stays as easy as it is.
+  - The bot still dies mostly along walls. The owner runs in big circles and leads the crowd, dives through gaps and dodges, and stays out of corners. Only Soldier stands still to shoot. Improve this first, as all numbers rest on it.
+  - Read the owner's play logs. Balance from games of 0.2.2 and newer only: 0.1 and older only show what to look at again. Setups the owner was asked to play, overhead: Dukes with hand weapons (Scrapyard, level 2), Pip with guns only (Scrapyard, 2), Tinker with gadgets (Reactor Nine, 3), any clanker without a plan (Hellforge, 2), their best build on level 4. Play the same with the bots and compare.
+  - **Lots of data from varied games** (owner, 01-02), over every clanker, level and map, overhead first. Two groups of bots, kept apart in the results:
+    - **Explorers** experiment: different plans (tank, money, guns, hand weapons, gadgets, sets, speed, chickens), a random taste, the second or third best choice, and things hardly ever bought tried on purpose. They also fight differently: aggressive, defensive, keeping a distance, staying close. They show what is possible, what is never good and what is stronger than it looks.
+    - **Optimizers** always do what seems best, and use what the explorers found. They are for fine tuning and the level targets.
+    - Record the plan, the taste and the fighting style of every game, and compare like with like. Level targets are measured with the expert alone.
+  - Same goals as in "Design decisions": variety and fun, not everything equal. Confirm with new seeds.
+  - Then `Tools/Goals.py`, `Tools/Guide.py`, all checks and the notes. The data behind the 0.2 guide is in `Saved/Guide-0.2`, as `Tools/Guide.py` reads `Saved/Guide`.
+- What is left from the code review: the list in `OVERNIGHT.md`.
+- **Publishing a version**: raise `ProjectVersion`, build, all checks, `Package.ps1 -Out Dist/New`, try it, swap it into `Dist/Windows`, `Installer.ps1`, push, then `gh release create v<version>` with `Dist/Rise-of-the-Clankers-Setup.exe`. The file must keep that name, as the link in `README.md` and the button in the game use it. The game compares its version with the tag of the newest release.
+- Decided by the owner for 1.0 (2027-01-01): the names Gonorrhea and Big Chungus stay, and the play log stays on for everyone. It is only saved on the player's own PC and sent nowhere, which `README.md` says.
 
 Set aside by the owner for later:
 - New clankers: none for now, as more is harder to test and balance. New weapons and items are fine since 2026-12-31 where you see a gap or a balance problem. Add one only when it fills a real gap or makes balancing easier. The one gap found (2026-12-31) is a clanker built around guns, the opposite of Dukes (`Knuckles` in the code).

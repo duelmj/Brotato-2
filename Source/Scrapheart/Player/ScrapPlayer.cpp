@@ -92,7 +92,8 @@ void AScrapPlayer::Turn(float Yaw, float Pitch)
 {
 	FRotator R = Controller->GetControlRotation();
 	R.Yaw += Yaw;
-	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Pitch * (UScrapSave::Get().bInvertY ? -1.f : 1.f)), -85.f, 85.f);
+	// Normalized before adding: after a long frame the step can be more than half a circle, and must not come out on the other side.
+	R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch) + Pitch * (UScrapSave::Get().bInvertY ? -1.f : 1.f), -85.f, 85.f);
 	Controller->SetControlRotation(R);
 }
 

@@ -38,6 +38,8 @@ public:
 	void NotifyHitLanded(bool bKill);
 	/** Part is the share of all its health that it cost. */
 	void NotifyHurt(const FVector& From, float Part = 0.f);
+	/** Turns the view in first person, in degrees. Up and down stop just before straight up and down. */
+	void Turn(float Yaw, float Pitch);
 	/** Rattles the camera. 1 is a big hit. */
 	void AddShake(float Amount);
 
@@ -53,7 +55,6 @@ public:
 
 private:
 	void TickWeapons(float Dt);
-	void Turn(float Yaw, float Pitch);
 	FTransform WeaponTransform(int32 Index, bool bFirstPersonPose) const;
 	AScrapGameMode* GetGame() const;
 

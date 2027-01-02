@@ -10,4 +10,6 @@ Get-Content "$root\Saved\package.txt" | Select-String 'error|BUILD SUCCESSFUL|BU
 $exe = "$root\$Out\Windows\Scrapheart.exe"
 if ($code -eq 0 -and -not (Test-Path $exe)) { 'FAILED: no game was made'; exit 1 }
 if ($code -eq 0) { Move-Item $exe "$root\$Out\Windows\Rise of the Clankers.exe" -Force }
+# The compiler puts folder names of this PC into the game.
+if ($code -eq 0) { python "$PSScriptRoot\CleanPaths.py" "$root\$Out\Windows\Scrapheart\Binaries\Win64\Scrapheart-Win64-Shipping.exe" }
 exit $code

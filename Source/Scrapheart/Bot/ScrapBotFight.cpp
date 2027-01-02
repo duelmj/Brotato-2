@@ -397,6 +397,11 @@ void AScrapBot::Play(float Dt)
 		{
 			const float Now = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch);
 			Check(Now < LookPitch - 0.5f, FString::Printf(TEXT("pushing it down looks down (%.1f to %.1f)"), LookPitch, Now));
+			// A step of more than half a circle, as after a long frame, stops at the top and does not come out at the bottom.
+			const FRotator Was = PC->GetControlRotation();
+			Player->Turn(0.f, 250.f);
+			Check(FRotator::NormalizeAxis(PC->GetControlRotation().Pitch) > 80.f, TEXT("the view does not flip over after a long frame"));
+			PC->SetControlRotation(Was);
 			PadDoneAt = PhaseTime;
 			break;
 		}

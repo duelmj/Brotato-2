@@ -151,10 +151,10 @@ protected:
 	void TourMenus();
 	void TourRecords();
 	void TickTourShop();
-	void TourShopCards(int32 At);
-	void TourShopPad(int32 At);
-	void TourShopLists(int32 At);
-	void TourShopLeave(int32 At);
+	void TourShopCards(int32 Part);
+	void TourShopPad(int32 Part);
+	void TourShopLists(int32 Part);
+	void TourShopLeave(int32 Part);
 	void TickPlainShop();
 	void TickLevelUp();
 	void TickLoot();

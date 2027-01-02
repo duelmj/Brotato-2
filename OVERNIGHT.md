@@ -1,15 +1,29 @@
-# Night of 2027-01-02: changes, full review, balance, 1.0 (in progress)
+# Version 1.0: the night of 2027-01-02
 
-Progress, newest last. Resume from here.
+**Where:** on `main`, in `Dist/Windows`, and as a download on GitHub (Releases). The balance is the one of 0.2.3, which is untested since 0.2.2: that is version 1.1.
 
-- [x] Shop: boss warning line under the start button (`GetBossesOf`), Steel Ballet Shoes patch. The boss picture in that line came out blank in the `screens` pictures: look again, maybe only loaded too late.
-- [ ] Bot leads the crowd in circles (habit `Circles`, `s63` is the old bot). Compare with `Saved/Playtest/ab1.json` (first try) and `ab2.json` (walls feared more).
-- [ ] Installer: `Installer/Setup.iss` and `Tools/Installer.ps1`. Trial with 0.2.3, install silently, start, remove.
-- Review, read so far: ScrapRun, ScrapGameMode, ScrapSave, ScrapController, ScrapPlayer, ScrapPad, ScrapJournal, ScrapAudio, ScrapSwarm up to TickShots. Still to read: rest of ScrapSwarm, SwarmBrains, SwarmBosses, SwarmHazards, SwarmDraw, SScrapRoot, SScrapHud, ScrapArena, ScrapBalance, ScrapShopper, ScrapBot, tests, tools.
-- Fixed in the review:
-  - Weapons that explode counted Explosive Damage and bigger-explosion items twice, so they hit harder than their card said. Needs a check in `rules`, and a look at explosive builds when balancing.
-  - Leaving Never Ending from a level up or a box did not save the record.
-  - A save file broken by a crash lost everything. There is a copy now, made at every start.
+## What changed for players
+
+- A setup file: icons on the desktop and in the Start menu, no administrator and nothing else to install. It can be removed like any other program.
+- The main menu says when a newer version is out, with a button to the download.
+- The shop names the boss or mini boss of the next round, with its picture.
+- Items that count a stat always show what they would change, also at +0.
+- Explosions do the damage their card says. Explosive Damage and items for bigger explosions were counted twice for weapons that explode, so explosive builds are weaker than before.
+- Leaving Never Ending from a level up or a mystery box saves the record.
+- There is a second copy of the save file, made at every start, in case a crash breaks the first.
+
+## What changed in the code
+
+- Folders by topic, long files and functions split into named parts, one layout for all code (`Tools/Format.ps1`), headers grouped and explained.
+- `ARCHITECTURE.md` explains everything for people and AI agents: where things are, how a fight and a menu work, how to add weapons, items, clankers and maps, and how to test. `AGENTS.md` says where to start.
+- None of it changed how the game plays: bot games with the same seeds were identical before and after.
+- The Windows user name of this PC is taken out of the finished game (`Tools/CleanPaths.py`, run by `Package.ps1`).
+
+## Left over from the review
+
+- Long functions: `TickRules`, `PlayPauseMenu`, `DrawMachine`, `AScrapBot::Play`, `BuildHelpCards`, `TickScreens`, `ThinkMiniBoss`, `ChooseDirection`, `DoTrick`, `TickEnd`, `BuildGuns`.
+- Nearly the same code more than once: the frame of the tooltips (`GunTip`, `UpdateTip`), the screens where you pick one of three, the slam attacks, and the formula of `WantsLoot` in `TickLoot`.
+- Sometimes a check with the made-up controller fails ("the D-pad moves") when several copies run. Run it again before looking for a cause.
 
 ---
 

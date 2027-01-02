@@ -150,6 +150,7 @@ void AScrapBot::TickScreens()
 	}
 	const int32 Pages = FMath::DivideAndRoundUp(All.Num(), 5), Bosses = B.Maps.Num() * B.DifficultyLevels.Num();
 	const int32 AtShop = Clankers + 2, AtLoot = AtShop + Pages, AtBoss = AtLoot + B.Items.Num(), AtEnd = AtBoss + Bosses;
+	// Checks the screen that is open. True when it takes a picture of it: that happens at the end of this frame, so the screen has to stay until the next.
 	auto Look = [&](const FString& Where, const FString& Picture)
 	{
 		bool bNew = false;
@@ -167,7 +168,13 @@ void AScrapBot::TickScreens()
 				Misfits.Add(TEXT("stats"));
 				UE_LOG(LogScrap, Display, TEXT("BOT note: %s: not all stats are in sight"), *Where);
 			}
-		if (bNew || !Picture.IsEmpty()) Shot(TEXT("fit_") + (Picture.IsEmpty() ? Where : Picture));
+		if (!bNew && Picture.IsEmpty()) return false;
+		const FString Name = TEXT("fit_") + (Picture.IsEmpty() ? Where : Picture);
+		if (Shots.Contains(Name)) return false;
+		Shot(Name);
+		--ScreenAt;
+		ScreenWait = 6;
+		return Shots.Contains(Name);
 	};
 	auto Shelf = [&](int32 Page)
 	{
@@ -181,7 +188,7 @@ void AScrapBot::TickScreens()
 		UI->OpenPage(EScrapPage::Characters);
 	else if (Now <= Clankers)
 	{
-		if (Now > 1) Look(TEXT("clanker_") + UI->GetChosen().ToString(), FString());
+		if (Now > 1 && Look(TEXT("clanker_") + UI->GetChosen().ToString(), FString())) return;
 		if (UI->GetChosen() == "Cooper" && !Shots.Contains(TEXT("fit_clanker_Cooper")))
 		{
 			Shot(TEXT("fit_clanker_Cooper"));
@@ -192,7 +199,7 @@ void AScrapBot::TickScreens()
 	}
 	else if (Now == Clankers + 1)
 	{
-		Look(TEXT("clanker_last"), FString());
+		if (Look(TEXT("clanker_last"), FString())) return;
 		Game->StartRunAt(19, "Octave");
 		for (const FScrapItemDef& I : B.Items)
 			if (I.Perk != EScrapPerk::StartHurt)
@@ -211,7 +218,8 @@ void AScrapBot::TickScreens()
 	else if (Now < AtLoot)
 	{
 		const int32 Page = Now - AtShop;
-		Look(FString::Printf(TEXT("shop_%02d"), Page), Page == 0 || Page == Pages - 1 ? FString::Printf(TEXT("shop_%02d"), Page) : FString());
+		if (Look(FString::Printf(TEXT("shop_%02d"), Page), Page == 0 || Page == Pages - 1 ? FString::Printf(TEXT("shop_%02d"), Page) : FString()))
+			return;
 		if (Page + 1 < Pages)
 			Shelf(Page + 1);
 		else
@@ -224,7 +232,7 @@ void AScrapBot::TickScreens()
 	else if (Now < AtBoss)
 	{
 		const int32 i = Now - AtLoot;
-		Look(TEXT("box_") + B.Items[i].Id.ToString(), FString());
+		if (Look(TEXT("box_") + B.Items[i].Id.ToString(), FString())) return;
 		if (i + 1 < B.Items.Num())
 		{
 			Run->LootItem = B.Items[i + 1].Id;
@@ -235,17 +243,13 @@ void AScrapBot::TickScreens()
 	{
 		// The button that leads to the boss, with every name it can have.
 		const int32 i = Now - AtBoss;
-		if (i == 1 && HomeFrames < 110)
-		{
-			++HomeFrames;
-			--ScreenAt;
-			return;
-		} // pictures load in the background the first time
 		if (i > 0)
-			Look(FString::Printf(TEXT("boss_%02d"), i - 1),
-				i == Bosses												? FString()
-					: i == 1 || Game->GetBoss()->DisplayName.Len() > 18 ? TEXT("boss_") + Game->GetBoss()->DisplayName.Replace(TEXT(" "), TEXT(""))
-																		: FString());
+			if (Look(FString::Printf(TEXT("boss_%02d"), i - 1),
+					i == Bosses ? FString()
+						: i == 1 || Game->GetBoss()->DisplayName.Len() > 18
+						? TEXT("boss_") + Game->GetBoss()->DisplayName.Replace(TEXT(" "), TEXT(""))
+						: FString()))
+				return;
 		if (i > 0)
 			Check(Game->GetBossesOf(20).Num() ==
 					1 + Game->GetLevel().MiniBosses.FilterByPredicate([](const FScrapMiniBoss& M) { return M.Round == 20; }).Num(),
@@ -272,7 +276,9 @@ void AScrapBot::TickScreens()
 	else
 		switch (Now - AtEnd)
 		{
-		case 1: Look(TEXT("victory"), TEXT("victory")); break;
+		case 1:
+			if (Look(TEXT("victory"), TEXT("victory"))) return;
+			break;
 		case 2: Tap(EKeys::Down); break; // from the controller to the keyboard, which draws the screen again
 		case 3:
 		{
@@ -287,12 +293,12 @@ void AScrapBot::TickScreens()
 			Game->ShowForTest(13, EScrapPhase::GameOver);
 			break;
 		case 5:
-			Look(TEXT("gameover"), TEXT("gameover"));
+			if (Look(TEXT("gameover"), TEXT("gameover"))) return;
 			Game->ShowForTest(19, EScrapPhase::Shop);
 			break;
 		case 6: UI->OpenPage(EScrapPage::Items); break;
 		case 7:
-			Look(TEXT("owned"), TEXT("owned"));
+			if (Look(TEXT("owned"), TEXT("owned"))) return;
 			UI->ClosePage();
 			PC->SetPauseMenu(true);
 			break;
@@ -301,18 +307,18 @@ void AScrapBot::TickScreens()
 			// Level ups with every stat there is, three at a time, in every rarity.
 			if (LevelUpAt == 0)
 			{
-				Look(TEXT("pause"), TEXT("pause"));
+				if (Look(TEXT("pause"), TEXT("pause"))) return;
 				PC->SetPauseMenu(false);
 			}
 			else if (LevelUpAt < 50)
-				Look(FString::Printf(TEXT("levelup_%d"), LevelUpAt), LevelUpAt == 2 ? TEXT("levelup") : FString());
+				if (Look(FString::Printf(TEXT("levelup_%d"), LevelUpAt), LevelUpAt == 2 ? TEXT("levelup") : FString())) return;
 			const int32 Stats = static_cast<int32>(EScrapStat::Count);
 			if (LevelUpAt * 3 >= Stats)
 			{
 				const int32 Kinds = B.Specials.Num();
 				if (LevelUpAt == 200)
 				{
-					Look(TEXT("special_b"), TEXT("special"));
+					if (Look(TEXT("special_b"), TEXT("special"))) return;
 					LevelUpAt = 201;
 					--ScreenAt;
 					break;
@@ -331,7 +337,7 @@ void AScrapBot::TickScreens()
 				}
 				else
 				{
-					Look(TEXT("special_a"), FString());
+					if (Look(TEXT("special_a"), FString())) return;
 					UI->Rebuild();
 					LevelUpAt = 200;
 				}
@@ -381,7 +387,7 @@ void AScrapBot::TickScreens()
 			static const TCHAR* const Tabs[] = { TEXT("weapons"), TEXT("items"), TEXT("specials"), TEXT("sets"), TEXT("enemies"), TEXT("clankers"),
 				TEXT("guide") };
 			const int32 Tab = UI->GetHelpTab();
-			Look(FString::Printf(TEXT("help_%s"), Tabs[Tab]), FString());
+			if (Look(FString::Printf(TEXT("help_%s"), Tabs[Tab]), FString())) return;
 			if (Now - AtEnd < 21)
 			{
 				Tap(EKeys::D);

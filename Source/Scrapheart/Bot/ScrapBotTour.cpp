@@ -553,23 +553,23 @@ void AScrapBot::TickTourShop()
 	if (StepTime < 1.2f) return;
 	StepTime = 0.f;
 	if (Game->GetRound() > 1 && Step > 0 && Step < 40) Step = 40;
-	const int32 At = Step++;
-	if (At < 7)
-		TourShopCards(At);
-	else if (At < 18)
-		TourShopPad(At);
-	else if (At < 35)
-		TourShopLists(At);
+	const int32 Part = Step++;
+	if (Part < 7)
+		TourShopCards(Part);
+	else if (Part < 18)
+		TourShopPad(Part);
+	else if (Part < 35)
+		TourShopLists(Part);
 	else
-		TourShopLeave(At);
+		TourShopLeave(Part);
 }
 
 /** Steps 0 to 6: cards, rerolls, weapons and selling. */
-void AScrapBot::TourShopCards(int32 At)
+void AScrapBot::TourShopCards(int32 Part)
 {
 	const int32 Round = Game->GetRound();
 	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
-	switch (At)
+	switch (Part)
 	{
 	case 0:
 		Check(Run->Bolts > 0, FString::Printf(TEXT("earned bolts by shop %d (%d)"), Round, Run->Bolts));
@@ -731,10 +731,10 @@ void AScrapBot::TourShopCards(int32 At)
 }
 
 /** Steps 7 to 17: the same with a controller. */
-void AScrapBot::TourShopPad(int32 At)
+void AScrapBot::TourShopPad(int32 Part)
 {
 	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
-	switch (At)
+	switch (Part)
 	{
 	case 7: Shot(TEXT("shop01_bought")); break;
 	case 8: Tap(EKeys::Gamepad_DPad_Right); break;
@@ -804,7 +804,7 @@ void AScrapBot::TourShopPad(int32 At)
 	case 16:
 	{
 		// The first time there is more to buy, the second time everything else is too dear.
-		const bool bLast = At == 16;
+		const bool bLast = Part == 16;
 		if (!bLast) UI->SelectForTest(TEXT("Buy 5")); // the last card, so the closest one is to its left
 		const int32 Card = FCString::Atoi(*UI->GetSelected().RightChop(4)) - 1, Num = Run->Offers.Num();
 		// The shop ignores a second purchase for a quarter of a second.
@@ -884,12 +884,12 @@ void AScrapBot::TourShopPad(int32 At)
 }
 
 /** Steps 18 to 34: the lists of stats and items, and their popups. */
-void AScrapBot::TourShopLists(int32 At)
+void AScrapBot::TourShopLists(int32 Part)
 {
 	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
 	auto Stick = [](float Up)
 	{ FSlateApplication::Get().ProcessAnalogInputEvent(FAnalogInputEvent(EKeys::Gamepad_RightY, FModifierKeysState(), 0, false, 0, 0, Up)); };
-	switch (At)
+	switch (Part)
 	{
 	case 18: Stick(-1.f); break;
 	case 19:
@@ -983,11 +983,11 @@ void AScrapBot::TourShopLists(int32 At)
 }
 
 /** Steps 35 and up: the last card, then on to the next stop of the tour. */
-void AScrapBot::TourShopLeave(int32 At)
+void AScrapBot::TourShopLeave(int32 Part)
 {
 	const int32 Round = Game->GetRound();
 	const TSharedPtr<SScrapRoot> UI = PC->GetInterface();
-	switch (At)
+	switch (Part)
 	{
 	case 35:
 		// Buying the last card fills the shop up again for free.
