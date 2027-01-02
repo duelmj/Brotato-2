@@ -104,6 +104,9 @@ TArray<FScrapStatMod> UScrapRun::GetLinked(const TArray<FScrapStatMod>& Mods, co
 	AddBuilds(Owned, Base, After);
 	TArray<FScrapStatMod> Out;
 	for (int32 i = 0; i < Num; ++i) if (FMath::Abs(After[i] - Before[i]) > 0.01f) { FScrapStatMod& M = Out.AddDefaulted_GetRef(); M.Stat = static_cast<EScrapStat>(i); M.Amount = After[i] - Before[i]; }
+	// An item that gives you nothing right now says so, instead of leaving you guessing.
+	if (Item) for (const TArray<FScrapStatMod>* Own : { &Item->ForMods, &Item->FromMods })
+		for (const FScrapStatMod& M : *Own) if (!Out.ContainsByPredicate([&M](const FScrapStatMod& O) { return O.Stat == M.Stat; })) { FScrapStatMod& None = Out.AddDefaulted_GetRef(); None.Stat = M.Stat; None.Amount = 0.f; }
 	return Out;
 }
 

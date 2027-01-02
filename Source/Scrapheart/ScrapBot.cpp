@@ -217,6 +217,8 @@ void AScrapBot::ReportRound()
 		if (FMath::Abs(Run->GetRoundDamage() - Dealt) > 2.f + Dealt * 0.01f || Run->GetRoundKills() != Run->Kills - KillsBefore)
 			Check(false, FString::Printf(TEXT("damage and kills per weapon add up (%.0f of %.0f, %d of %d)"), Run->GetRoundDamage(), Dealt, Run->GetRoundKills(), Run->Kills - KillsBefore));
 	}
+	static const TCHAR* const Places[] = { TEXT("open"), TEXT("wall"), TEXT("corner") };
+	UE_LOG(LogScrap, Display, TEXT("BOT PLACE open:%.0f wall:%.0f corner:%.0f died:%s"), PlaceTime[0], PlaceTime[1], PlaceTime[2], Game->GetPhase() == EScrapPhase::GameOver ? Places[GetPlace()] : TEXT("no"));
 	if (Run->GetCharacter().bStandToAttack) Check(FiredMoving == 0, FString::Printf(TEXT("only attacks while standing still (%d standing, %d moving)"), FiredStanding, FiredMoving));
 	FiredStanding = FiredMoving = 0;
 	UE_LOG(LogScrap, Display, TEXT("BOT ROUND %d: %.0f s, lowest HP %.0f%%, took %.0f of %.0f, killed %d, earned %d, dealt %.0f, peak %d enemies, frame %.1f ms avg %.0f worst (game %.1f, draw %.1f, gpu %.1f) |%s"),
@@ -293,6 +295,8 @@ void AScrapBot::Tick(float Dt)
 			LowestHP = 1.f; LastHP = Run->HP; DamageTaken = 0.f;
 			KillsBefore = Run->Kills; EarnedBefore = Run->BoltsEarned; DealtBefore = Run->DamageDealt;
 			MostEnemies = Frames = 0;
+			for (float& T : PlaceTime) T = 0.f;
+			Spin = 0.f;
 			FrameSum = WorstFrame = GameSum = RenderSum = GpuSum = 0.0;
 			ViewTimer = 0.f;
 			if (bSurvive) Run->Weapons.Reset();
@@ -335,6 +339,7 @@ void AScrapBot::Tick(float Dt)
 			LowestHP = FMath::Min(LowestHP, Run->HP / Run->GetMaxHP());
 			if ((bTour || bSurvive || (bEndless && !Game->IsEndless())) && Run->HP < Run->GetMaxHP() * 0.7f) Run->Heal(9999.f);
 			LastHP = Run->HP;
+			PlaceTime[GetPlace()] += Dt;
 			MostEnemies = FMath::Max(MostEnemies, Game->GetSwarm()->GetEnemies().Num());
 		}
 		if (Game->IsEndless() && Game->GetEndlessTime() > (bTour ? 14.f : 600.f) && !PC->IsPauseMenuOpen())
@@ -623,6 +628,7 @@ void AScrapBot::TickScreens()
 		// The button that leads to the boss, with every name it can have.
 		const int32 i = Now - AtBoss;
 		if (i > 0) Look(FString::Printf(TEXT("boss_%02d"), i - 1), i == Bosses ? FString() : i == 1 || Game->GetBoss()->DisplayName.Len() > 18 ? TEXT("boss_") + Game->GetBoss()->DisplayName.Replace(TEXT(" "), TEXT("")) : FString());
+		if (i > 0) Check(Game->GetBossesOf(20).Num() == 1 + Game->GetLevel().MiniBosses.FilterByPredicate([](const FScrapMiniBoss& M) { return M.Round == 20; }).Num(), TEXT("the shop knows who comes in round 20"));
 		if (i == Bosses) { Game->ShowForTest(20, EScrapPhase::Victory); return; }
 		UScrapSave::Get().PickedMap = B.Maps[i / B.DifficultyLevels.Num()].Id;
 		UScrapSave::Get().PickedDifficulty = B.DifficultyLevels[i % B.DifficultyLevels.Num()].Id;
@@ -1785,8 +1791,15 @@ bool AScrapBot::PlayPauseMenu()
 	return true;
 }
 
+int32 AScrapBot::GetPlace() const
+{
+	const FVector Me = Player->GetActorLocation();
+	const float Wall = Game->GetArenaHalf(), X = Wall - FMath::Abs(Me.X), Y = Wall - FMath::Abs(Me.Y);
+	return X < 550.f && Y < 550.f ? 2 : FMath::Min(X, Y) < 350.f ? 1 : 0;
+}
+
 /** Looks a moment ahead in every direction and picks the safest one, with a taste for bolts. */
-FVector AScrapBot::ChooseDirection() const
+FVector AScrapBot::ChooseDirection()
 {
 	const AScrapSwarm& Swarm = *Game->GetSwarm();
 	const FVector Me = Player->GetActorLocation() * FVector(1, 1, 0);
@@ -1840,13 +1853,40 @@ FVector AScrapBot::ChooseDirection() const
 	}
 	const float Worry = (bPlant ? 120.f : 420.f) * (1.f - 0.3f * Bold);
 
+	// Runs in a big circle round the middle with the crowd behind it, as people do, and only turns round when the way is clearly better.
+	FVector Lead = FVector::ZeroVector;
+	float Pull = 0.f;
+	if (Has(Circles) && !bPlant && !bBull)
+	{
+		int32 Crowd = 0;
+		float Ahead = 0.f;
+		const FVector Out = Me.SizeSquared() > 1.f ? Me.GetSafeNormal() : FVector(1, 0, 0), Left(-Out.Y, Out.X, 0);
+		for (const FScrapEnemy& E : Swarm.GetEnemies())
+		{
+			const FVector To = (E.Pos - Me) * FVector(1, 1, 0);
+			const float Dist = To.Size();
+			if (Swarm.IsProp(E) || Dist > 1300.f) continue;
+			++Crowd;
+			Ahead += FVector::DotProduct(To, Left) / FMath::Max(Dist, 1.f) * (1.f - Dist / 1300.f);
+		}
+		if (Crowd < 3) Spin = 0.f;
+		else
+		{
+			if (Spin == 0.f) Spin = Ahead > 0.f ? -1.f : 1.f;
+			else if (Ahead * Spin > 2.f + Crowd * 0.25f) Spin = -Spin;
+			const float Ring = Wall * 0.55f;
+			Lead = (Left * Spin + Out * FMath::Clamp((Ring - Me.Size()) / (Ring * 0.5f), -1.2f, 0.8f)).GetSafeNormal();
+			Pull = FMath::Min(1.f, Crowd / 8.f) * (bBrawl ? 1.2f : 3.f) * (Bold > 0.f ? 0.5f : 1.f);
+		}
+	}
+
 	FVector Best = FVector::ZeroVector;
 	float BestCost = MAX_flt;
 	for (int32 i = 0; i <= 16; ++i)
 	{
 		const FVector Dir = i == 16 ? FVector::ZeroVector : FRotator(0, 22.5f * i, 0).Vector();
 		float Cost = i < 16 ? 0.f : bPlant ? -14.f : 0.3f;
-		Cost -= FVector::DotProduct(Dir, Bolt) * 1.2f;
+		Cost -= FVector::DotProduct(Dir, Bolt) * 1.2f + FVector::DotProduct(Dir, Lead) * Pull;
 		for (const float T : { 0.15f, 0.4f, 0.8f })
 		{
 			const FVector At = Me + Dir * Speed * T;

@@ -1112,6 +1112,13 @@ bool FScrapBuildTest::RunTest(const FString&)
 		const FString Suit = Holder->DescribeForMe(SuitItem);
 		const TArray<FScrapStatMod> Worth = Holder->GetLinked(SuitItem.Mods, &SuitItem);
 		TestTrue("Build items name the badge: " + Suit, Suit.Contains(TEXT("the Hazards badge")));
+		for (const FScrapItemDef& I : B.Items)
+		{
+			if (!I.IsBuild()) continue;
+			const TArray<FScrapStatMod> Shown = NewRun(8)->GetLinked(I.Mods, &I);
+			for (const TArray<FScrapStatMod>* Own : { &I.ForMods, &I.FromMods })
+				for (const FScrapStatMod& M : *Own) TestTrue(I.DisplayName + TEXT(" shows what it gives now, also when that is nothing"), Shown.ContainsByPredicate([&M](const FScrapStatMod& S) { return S.Stat == M.Stat; }));
+		}
 		TestTrue("And count what you hold", Worth.Num() == SuitItem.ForMods.Num() && Worth.ContainsByPredicate([&](const FScrapStatMod& M) { return M.Stat == SuitItem.ForMods[0].Stat && M.Amount == SuitItem.ForMods[0].Amount * 2.f; }));
 	}
 	for (const FScrapItemDef& I : B.Items) if (I.IsBuild()) { ++Builds; TestTrue(I.DisplayName + TEXT(" explains itself"), UScrapRun::DescribeItem(I).Contains(TEXT("for e"))); }

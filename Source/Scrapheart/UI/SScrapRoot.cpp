@@ -412,7 +412,7 @@ namespace
 		{
 			const FScrapStatMod Any[] = { M };
 			FScrapStatMod Shown = M;
-			Shown.Amount = FMath::Abs(M.Amount) * (UScrapRun::IsGood(M.Stat, 1.f) ? 1.f : -1.f); // the picture of a stat is the same either way
+			Shown.Amount = FMath::Max(1.f, FMath::Abs(M.Amount)) * (UScrapRun::IsGood(M.Stat, 1.f) ? 1.f : -1.f); // the picture of a stat is the same either way
 			if (Done++ % 2 == 0) Lines->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 3, 0, 0)[ SAssignNew(Side, SHorizontalBox) ];
 			Side->AddSlot().AutoWidth().VAlign(VAlign_Fill).Padding(3, 0, 2, 0)
 			[
@@ -420,7 +420,7 @@ namespace
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 5, 0)[ Picture(StatPicture({ Shown }), Size + 5) ]
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(bNamed ? UScrapRun::DescribeMods({ Any[0] }) : FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(M.Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.32f, 0.25f)) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Label(bNamed ? UScrapRun::DescribeMods({ Any[0] }) : FString::Printf(TEXT("%+g%s"), FMath::RoundToFloat(M.Amount * 10.f) / 10.f, UScrapRun::StatName(M.Stat).StartsWith(TEXT("%")) ? TEXT("%") : TEXT("")), Size, M.Amount == 0.f ? ScrapStyle::Muted : UScrapRun::IsGood(M.Stat, M.Amount) ? ScrapStyle::Green : FLinearColor(1.f, 0.32f, 0.25f)) ]
 				]
 			];
 			const TSharedRef<SHorizontalBox> Causes = SNew(SHorizontalBox);
@@ -2860,6 +2860,16 @@ TSharedRef<SWidget> SScrapRoot::BuildShop()
 	}
 	if (!Notice.IsEmpty()) Told->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(Run.bHurtNext ? 20 : 0, 0, 0, 0)[ Label(Notice, 16, ScrapStyle::Orange, false) ];
 
+	// Who is waiting in the next round. The row keeps its height, so nothing moves when it is empty.
+	const TSharedRef<SHorizontalBox> Coming = SNew(SHorizontalBox);
+	for (const FScrapEnemyDef* Boss : Game->GetBossesOf(Next))
+	{
+		const bool bFirst = Coming->NumSlots() == 0;
+		Coming->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 6, 0)[ Label(!bFirst ? TEXT("and") : Boss->bMiniBoss ? TEXT("Next: mini boss") : TEXT("Next: boss"), 13, ScrapStyle::Orange, false) ];
+		Coming->AddSlot().AutoWidth().VAlign(VAlign_Center)[ Picture(TEXT("Enemy_") + Boss->Id.ToString(), 24) ];
+		Coming->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(4, 0, 6, 0)[ Label(Boss->DisplayName, 13, ScrapStyle::Cream, false) ];
+	}
+
 	return Frame(TEXT("SALVAGE SHOP"),
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)[ Picture(TEXT("Stat_Salvage"), 34) ]
@@ -2877,7 +2887,8 @@ TSharedRef<SWidget> SScrapRoot::BuildShop()
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()[ MakeButton(FString::Printf(TEXT("Reroll  %s  (%s)"), Run.GetRerollCost() > 0 ? *FString::FromInt(Run.GetRerollCost()) : Run.GetFreeRerolls() > 1 ? *FString::Printf(TEXT("free x%d"), Run.GetFreeRerolls()) : TEXT("free"), *Hint(TEXT("R"), TEXT("hold Y"))), Run.IsShelfEmpty(), [this]() { Reroll(); }, Run.Bolts >= Run.GetRerollCost(), 18, 320, TEXT("Reroll")) ]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + Hint(TEXT("  (Enter)"), TEXT("")), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round"), Controller->IsUsingPad() ? TSharedPtr<SWidget>(SNew(SViewIcon)) : nullptr) ]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)[ MakeButton((bNever ? FString(TEXT("Start the fight")) : bBossNext ? (Game->GetBoss() ? TEXT("Face ") + Game->GetBoss()->DisplayName : FString(TEXT("Face the boss"))) : FString::Printf(TEXT("Start round %d"), Next)) + Hint(TEXT("  (Enter)"), TEXT("")), true, [Game]() { if (Game.IsValid()) Game->LeaveShop(); }, true, 18, 320, TEXT("Next round"), Controller->IsUsingPad() ? TSharedPtr<SWidget>(SNew(SViewIcon)) : nullptr) ]
+				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ SNew(SBox).MaxDesiredWidth(320).HeightOverride(26)[ Fit(Coming, VAlign_Center) ] ]
 				+ SVerticalBox::Slot().AutoHeight()[ BuildShopItems() ]
 			]
 		],

@@ -530,6 +530,17 @@ const FScrapEnemyDef* AScrapGameMode::GetBoss() const
 	return B.Enemies.IsValidIndex(Type) ? &B.Enemies[Type] : nullptr;
 }
 
+TArray<const FScrapEnemyDef*> AScrapGameMode::GetBossesOf(int32 InRound) const
+{
+	const UScrapBalance& B = UScrapBalance::Get();
+	TArray<const FScrapEnemyDef*> Out;
+	if (Mode != EScrapMode::Rounds || !B.Rounds.IsValidIndex(InRound - 1)) return Out;
+	if (!B.Rounds[InRound - 1].Boss.IsNone()) if (const FScrapEnemyDef* Boss = GetBoss()) Out.Add(Boss);
+	for (const FScrapMiniBoss& M : GetLevel().MiniBosses)
+		if (const int32 Type = M.Round == InRound ? Local(M.Enemy) : INDEX_NONE; Type != INDEX_NONE) Out.Add(&B.Enemies[Type]);
+	return Out;
+}
+
 void AScrapGameMode::StartRound(int32 NewRound)
 {
 	if (NewRound < 1 || NewRound > GetRoundCount()) return;

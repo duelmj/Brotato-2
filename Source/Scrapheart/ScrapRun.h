@@ -182,7 +182,7 @@ public:
 	static FString DescribeItem(const FScrapItemDef& Item, float RegenScale = 1.f);
 	/** The same for this clanker, with how many weapons count for it right now. */
 	FString DescribeForMe(const FScrapItemDef& Item) const;
-	/** What else would change if you took this, because of items that turn one stat into another. */
+	/** What else would change if you took this, because of items that turn one stat into another. An item that would give nothing right now is listed with 0. */
 	TArray<FScrapStatMod> GetLinked(const TArray<FScrapStatMod>& Mods, const FScrapItemDef* Item = nullptr) const;
 	static FString DescribePerk(EScrapPerk Perk, float Amount);
 	static float WeaponDamage(const FScrapWeaponDef& Weapon, int32 Tier);

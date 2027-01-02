@@ -115,7 +115,11 @@ protected:
 	int32 BoxesOpened = 0;
 	void Play(float Dt);
 	bool PlayPauseMenu();
-	FVector ChooseDirection() const;
+	FVector ChooseDirection();
+	float Spin = 0.f; // which way round it leads the crowd: 1 or -1, 0 when there is none
+	/** Where on the floor it is: 2 in a corner, 1 along a wall, 0 in the open. */
+	int32 GetPlace() const;
+	float PlaceTime[3] = {};
 	void ReportRound();
 	/** Starts the next line of the queue. False when there is none left. */
 	bool NextInQueue();
@@ -126,7 +130,7 @@ protected:
 	int32 QueueAt = 0;
 	bool bQueue = false, bTrial = false;
 	/** What a very experienced player does better. Each can be tried by itself. */
-	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, AllHabits = 63 };
+	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, Circles = 64, AllHabits = 127 };
 	int32 Skill = 0;
 	bool Has(EHabit Habit) const { return (Skill & Habit) != 0; }
 	/** How it fights: 1 is aggressive, -1 defensive. The bot in the game is always 0, in between. Only the tests use the others. */

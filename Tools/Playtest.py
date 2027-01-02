@@ -18,6 +18,7 @@ FINAL = re.compile(r"BOT FINAL character=(\w+) round=(\d+) won=(\d) level=(\w+) 
 HURT = re.compile(r"BOT HURT by=(\S+) \|(.*)")
 SHOP = re.compile(r"BOT SHOP (\S+) seen=(\d+) bought=(\d+) worth=(-?[\d.]+) rate=(-?[\d.]+)")
 BOSS = re.compile(r"BOT BOSS (\w+) lasted=(\d+) angry=(\d) big=(\d)")
+PLACE = re.compile(r"BOT PLACE open:(\d+) wall:(\d+) corner:(\d+) died:(\w+)")
 BENCH = re.compile(r"BOT BENCH (\d+) (.*)")
 ROUND = re.compile(r"BOT ROUND (\d+): (\d+) s, lowest HP (-?\d+)%, took (\d+) of (\d+), killed (\d+), earned \d+, dealt (\d+)")
 
@@ -46,9 +47,10 @@ def play(lines, copies, minutes, name, port=8100):
         except subprocess.TimeoutExpired: p.kill(); print("stopped at the time limit:", os.path.basename(log))
     runs, bad, shop = [], collections.Counter(), {}
     for log, _ in jobs:
-        rounds, bench, by, hurt, bosses = [], {}, "-", {}, []
+        rounds, bench, by, hurt, bosses, place, died = [], {}, "-", {}, [], [0, 0, 0], "no"
         for line in open(log, encoding="utf-8", errors="replace"):
             if m := ROUND.search(line): rounds.append([int(x) for x in m.groups()])
+            elif m := PLACE.search(line): place = [a + int(b) for a, b in zip(place, m.groups())]; died = m[4]
             elif m := BOSS.search(line): bosses.append([m[1], int(m[2]), int(m[3]), int(m[4])])
             elif m := BENCH.search(line): bench[int(m[1])] = {k: int(v) for k, v in (x.split(":") for x in m[2].split())}
             elif m := HURT.search(line): by, hurt = m[1], {k: int(v) for k, v in (x.split(":") for x in m[2].split())}
@@ -57,8 +59,8 @@ def play(lines, copies, minutes, name, port=8100):
                 s[0] += n; s[1] += int(m[3]); s[2] += n * float(m[4]); s[3] += n * float(m[5])
             elif m := FINAL.search(line):
                 g = m.groups()
-                runs.append(dict(who=g[0], round=int(g[1]), won=int(g[2]), level=LEVELS.index(g[3]) + 1, map=g[4], view=g[5], tag=g[6], alive=int(g[7]), dealt=int(g[8]), earned=int(g[9]), kit=g[10].split(), rounds=rounds, by=by, hurt=hurt, bench=bench, bosses=bosses))
-                rounds, bench, bosses = [], {}, []
+                runs.append(dict(who=g[0], round=int(g[1]), won=int(g[2]), level=LEVELS.index(g[3]) + 1, map=g[4], view=g[5], tag=g[6], alive=int(g[7]), dealt=int(g[8]), earned=int(g[9]), kit=g[10].split(), rounds=rounds, by=by, hurt=hurt, bench=bench, bosses=bosses, place=place, died=died))
+                rounds, bench, bosses, place, died = [], {}, [], [0, 0, 0], "no"
             elif re.search(r"BOT FAIL|TIMEOUT|Fatal error|Ensure condition", line): bad[line.split("Display:")[-1].strip()[:140]] += 1
     print(f"{len(runs)} of {len(lines)} runs finished")
     for what, times in bad.most_common(8): print(f"  PROBLEM x{times}: {what}")
@@ -86,6 +88,10 @@ def show(runs):
             pace = [[x for x in played if a <= x[0] < a + 5] for a in (5, 10, 15)]
             print(f"{s:<12}{100 * sum(r['won'] for r in mine) / len(mine):5.0f}%   " + "  ".join(f"{sum(x[5] for x in p) / max(1, sum(x[1] for x in p)):5.1f}" for p in pace)
                 + f"   {100 * sum(x[3] / max(1, x[4]) for x in played) / max(1, len(played)):5.0f}%")
+    spent = [sum(r["place"][k] for r in runs if "place" in r) for k in range(3)]
+    if sum(spent):
+        fell = collections.Counter(r["died"] for r in runs if not r["won"] and "died" in r)
+        print("\ntime in the open / along a wall / in a corner: " + " / ".join(f"{100 * s / sum(spent):.0f}%" for s in spent) + "   losses there: " + " / ".join(str(fell[k]) for k in ("open", "wall", "corner")))
     print("\nseconds until scrapped, middle of those that fell")
     for l in levels:
         for big, label in ((0, "mini bosses"), (1, "final boss")):

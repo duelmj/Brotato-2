@@ -128,6 +128,8 @@ public:
 	bool IsBreakRound() const { return !IsEndless() && GetWave().bBreak; }
 	/** The final boss of the chosen difficulty. */
 	const struct FScrapEnemyDef* GetBoss() const;
+	/** The bosses and mini bosses of a round, in the order they come. */
+	TArray<const struct FScrapEnemyDef*> GetBossesOf(int32 InRound) const;
 	/** A boss round is also won by outlasting the clock. */
 	bool WasBossKilled() const { return bBossKilled; }
 	bool IsNewBest() const { return bNewBest; }
