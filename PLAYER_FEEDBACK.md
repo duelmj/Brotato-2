@@ -19,6 +19,7 @@ Context: the owner is playing it now, more notes to come. To be changed in the n
 | 2 | Holding Y to reroll the shop should take 0.1 seconds. At a level up, one press of Y should reroll, without holding. Recycling stays as it is. |  | Reroll 0.1, recycling 0.3, level up one press. | Written, not built |
 | 3 | The bar that fills while you hold a button should have the shape of the button: Recycle has round corners, but the bar is a rectangle. | The same bar was used for reroll, recycle and sell. | It has the round corners of the button, for all three. | Written, not built |
 | 4 | Selling a weapon should take 0.3 seconds of holding after all. | Replaces the wish to keep 0.5 (see 3 under 0.2.1). | 0.3. | Written, not built |
+| 5 | Holding is only for the controller. With the mouse one click should be enough, without holding. | Reroll and recycle already worked with one click. Selling had to be held. | One click sells too. | Written, not built |
 
 ## Version 0.2.1 (first called 0.21, commit e8b1fa8, played 2027-01-01)
 

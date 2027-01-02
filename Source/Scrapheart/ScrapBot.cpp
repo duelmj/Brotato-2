@@ -1239,24 +1239,26 @@ void AScrapBot::TickTourShop()
 			--Step;
 			break;
 		}
-		if (HeldSince == 0.0)
+		if (HeldSince == 0.0) // the controller is still on the Sell button
 		{
-			Check(Click(TEXT("Sell 2")) && Run->Weapons.Num() == 2, TEXT("one click does not sell a weapon"));
-			HeldSince = 1.0;
-			--Step;
-			break;
-		}
-		if (HeldSince == 1.0)
-		{
-			Click(TEXT("Sell 2"), true, false);
+			Hold(EKeys::Gamepad_FaceButton_Bottom, true);
 			HeldSince = FPlatformTime::Seconds();
 			--Step;
 			break;
 		}
-		if (FPlatformTime::Seconds() - HeldSince < 1.3) { --Step; break; }
+		if (HeldSince > 1.0)
+		{
+			if (FPlatformTime::Seconds() - HeldSince < 0.8) { --Step; break; }
+			Hold(EKeys::Gamepad_FaceButton_Bottom, false);
+			Check(Run->Weapons.Num() == 1, TEXT("a weapon can be sold by holding A"));
+			Run->Weapons.Add(FScrapOwnedWeapon(Run->Weapons[0])); // another one for the mouse
+			PC->SetUsingPad(false);
+			HeldSince = 1.0;
+			--Step;
+			break;
+		}
 		HeldSince = 0.0;
-		Click(TEXT("Sell 1"), false, true);
-		Check(Run->Weapons.Num() == 1, TEXT("a weapon can be sold by holding the button"));
+		Check(Click(TEXT("Sell 2")) && Run->Weapons.Num() == 1, TEXT("one click with the mouse sells a weapon"));
 		break;
 	case 6:
 	{

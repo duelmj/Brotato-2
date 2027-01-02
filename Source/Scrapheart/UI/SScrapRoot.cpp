@@ -1235,13 +1235,10 @@ TSharedRef<SWidget> SScrapRoot::MakeButton(const FString& Text, bool bPrimary, T
 		.VAlign(VAlign_Center)
 		.ContentPadding(FMargin(FontSize * 0.6f, FontSize * 0.45f))
 		.OnHovered_Lambda([PC = Controller]() { AScrapAudio::Play(PC.Get(), "Hover"); })
-		.OnPressed_Lambda([Me, Known]() { if (IsSell(Known)) Me->HoldSell(Known, EKeys::LeftMouseButton); })
-		.OnReleased_Lambda([Me, Known]() { if (Me->HoldName == Known && Me->HoldKey == EKeys::LeftMouseButton) Me->HoldName.Reset(); })
 		.OnClicked_Lambda([Me, Press, Known]()
 		{
 			Me->Selected = Known;
-			if (IsSell(Known)) Me->ShowNotice(TEXT("Hold the button to sell.")); // let go too soon
-			else Press();
+			Press(); // only a controller has to hold a button
 			return FReply::Handled();
 		})
 		[ Fit(Inside, VAlign_Center) ]
@@ -2274,7 +2271,6 @@ void SScrapRoot::TickHold()
 {
 	if (HoldName.IsEmpty()) return;
 	if (!Buttons.Contains(HoldName)) { HoldName.Reset(); return; } // another screen opened
-	if (HoldKey == EKeys::LeftMouseButton && !FSlateApplication::Get().GetPressedMouseButtons().Contains(HoldKey)) { HoldName.Reset(); return; } // the button was drawn again under the mouse
 	if (FPlatformTime::Seconds() - HoldFrom < HoldTime(HoldName)) return;
 	const FString Done = HoldName;
 	HoldName.Reset(); // the next one needs a new press
