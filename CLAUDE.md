@@ -42,7 +42,14 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Next steps
 
-- Balancing, once the owner gives their full feedback and play logs of 0.2.2: read the logs, run bot games on every level, change what is needed, and then run `Tools/Goals.py` with the new games for the marks in the stats panel.
+- **The night of 2027-01-01 to 01-02: balance, then publish 1.0. Everything has to be finished by 6:00 in the morning on 01-02.** Start when the owner says they are done playing. In this order:
+  1. Write down and make the owner's last notes (`PLAYER_FEEDBACK.md`), and read their play logs of 0.2.2.
+  2. Extremely extensive bot games and gameplay checks: every clanker, level and map, overhead first.
+  3. **Give the bots variety.** They must not always make the best choice: some games shop by a fixed plan, some with a random taste, some take the second or third best, and weapons and items that are hardly ever bought have to be tried on purpose. Record which kind of shopper played each game, and compare like with like, so that weak choices can be told from choices that are only never made. Level targets are still measured with the expert alone.
+  4. Balance with the same goals as in "Design decisions" and as for 0.2: variety and fun, in line with what was done then, not everything equal. Confirm with new seeds.
+  5. `Tools/Goals.py`, `Tools/Guide.py`, all checks, and these notes kept up to date along the way.
+  6. Version 1.0: a setup file (Inno Setup) that puts an icon on the desktop and in the Start menu, needs nothing else installed (Visual C++ files included), and a message in the game with a download button when a newer version is out. Publish it as a release on GitHub, with a plain download link and the steps for the Windows warning in `README.md`. Keep enough time and budget for this step: stop balancing by about 4:00.
+  7. Old copies 0.1, 0.2 and 0.2.1: zip them, put them on GitHub as draft releases (only the owner sees them), check that each upload is complete, and only then delete them from the PC. They are in `Dist/Windows-0.1`, `Dist/Windows-replaced` (0.2.1) and `Dist/Old/Windows-0.2` of the worktree `vigilant-ellis-114169`.
 - The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
 
 Set aside by the owner for later:
