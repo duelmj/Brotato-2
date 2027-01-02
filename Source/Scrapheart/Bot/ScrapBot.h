@@ -120,6 +120,12 @@ protected:
 	static float Care, Saver; // how much more it likes safety and income
 	/** A plan it sticks to for the whole run, to find out which plans suit which clanker. */
 	static FName Style;
+	/** How it picks from what the shop offers. Everything but Best is for finding out what is possible: a taste of its own for everything
+		(Wild), the second or third best card (Second), or a few things it buys whenever it sees them, whatever they are (Curious). */
+	enum class EShopper { Best, Wild, Second, Curious };
+	static EShopper Shopper;
+	/** How far it stays from things: 1 is as far as it can, -1 right up close, 0 as it likes. */
+	float Space = 0.f;
 	static FName OnlySpecial; // a test run gets this special after round 10, or "no" for none
 
 	// ---- Fighting (ScrapBotFight.cpp)

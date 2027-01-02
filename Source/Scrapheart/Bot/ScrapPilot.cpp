@@ -17,6 +17,8 @@ void AScrapPilot::Begin(int32 Level)
 	Nerve = 0.f;
 	Care = Saver = 1.f;
 	Style = NAME_None;
+	Shopper = EShopper::Best;
+	Space = 0.f;
 	LastPhase = EScrapPhase::MainMenu;
 	LowestHP = 1.f;
 	Quiet = 0.f;

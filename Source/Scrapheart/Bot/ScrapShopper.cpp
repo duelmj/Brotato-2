@@ -75,6 +75,12 @@ namespace
 		return 0.85f + 0.3f * (HashCombine(GetTypeHash(Id.ToString()), GetTypeHash(Run.Rng.GetInitialSeed())) % 1000) / 1000.f;
 	}
 
+	/** A number from 0 to 1 that is always the same for this run and this thing. */
+	float Dice(const UScrapRun& Run, const FString& What)
+	{
+		return HashCombine(GetTypeHash(What), GetTypeHash(Run.Rng.GetInitialSeed() + 77)) % 1000 / 1000.f;
+	}
+
 	constexpr float LateRound = 16.f;
 
 	/** Rough damage a second of everything you hold and own, counting how many things each hits. Plus and Perk ask what more of something would do. */
@@ -159,6 +165,7 @@ namespace
 float AScrapBot::Care = 1.f;
 float AScrapBot::Saver = 1.f;
 FName AScrapBot::Style;
+AScrapBot::EShopper AScrapBot::Shopper = AScrapBot::EShopper::Best;
 FName AScrapBot::OnlySpecial;
 
 namespace
@@ -440,6 +447,7 @@ bool AScrapBot::SpendWisely(UScrapRun& Run, int32 Actions, FString* Told)
 		int32 Best = INDEX_NONE, SwapOut = INDEX_NONE, Dream = INDEX_NONE;
 		float BestRate = 0.f, DreamRate = 0.f;
 		TArray<TPair<FName, TPair<float, float>>> Rated;
+		TArray<TTuple<float, int32, int32>> Payable; // rate, offer, weapon to trade in
 		for (int32 i = 0; i < Run.Offers.Num(); ++i)
 		{
 			const FScrapOffer& O = Run.Offers[i];
@@ -477,9 +485,17 @@ bool AScrapBot::SpendWisely(UScrapRun& Run, int32 Actions, FString* Told)
 				Worth = 26.f;
 			else if (const FScrapItemDef* I = B.FindItem(O.Id))
 				Worth = WorthOfItem(Run, *I, RoundsLeft);
+			if (Shopper == EShopper::Wild)
+			{
+				const float Mood = Dice(Run, O.Id.ToString());
+				Worth = Worth * (0.25f + 1.75f * Mood) + 12.f * (Mood - 0.5f);
+			}
+			else if (Shopper == EShopper::Curious && Dice(Run, O.Id.ToString()) < 0.08f)
+				Worth = FMath::Max(0.f, Worth) + 35.f;
 			const float Rate = Worth / FMath::Max(1.f, Price) * Dear;
 			if (bNew) Rated.Emplace(O.Kind == EScrapOfferKind::Item && O.bLocked ? NAME_None : O.Id, TPair<float, float>(Worth, Rate));
 			const bool bCanPay = O.Price <= Run.Bolts + (Swap != INDEX_NONE ? Run.GetSellValue(Swap) : 0);
+			if (bCanPay) Payable.Emplace(Rate, i, Swap);
 			if (bCanPay && Rate > BestRate)
 			{
 				BestRate = Rate;
@@ -505,7 +521,21 @@ bool AScrapBot::SpendWisely(UScrapRun& Run, int32 Actions, FString* Told)
 		// Fussy while there is money to look for something better, less so with the last bolts.
 		const int32 Reroll = Run.GetRerollCost();
 		const bool bCanReroll = Reroll == 0 || (Run.Bolts >= Reroll + 14.f * Dear && Reroll < 9.f * Dear);
-		if (Best != INDEX_NONE && BestRate > (bCanReroll ? 0.42f : 0.2f))
+		const float Enough = bCanReroll ? 0.42f : 0.2f;
+		if (Shopper == EShopper::Second && BestRate > Enough)
+		{
+			Payable.Sort([](const auto& A, const auto& Z) { return A.template Get<0>() > Z.template Get<0>(); });
+			const int32 Want = Dice(Run, FString::Printf(TEXT("%d %d"), Run.ShopRound, Turn)) < 0.6f ? 1 : 2;
+			for (int32 i = FMath::Min(Want, Payable.Num() - 1); i > 0; --i)
+				if (Payable[i].Get<0>() > Enough)
+				{
+					BestRate = Payable[i].Get<0>();
+					Best = Payable[i].Get<1>();
+					SwapOut = Payable[i].Get<2>();
+					break;
+				}
+		}
+		if (Best != INDEX_NONE && BestRate > Enough)
 		{
 			const FName Id = Run.Offers[Best].Id;
 			const FScrapWeaponDef* Gun = B.FindWeapon(Id);

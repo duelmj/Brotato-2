@@ -417,12 +417,26 @@ bool AScrapBot::NextInQueue()
 		bTrial = Part[5] == TEXT("trial");
 		// expert has every good habit; s5 and so on try them one by one.
 		Care = 1.f;
-		// A plan can follow, such as expert:tank.
+		// A plan can follow, and how it shops and fights, such as expert:tank+wild+far.
 		Style = OnlySpecial = NAME_None;
-		if (FString Mode, Plan; Part[5].Split(TEXT(":"), &Mode, &Plan))
+		Shopper = EShopper::Best;
+		Space = 0.f;
+		if (FString Mode, Rest; Part[5].Split(TEXT(":"), &Mode, &Rest))
 		{
 			Part[5] = Mode;
-			Style = FName(*Plan);
+			TArray<FString> Words;
+			Rest.ParseIntoArray(Words, TEXT("+"));
+			for (const FString& Word : Words)
+				if (Word == TEXT("wild"))
+					Shopper = EShopper::Wild;
+				else if (Word == TEXT("second"))
+					Shopper = EShopper::Second;
+				else if (Word == TEXT("curious"))
+					Shopper = EShopper::Curious;
+				else if (Word == TEXT("far") || Word == TEXT("close"))
+					Space = Word == TEXT("far") ? 1.f : -1.f;
+				else
+					Style = FName(*Word);
 		}
 		// aggressive and defensive are the expert too, and only fight differently.
 		Nerve = Part[5] == TEXT("aggressive") ? 1.f : Part[5] == TEXT("defensive") ? -1.f : 0.f;

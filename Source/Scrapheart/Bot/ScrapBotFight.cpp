@@ -49,15 +49,15 @@ FVector AScrapBot::ChooseDirection()
 	// Whoever explodes when hurt walks right into the crowd, and backs off to heal when it gets low.
 	// An aggressive one calms down when it gets low, as a person would.
 	const float Bold = Nerve > 0.f && Run->HP < Run->GetMaxHP() * 0.35f ? 0.f : Nerve;
-	const float Fear = FMath::Pow(1.7f, -Bold);
+	const float Fear = FMath::Pow(1.7f, -Bold) * FMath::Pow(1.3f, Space);
 	const bool bBull = Run->GetHurtBlast() > 0.f && Run->HP > Run->GetMaxHP() * (0.5f - 0.2f * Bold);
-	const bool bHunt = Bold > 0.f && !bBrawl && !Run->Weapons.IsEmpty(); // goes after things with ranged weapons as well
+	const bool bHunt = (Bold > 0.f || Space < 0.f) && !bBrawl && !Run->Weapons.IsEmpty(); // goes after things with ranged weapons as well
 	if (bHunt)
 	{
 		Reach = 0.f;
 		for (const FScrapOwnedWeapon& W : Run->Weapons)
 			if (const FScrapWeaponDef* D = UScrapBalance::Get().FindWeapon(W.Id)) Reach += D->Range;
-		Reach *= 0.5f / Run->Weapons.Num();
+		Reach *= (Space < 0.f ? 0.25f : 0.5f) / Run->Weapons.Num();
 	}
 	const FScrapEnemy* Prey = bBrawl || bBull || bHunt ? Swarm.FindNearest(Me, 4000.f) : nullptr;
 	const float Speed = Run->GetMoveSpeed(), Body = Player->GetRadius();
@@ -97,7 +97,7 @@ FVector AScrapBot::ChooseDirection()
 				Longest = FMath::Max(Longest, D->Range * (D->IsMelee() ? 0.9f : Run->GetRangeMultiplier()));
 		bPlant = Swarm.FindNearest(Me, Longest) != nullptr;
 	}
-	const float Worry = (bPlant ? 120.f : 420.f) * (1.f - 0.3f * Bold);
+	const float Worry = (bPlant ? 120.f : 420.f) * (1.f - 0.3f * Bold + 0.5f * FMath::Max(0.f, Space));
 
 	// Runs in a big circle round the middle with the crowd behind it, as people do, and only turns round when the way is clearly better.
 	FVector Lead = FVector::ZeroVector;
