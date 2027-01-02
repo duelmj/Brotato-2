@@ -63,6 +63,21 @@ void SScrapRoot::OpenPage(EScrapPage NewPage)
 	Rebuild();
 }
 
+void SScrapRoot::ClosePage()
+{
+	bGoingBack = true;
+	switch (Page)
+	{
+	case EScrapPage::Give: OpenPage(EScrapPage::Cheats); break;
+	case EScrapPage::Keys: OpenPage(EScrapPage::Settings); break;
+	case EScrapPage::Characters: OpenPage(EScrapPage::Maps); break;
+	default: OpenPage(EScrapPage::None); break;
+	}
+	bGoingBack = false;
+}
+
+bool SScrapRoot::AreStatsWhole() const { return StatList && StatList->GetScrollOffsetOfEnd() < 1.f; }
+
 void SScrapRoot::Rebuild()
 {
 	AScrapGameMode* Game = GetGame();

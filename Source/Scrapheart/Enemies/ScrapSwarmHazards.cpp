@@ -1,16 +1,17 @@
-// What the other maps throw at you: burning and toxic ground, traps in the floor, and the tricks of their evil clankers.
-#include "ScrapAudio.h"
-#include "Components/InstancedStaticMeshComponent.h"
+// What the floor and the sky of each map do, the special tricks of its enemies, and its weather.
+#include "ScrapSwarm.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/App.h"
 #include "ScrapArena.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "Scrapheart.h"
 #include "ScrapModels.h"
 #include "ScrapPlayer.h"
 #include "ScrapRun.h"
-#include "ScrapSwarm.h"
+#include "ScrapSwarmShared.h"
 
 EScrapPool AScrapSwarm::MapPool() const
 {
@@ -143,6 +144,25 @@ void AScrapSwarm::TickTraps(float Dt)
 		AddHitEffects(Enemies[Index], Power * 0.4f, 0.f, Power);
 		HurtEnemy(Index, Power, false, FVector::ZeroVector, FLinearColor(1.f, 0.5f, 0.1f), true);
 		if (Game->GetPhase() != EScrapPhase::Combat) return;
+	}
+}
+
+void AScrapSwarm::DropScrap(float Damage, int32 Count, float Spread)
+{
+	const EScrapPool Pool = MapPool();
+	const float Limit = Game->GetArenaHalf() - 100.f;
+	const FVector Lead = Player->GetActorLocation() + Player->GetVelocity() * 0.5f;
+	const float Turn = FMath::FRandRange(0.f, 360.f);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		// One where you are heading, the rest around it with room to run between.
+		FVector At = i == 0 ? Lead : Lead + FRotator(0, Turn + 120.f * i, 0).Vector() * FMath::FRandRange(420.f, 700.f + 260.f * i * (Spread - 1.f));
+		At = FVector(FMath::Clamp(At.X, -Limit, Limit), FMath::Clamp(At.Y, -Limit, Limit), 0);
+		const FVector Sky = At + FVector(250, 0, 2600);
+		FScrapBlast* Junk = AddBlast(At, 180.f, Damage, 1.5f + 0.12f * i, true, &Sky);
+		if (!Junk) return;
+		Junk->Pool = Pool;
+		Junk->Source = Pool == EScrapPool::Fire ? ScrapHazard::Lava : Pool == EScrapPool::Toxic ? ScrapHazard::Fallout : ScrapHazard::Scrapfall;
 	}
 }
 
@@ -299,19 +319,6 @@ void AScrapSwarm::SetTheme(const FString& Prefix)
 	for (int32 i = 0; i < static_cast<int32>(EScrapModel::Count) * 2; ++i)
 		if (Instances.IsValidIndex(First + i) && Instances[First + i])
 			Instances[First + i]->SetStaticMesh(ScrapModels::LoadFor(Theme, ScrapModels::Name(static_cast<EScrapModel>(i / 2))));
-}
-
-/** One licking flame that always stands upright. Pos is its foot. */
-void AScrapSwarm::DrawFlame(const FVector& Pos, float Wide, float Tall, float Strength, float Seed, bool bToxic)
-{
-	const FVector ToCamera = CameraPos - Pos;
-	Strength *= FMath::Clamp((ToCamera.Size() - 90.f) / 420.f, 0.12f, 1.f);
-	if (Strength < 0.02f) return;
-	const FMatrix Turn = FRotationMatrix::MakeFromZY(ToCamera, FVector(0, 0, -1));
-	FBatch& Batch = Batches[(static_cast<int32>(EScrapShape::Count) + static_cast<int32>(EScrapModel::Count)) * 2];
-	Batch.Transforms.Add(FTransform(Turn.ToQuat(), Pos - Turn.GetUnitAxis(EAxis::Y) * Tall * 0.44f, FVector(Wide / 100.f, Tall / 100.f, 1.f)));
-	const FLinearColor C = bToxic ? FLinearColor(0.35f, 1.f, 0.08f) : FLinearColor(1.f, 0.30f, 0.045f);
-	Batch.Data.Append({ C.R, C.G, C.B, Strength, static_cast<float>(EScrapSprite::Flame), Seed * 7.31f + static_cast<float>(FMath::Fmod(GetWorld()->GetTimeSeconds(), 600.0)) });
 }
 
 void AScrapSwarm::DrawHazards()
@@ -524,4 +531,14 @@ void AScrapSwarm::DrawWeather()
 	// Low mist drifting over the floor.
 	for (int32 i = 0; i < 12; ++i)
 		DrawSmoke(Speck(i + 500, FVector(4200, 4200, 60), FVector(45, 28, 0)) + FVector(0, 0, 30), 760, bFire ? FLinearColor(0.16f, 0.045f, 0.015f) : FLinearColor(0.20f, 0.27f, 0.09f), Player->IsFirstPerson() ? 0.10f : 0.075f, 0.f);
+}
+
+FName ScrapHazard::Id(int32 Source)
+{
+	return Source == FireVent ? "FireVent" : Source == Lava ? "Lava" : Source == Geyser ? "Geyser" : Source == Fallout ? "Fallout" : "Scrapfall";
+}
+
+FString ScrapHazard::Name(FName Id)
+{
+	return Id == "Scrapfall" ? TEXT("Falling scrap") : Id == "FireVent" ? TEXT("A fire vent") : Id == "Lava" ? TEXT("Falling lava") : Id == "Geyser" ? TEXT("A toxic geyser") : Id == "Fallout" ? TEXT("Falling fuel rods") : TEXT("-");
 }

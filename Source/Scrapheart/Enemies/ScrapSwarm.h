@@ -332,7 +332,6 @@ public:
 	float BiteWindup(const FScrapEnemy& E) const;
 	/** Rolling, ramming and leaping machines, and the big bosses, hurt on touch. */
 	bool HurtsOnTouch(const FScrapEnemy& E) const;
-	/** Hurts one enemy back once it is safe to do so. */
 
 	/** The round is over: brings in every box and kit, and this share of the bolts nobody picked up. Out come the bolts found and the ones that were left. */
 	void Harvest(float Part, int32& OutGot, int32& OutLeft);
@@ -395,6 +394,26 @@ private:
 	static constexpr float StrikeSeconds = 0.16f;
 	static constexpr float LungeSeconds = 0.1f;
 	float LungeLength(const FScrapEnemy& E) const { return 48.f + 0.35f * RadiusOf(E); }
+	/** Straight at the player, until they touch. */
+	FVector ChaseSpeed(const FScrapEnemy& E, const FVector& Dir, float Dist) const;
+	/** Holds a distance: closes in when far, backs off when near, circles in between. */
+	FVector KeepAway(const FScrapEnemy& E, float Range, const FVector& Dir, float Dist) const;
+	/** Runs the wind-up. True on the moment of attack. */
+	bool Windup(FScrapEnemy& E, const FScrapEnemyDef& D, float Seconds);
+
+	// One for each kind of brain. Dir points at the player, Dist is how far that is.
+	void ThinkShooter(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkFlyer(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkCharger(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkBomber(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkHealer(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkLobber(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkRunner(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkCloaker(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkOiler(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkSniper(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkSpawner(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
+	void ThinkRoller(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkMiniBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	void ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste);
@@ -406,9 +425,9 @@ private:
 	void BossShots(const FScrapEnemy& E, int32 Count, float FirstYaw, float Step, float Speed, float DamageScale);
 	void BossHelpers(const FScrapEnemy& E, std::initializer_list<const TCHAR*> Names);
 	void ShootAtPlayer(const FScrapEnemy& E, float Speed, float Spread, float Yaw = 0.f, float DamageScale = 1.f);
-	/** What it does besides its brain. True when the trick has taken over its movement. */
 	/** The enemies of the first rounds play fair, since nobody has gear yet. */
 	static constexpr float TricksFrom = 3.f;
+	/** What it does besides its brain. True when the trick has taken over its movement. */
 	bool DoTrick(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist);
 	/** The burning or toxic ground of this map, or None. */
 	EScrapPool MapPool() const;
@@ -432,6 +451,14 @@ private:
 	void TickHazards(float Dt);
 	void TickDrops(float Dt);
 	void TickGadgets(float Dt);
+	void PlanTurrets();
+	void TickTurrets(float Dt);
+	void TickMines(float Dt);
+	void TickAirstrikes(float Dt);
+	void TickFootprints();
+	void CountCrowd();
+	void TickGlow(float Dt);
+	void TickBlades(float Dt);
 	void TickChickens(float Dt);
 	void DrawGadgets();
 	void DrawChickens();
@@ -452,10 +479,46 @@ private:
 	void Chain(const FScrapShot& Shot, uint32 FirstUid);
 	void HurtEnemy(int32 Index, float Damage, bool bCrit, const FVector& Push, const FLinearColor& Color, bool bQuiet = false);
 	void KillEnemy(int32 Index, bool bReward);
+	void ShowKill(const FScrapEnemy& E, const FScrapEnemyDef& D);
+	void PayForKill(const FScrapEnemy& E, const FScrapEnemyDef& D);
+	/** Some break into two small ones first. */
+	void SplitInHalves(const FScrapEnemy& E);
 
 	// Drawing
 	void DrawEverything();
+	void DrawSpecial();
+	void DrawShot(const FScrapShot& S);
+	void DrawThreats();
+	void DrawFlashes();
+	void DrawDrops();
+	void DrawLeftovers();
+	void DrawMarkers();
+
+	/** Draws the moving parts of one machine in one set of colours. */
+	struct FRig
+	{
+		AScrapSwarm& Swarm;
+		const FTransform& Base;
+		FScrapPaint Paint;
+
+		void Part(EScrapModel Model, const FVector& At = FVector::ZeroVector, const FRotator& Rot = FRotator::ZeroRotator, const FVector& Scale = FVector::OneVector) const
+		{
+			Swarm.DrawModel(Model, FTransform(Rot, At, Scale) * Base, Paint);
+		}
+	};
+	/** How a machine holds itself this frame. */
+	struct FPose
+	{
+		const FTransform& Base;
+		float Pace = 0.f; // where it is in its step
+		float Moving = 0.f; // 1 while it walks
+		float Bob = 0.f;
+		float Rear = 0.f; // leaning back before a bite, up to 1
+		float Grow = 1.f;
+	};
 	void DrawEnemy(const FScrapEnemy& E);
+	void DrawMachine(const FScrapEnemy& E, const FScrapEnemyDef& D, FRig& P, const FPose& Pose);
+	void DrawEnemyLights(const FScrapEnemy& E, const FScrapEnemyDef& D, float Rear);
 	void DrawBoss(const FScrapEnemy& E, const FTransform& Base);
 	void DrawCompactor(const FScrapEnemy& E, const FTransform& Base);
 	void FlushBatches();

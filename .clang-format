@@ -1,0 +1,45 @@
+# The layout of all C++ here. Run Tools\Format.ps1 after changing code.
+# Menus (Source/Scrapheart/UI) are left out, as Slate's nested brackets come out unreadable.
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++20
+UseTab: Always
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 150
+AccessModifierOffset: -4
+NamespaceIndentation: All
+IndentCaseLabels: false
+BreakBeforeBraces: Allman
+PointerAlignment: Left
+ReferenceAlignment: Left
+AlignAfterOpenBracket: DontAlign
+AlignOperands: DontAlign
+AlignEscapedNewlines: Left
+AlignTrailingComments:
+  Kind: Never
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+AllowAllParametersOfDeclarationOnNextLine: true
+AllowAllArgumentsOnNextLine: true
+BinPackArguments: true
+BinPackParameters: true
+BreakBeforeTernaryOperators: true
+BreakConstructorInitializers: BeforeColon
+BreakStringLiterals: false
+Cpp11BracedListStyle: false
+FixNamespaceComments: false
+IndentPPDirectives: None
+LambdaBodyIndentation: OuterScope
+MaxEmptyLinesToKeep: 1
+PenaltyReturnTypeOnItsOwnLine: 1000
+ReflowComments: false
+SortIncludes: Never
+SpaceAfterTemplateKeyword: true
+SpaceBeforeRangeBasedForLoopColon: true
+StatementMacros: [GENERATED_BODY, UPROPERTY, UFUNCTION, IMPLEMENT_SIMPLE_AUTOMATION_TEST]

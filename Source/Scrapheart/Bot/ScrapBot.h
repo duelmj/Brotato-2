@@ -51,84 +51,66 @@ public:
 	static void ReportShops();
 
 protected:
-	/** Whether now is the moment for a charged special. */
-	bool WantsSpecial(float Dt);
-	int32 WantsWhichSpecial() const;
-	/** Whether what was in the mystery box is worth more to it than the bolts. */
-	bool WantsLoot() const;
-	/** Just before a shockwave arrives. */
-	bool ShouldJump() const;
-
+	// ---- Hands: real keys and real clicks (ScrapBot.cpp)
 	void Hold(const FKey& Key, bool bDown);
 	void Tap(const FKey& Key);
-	/** Clicks a button by its label. False when it is not on screen. */
-	/** Without bUp, the mouse button stays down. */
-	bool Click(const FString& Label, bool bDown = true, bool bUp = true);
-	void MoveMouse(float X);
-	void Shot(const FString& Name);
-	void Check(bool bOk, const FString& What);
 	void ReleaseAll();
-	void TabClick(const FString& Tab);
-	void Finish(const FString& Why);
+	void MoveMouse(float X);
+	/** Clicks a button by its label. False when it is not on screen. Without bUp, the mouse button stays down. */
+	bool Click(const FString& Label, bool bDown = true, bool bUp = true);
+	TSet<FKey> Held;
 
-	void TickMenus();
-	void TickWatch(EScrapPhase Phase);
-	/** Opens every card and the longest screens, and measures whether all text fits. */
-	void TickScreens();
-	/** Notes anything in a menu that moves while nobody touches it. */
-	void LookForShaking();
-	TMap<const SWidget*, TPair<FString, FSlateRect>> Spots;
-	void LookForFlash();
-	TMap<const SWidget*, TPair<FString, FSlateRect>> FlashSpots;
-	int32 FlashBuilds = -1, FlashLooks = 0, SellPart = 0, GunPart = 0, SearchPart = 0, LootTip = 0;
-	bool bFlashDue = false, bPadAtBox = false;
-	FString FlashTip;
-	FVector2D FlashTipAt = FVector2D::ZeroVector;
-	TMap<FString, int32> Moves; // how many frames in a row each thing on this screen has moved
-	TSet<FString> Shakes;
-	int32 HomeFrames = 0;
-	bool bScreens = false;
-	/** Every enemy that bites, one at a time: it must warn, hit whoever stands still and miss whoever steps aside. */
-	void TickBites();
-	bool bBites = false;
-	int32 BiteCase = -1, BiteHit = 0, BiteDodged = 0;
-	float BiteTime = 0.f, BiteReady = 0.f, BiteFrom = 0.f;
-	TArray<int32> Biters;
-	/** See ScrapBotRules.cpp. */
-	void TickRules();
-	bool bRules = false;
-	int32 RuleCase = 0, RuleRings = 0;
-	float RuleTime = 0.f, RuleNumber = 0.f;
-	TArray<float> RuleTimes;
-	int32 ScreenWait = 0, ScreenAt = 0, LevelUpAt = 0;
-	TSet<FString> Misfits;
-	bool bWatch = false;
-	int32 WatchStep = 0;
-	FVector WatchFrom = FVector::ZeroVector;
-	int32 SpeedBefore = 0;
-	int32 GameSpeed = 1; // plays at 2x or 4x, the way a player can
-	void TickTourShop();
-	void TickPlainShop();
-	void TickLevelUp();
-	void TickLoot();
-	void TickSpecialPick();
-	int32 BoxesOpened = 0;
-	void Play(float Dt);
-	bool PlayPauseMenu();
-	FVector ChooseDirection();
-	float Spin = 0.f; // which way round it leads the crowd: 1 or -1, 0 when there is none
-	/** Where on the floor it is: 2 in a corner, 1 along a wall, 0 in the open. */
-	int32 GetPlace() const;
-	float PlaceTime[3] = {};
+	// ---- Reports (ScrapBot.cpp)
+	/** Writes BOT PASS or BOT FAIL to the log. Tools/Test.ps1 looks for these. */
+	void Check(bool bOk, const FString& What);
 	void ReportRound();
+	void Finish(const FString& Why);
+	int32 Failures = 0;
+	bool bDone = false;
+
+	// ---- The run it is playing (ScrapBot.cpp)
+	/** The last screen: looks at it, then goes on with whatever this test needs next. */
+	void TickEnd(EScrapPhase Phase);
 	/** Starts the next line of the queue. False when there is none left. */
 	bool NextInQueue();
-
 	/** Lines of "tag character level view round full|trial gifts". A trial has no shops or level ups, so it shows what the gifts do. */
-	int32 MapsSeen = 0, StartMap = -1;
 	TArray<FString> Queue;
+	FString QueueTag;
 	int32 QueueAt = 0;
 	bool bQueue = false, bTrial = false;
+	int32 RunsLeft = 1;
+	FName Character;
+	FString View;
+	FString Slot;
+	int32 FirstRound = 1;
+	int32 MapsSeen = 0, StartMap = -1;
+	int32 GameSpeed = 1; // plays at 2x or 4x, the way a player can
+	float Survived = 0.f;
+	AScrapGameMode* Game = nullptr;
+	AScrapController* PC = nullptr;
+	AScrapPlayer* Player = nullptr;
+	UScrapRun* Run = nullptr;
+	EScrapPhase LastPhase = EScrapPhase::MainMenu;
+	float PhaseTime = 0.f, StepTime = 0.f, RealTime = 0.f;
+	int32 Step = 0;
+
+	// ---- What kind of test this is. Each is a word on the command line, see above.
+	bool bTour = false;
+	bool bDie = false;
+	bool bEndless = false; // win, then carry on
+	bool bNever = false; // the never ending mode
+	bool bSurvive = false; // unarmed, to test outlasting the boss
+	bool bWatch = false;
+	bool bScreens = false;
+	bool bBites = false;
+	bool bRules = false;
+	bool bPictures = false; // screenshots outside the tour
+	/** Seconds of sound to record, and seconds of play before stopping early. 0 = off. */
+	float RecordFor = 0.f, StopAfter = 0.f;
+	float Played = 0.f;
+	bool bRecording = false;
+
+	// ---- How well it plays
 	/** What a very experienced player does better. Each can be tried by itself. */
 	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, Circles = 64, AllHabits = 127 };
 	int32 Skill = 0;
@@ -139,91 +121,105 @@ protected:
 	/** A plan it sticks to for the whole run, to find out which plans suit which clanker. */
 	static FName Style;
 	static FName OnlySpecial; // a test run gets this special after round 10, or "no" for none
-	float ReadyFor = 0.f;
-	FString QueueTag;
-	float Survived = 0.f;
 
-	AScrapGameMode* Game = nullptr;
-	AScrapController* PC = nullptr;
-	AScrapPlayer* Player = nullptr;
-	UScrapRun* Run = nullptr;
-
-	TSet<FKey> Held;
-	TSet<FString> Shots;
-	EScrapPhase LastPhase = EScrapPhase::MainMenu;
-	FString View;
-	FName Character;
-	int32 FirstRound = 1;
-	/** Seconds of sound to record, and seconds of play before stopping early. 0 = off. */
-	float RecordFor = 0.f;
-	float StopAfter = 0.f;
-	float Played = 0.f;
-	bool bRecording = false;
-	FString Slot;
-	double GameSum = 0.0, RenderSum = 0.0, GpuSum = 0.0;
-	int32 RunsLeft = 1;
-	int32 SpecialTaps = 0;
-	int32 SpecialsUsed = 0;
-	float SpecialShotIn = 0.f;
+	// ---- Fighting (ScrapBotFight.cpp)
+	void Play(float Dt);
+	FVector ChooseDirection();
+	/** Where on the floor it is: 2 in a corner, 1 along a wall, 0 in the open. */
+	int32 GetPlace() const;
+	/** Whether now is the moment for a charged special. */
+	bool WantsSpecial(float Dt);
+	/** Just before a shockwave arrives. */
+	bool ShouldJump() const;
 	FVector Chosen = FVector::ZeroVector;
+	float Spin = 0.f; // which way round it leads the crowd: 1 or -1, 0 when there is none
 	float ReactIn = 0.f;
-	float PhaseTime = 0.f;
+	float ReadyFor = 0.f;
+	float LookYaw = 0.f, LookPitch = 0.f;
 	float ViewTimer = 0.f;
-	float RealTime = 0.f;
-	int32 Step = 0;
-	float StepTime = 0.f;
-	int32 PauseStep = 0;
-	int32 PauseRetries = 0;
-	int32 LookStep = 0;
-	int32 PadStep = 0, PadRest = 0;
+	int32 SpecialTaps = 0, SpecialsUsed = 0;
+	float SpecialShotIn = 0.f;
+
+	// ---- Choosing between rounds (ScrapBotFight.cpp and ScrapShopper.cpp)
+	int32 WantsWhichSpecial() const;
+	/** Whether what was in the mystery box is worth more to it than the bolts. */
+	bool WantsLoot() const;
+
+	// ---- Going through the menus (ScrapBotTour.cpp)
+	void TickMenus();
+	void TickTourShop();
+	void TickPlainShop();
+	void TickLevelUp();
+	void TickLoot();
+	void TickSpecialPick();
+	void TickWatch(EScrapPhase Phase);
+	bool PlayPauseMenu();
+	void TabClick(const FString& Tab);
+	// How far each part of the tour has come.
+	int32 WatchStep = 0, SpeedBefore = 0;
+	FVector WatchFrom = FVector::ZeroVector;
+	int32 PauseStep = 0, PauseRetries = 0;
+	int32 LookStep = 0, PadStep = 0, PadRest = 0, MovedInRound = 0, MoveCheckedRound = 0;
 	FVector PadFrom = FVector::ZeroVector;
+	float PadDoneAt = 0.f;
+	int32 SellPart = 0, GunPart = 0, SearchPart = 0, LootTip = 0, HelpFrames = 0;
+	int32 BoxesOpened = 0, LevelsPicked = 0;
+	bool bPadAtBox = false, bRerolledLevelUp = false, bPausedLevelUp = false;
+	bool bTourWon = false, bTourNew = false, bTourEnd = false;
+	double HeldSince = 0.0; // Y, to reroll
+	int32 HeldBolts = 0, HeldCost = 0;
 	int32 CheatBolts = 0;
-	float PostcardYaw = -999.f; // pictures for the map menu
-	UPROPERTY()
-	TObjectPtr<class ACameraActor> PostcardCamera;
-	void Postcard();
-	bool bPictures = false; // screenshots outside the tour
+	float FireFrom = 0.f, TimeAtLevelUp = 0.f;
 	int32 ShotsBefore = 0;
-	float FireFrom = 0.f;
 	TArray<FScrapOwnedWeapon> GunsBefore;
-	bool bSurvive = false; // unarmed, to test outlasting the boss
-	int32 Failures = 0;
-	int32 MovedInRound = 0;
 	// For clankers that cannot attack while moving.
 	int32 LastFired = 0, FiredStanding = 0, FiredMoving = 0;
 	float LastPace = 0.f;
-	int32 MoveCheckedRound = 0;
-	float LookYaw = 0.f;
-	float LookPitch = 0.f;
 
-	// For the per-round report.
-	float LowestHP = 1.f;
-	float LastHP = 0.f;
-	float DamageTaken = 0.f;
-	int32 KillsBefore = 0;
-	int32 EarnedBefore = 0;
-	float DealtBefore = 0.f;
-	int32 MostEnemies = 0;
-	int32 Frames = 0;
-	double FrameSum = 0.0;
-	double WorstFrame = 0.0;
-	double LastStamp = 0.0;
+	// ---- How the menus look (ScrapBotScreens.cpp)
+	void Shot(const FString& Name);
+	TSet<FString> Shots;
 	double LastShot = -10.0;
+	/** Pictures for the map menu. */
+	void Postcard();
+	float PostcardYaw = -999.f;
+	UPROPERTY()
+	TObjectPtr<class ACameraActor> PostcardCamera;
+	/** Opens every card and the longest screens, and measures whether all text fits. */
+	void TickScreens();
+	int32 ScreenWait = 0, ScreenAt = 0, LevelUpAt = 0, HomeFrames = 0;
+	TSet<FString> Misfits;
+	/** Notes anything in a menu that moves while nobody touches it. */
+	void LookForShaking();
+	TMap<const SWidget*, TPair<FString, FSlateRect>> Spots;
+	TMap<FString, int32> Moves; // how many frames in a row each thing on this screen has moved
+	TSet<FString> Shakes;
+	/** A new screen has to look right in its very first frame. */
+	void LookForFlash();
+	TMap<const SWidget*, TPair<FString, FSlateRect>> FlashSpots;
+	int32 FlashBuilds = -1, FlashLooks = 0;
+	bool bFlashDue = false;
+	FString FlashTip;
+	FVector2D FlashTipAt = FVector2D::ZeroVector;
 
-	bool bTour = false;
-	bool bTourWon = false;
-	bool bTourNew = false;
-	bool bTourEnd = false;
-	bool bEndless = false; // win, then carry on
-	bool bNever = false; // the never ending mode
-	bool bRerolledLevelUp = false;
-	double HeldSince = 0.0; // Y, to reroll
-	int32 HeldBolts = 0, HeldCost = 0;
-	bool bPausedLevelUp = false;
-	float PadDoneAt = 0.f;
-	int32 HelpFrames = 0;
-	int32 LevelsPicked = 0;
-	float TimeAtLevelUp = 0.f;
-	bool bDie = false;
-	bool bDone = false;
+	// ---- Every enemy that bites, one at a time (ScrapBotBites.cpp)
+	/** It must warn, hit whoever stands still and miss whoever steps aside. */
+	void TickBites();
+	TArray<int32> Biters;
+	int32 BiteCase = -1, BiteHit = 0, BiteDodged = 0;
+	float BiteTime = 0.f, BiteReady = 0.f, BiteFrom = 0.f;
+
+	// ---- Staged fights, each for one rule (ScrapBotRules.cpp)
+	void TickRules();
+	int32 RuleCase = 0, RuleRings = 0;
+	float RuleTime = 0.f, RuleNumber = 0.f;
+	TArray<float> RuleTimes;
+
+	// ---- Counted for the report of a round
+	float PlaceTime[3] = {}; // seconds in the open, along a wall and in a corner
+	float LowestHP = 1.f, LastHP = 0.f, DamageTaken = 0.f, DealtBefore = 0.f;
+	int32 KillsBefore = 0, EarnedBefore = 0, MostEnemies = 0;
+	int32 Frames = 0;
+	double FrameSum = 0.0, WorstFrame = 0.0, LastStamp = 0.0;
+	double GameSum = 0.0, RenderSum = 0.0, GpuSum = 0.0;
 };

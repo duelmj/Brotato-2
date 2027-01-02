@@ -1,12 +1,11 @@
+// The five final bosses, one for each difficulty. They only hurt with things you can see coming: shots, circles on the floor, shockwaves and touching them.
 #include "ScrapSwarm.h"
-
 #include "ScrapAudio.h"
 #include "ScrapBalance.h"
 #include "ScrapGameMode.h"
 #include "ScrapPlayer.h"
-
-// One final boss for each difficulty after the first. The Compactor lives in ScrapSwarmBrains.cpp.
-// They only ever hurt you with things you can see coming: shots, circles on the floor, shockwaves and touching them.
+#include "ScrapRun.h"
+#include "ScrapSwarmShared.h"
 
 namespace
 {
@@ -19,6 +18,34 @@ namespace
 	}
 
 	FVector Turned(float Yaw) { return FRotator(0, Yaw, 0).Vector(); }
+}
+
+/**
+ * The Compactor walks, then picks the next attack from a fixed order, so players can learn it.
+ * Below half health every attack gains something extra. After a while it simply speeds up.
+ */
+void AScrapSwarm::ThinkBoss(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist)
+{
+	const bool bAngry = Game->GetLevel().bAngryBoss || E.HP < E.MaxHP * 0.5f;
+	const bool bEnraged = E.Age > UScrapBalance::Get().BossEnrageSeconds;
+	const float Haste = bEnraged ? 1.7f : bAngry ? 1.4f : 1.1f;
+	E.StateTime += Dt * (Haste - 1.f);
+	if (bAngry && !E.bAngered)
+	{
+		E.bAngered = true;
+		AScrapAudio::Play(this, "BossRoar", nullptr, 1.f, 1.15f);
+		Shockwave(E.Pos, 900.f, FLinearColor(1.f, 0.05f, 0.03f));
+		Player->AddShake(0.9f);
+	}
+	E.Vel = FVector::ZeroVector;
+	switch (D.Look)
+	{
+	case EScrapLook::Carousel: ThinkCarousel(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	case EScrapLook::Dredger: ThinkDredger(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	case EScrapLook::Rex: ThinkRex(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	case EScrapLook::Landlord: ThinkLandlord(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	default: ThinkCompactor(E, D, Dt, Dir, Dist, bAngry, Haste); break;
+	}
 }
 
 void AScrapSwarm::BossShots(const FScrapEnemy& E, int32 Count, float FirstYaw, float Step, float Speed, float DamageScale)
@@ -40,6 +67,88 @@ void AScrapSwarm::BossHelpers(const FScrapEnemy& E, std::initializer_list<const 
 		++i;
 	}
 	AScrapAudio::PlayAt(this, "BossRoar", E.Pos, 0.7f, 1.3f);
+}
+
+void AScrapSwarm::ThinkCompactor(FScrapEnemy& E, const FScrapEnemyDef& D, float Dt, const FVector& Dir, float Dist, bool bAngry, float Haste)
+{
+	enum { Walk, Slam, Rev, Charge, Volley, Rain, Summon };
+	static const int32 Order[] = { Slam, Volley, Rev, Rain, Slam, Summon };
+	if (FMath::FRand() < Dt * (bAngry ? 11.f : 6.f)) // chimney smoke
+		Puff(E.Pos + FRotator(0, E.Yaw, 0).RotateVector(FVector(-130, FMath::RandBool() ? 86 : -86, 470)), 1, 130.f, 80.f, bAngry ? FLinearColor(0.12f, 0.04f, 0.03f) : FLinearColor(0.06f, 0.055f, 0.055f));
+	auto Go = [&E](int32 State) { E.State = State; E.StateTime = 0.f; E.Count = 0; E.Charge = 0.f; };
+	const float Limit = Game->GetArenaHalf() - RadiusOf(E);
+
+	switch (E.State)
+	{
+	case Walk:
+		if (Dist > RadiusOf(E)) E.Vel = Dir * E.Speed * Haste;
+		if (E.StateTime > (E.Pattern == 0 ? 3.f : 2.f)) Go(Order[E.Pattern++ % UE_ARRAY_COUNT(Order)]);
+		break;
+
+	case Slam: // a shockwave to jump over, two when angry, with time to land in between
+		E.Charge = FMath::Clamp(E.StateTime / 0.9f, 0.f, 1.f);
+		if (E.StateTime < 0.9f) break;
+		AddRing(E.Pos, E.Damage * 0.8f, 780.f);
+		Burst(E.Pos + FVector(0, 0, 20), FLinearColor(0.4f, 0.35f, 0.3f), 20, 700.f);
+		E.Lunge = 1.f;
+		if (++E.Count >= (bAngry ? 2 : 1)) Go(Walk);
+		else E.StateTime = 0.9f - RingGap * Haste;
+		break;
+
+	case Rev:
+		E.Charge = FMath::Min(1.f, E.StateTime / 0.9f);
+		E.Aim = Dir;
+		if (E.StateTime > 0.9f) { Go(Charge); E.Aim = Dir; AScrapAudio::PlayAt(this, "EnemyCharge", E.Pos, 2.f, 0.6f); }
+		break;
+
+	case Charge:
+		E.Yaw = E.Aim.Rotation().Yaw;
+		E.Vel = E.Aim * 1500.f;
+		if (E.StateTime > 1.1f || FMath::Max(FMath::Abs(E.Pos.X), FMath::Abs(E.Pos.Y)) > Limit)
+		{
+			Go(Walk);
+		}
+		break;
+
+	case Volley: // rings of slow shots with gaps to slip through
+		E.Charge = 0.6f;
+		if (E.StateTime < 0.5f) break;
+		for (int32 i = 0; i < 14; ++i)
+		{
+			const FVector Out = FRotator(0, 360.f * (i + E.Count * 0.5f) / 14, 0).Vector();
+			AddHostileShot(E.Pos + Out * RadiusOf(E) + FVector(0, 0, 85), Out * D.ShotSpeed, E.Damage * 0.6f, 24.f);
+		}
+		E.StateTime = 0.05f;
+		if (++E.Count >= (bAngry ? 6 : 4)) Go(Walk);
+		break;
+
+	case Rain:
+		E.Charge = 0.8f;
+		if (E.StateTime < 0.16f) break;
+		{
+			const FVector From = E.Pos + FVector(0, 0, HeightOf(E));
+			const FVector Off = FRotator(0, FMath::FRandRange(0.f, 360.f), 0).Vector() * (E.Count % 3 == 0 ? 0.f : FMath::FRandRange(180.f, 620.f));
+			AddBlast(Player->GetActorLocation() + Off, D.BlastRadius, E.Damage * 0.8f, 1.3f, true, &From);
+		}
+		E.StateTime = 0.f;
+		if (++E.Count >= (bAngry ? 16 : 10)) Go(Walk);
+		break;
+
+	case Summon:
+		if (E.Count++ == 0) AScrapAudio::PlayAt(this, "BossRoar", E.Pos, 0.7f, 1.3f);
+		E.Charge = FMath::Min(1.f, E.StateTime / 0.7f);
+		if (E.StateTime < 0.7f) break;
+		{
+			const int32 Small = Game->Local("Skitter"), Big = Game->Local("Rammer");
+			for (int32 i = 0; i < 6; ++i)
+			{
+				const int32 Type = bAngry && i % 3 == 0 ? Big : Small;
+				if (Type != INDEX_NONE) SpawnQueue.Emplace(Type, E.Pos * FVector(1, 1, 0) + FRotator(0, 60.f * i, 0).Vector() * (RadiusOf(E) + 90.f));
+			}
+		}
+		Go(Walk);
+		break;
+	}
 }
 
 /** A fairground ride. Spirals of shots, a bouncing whirl and runaway ponies. BeepIn is how far it has turned. */

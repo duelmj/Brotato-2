@@ -37,6 +37,10 @@ def play(lines, copies, minutes, name, port=8100):
         queue, log = (os.path.join(WORK, f"{name}{n}.{e}") for e in ("txt", "log"))
         open(queue, "w").write("\n".join(lines[n::copies]))
         if os.path.exists(log): os.remove(log)
+        # A save from an earlier batch would change the games, so every batch starts without one.
+        for old in ("", "Backup"):
+            save = os.path.join(ROOT, "Saved", "SaveGames", f"ScrapheartBot{name}{n}{old}.sav")
+            if os.path.exists(save): os.remove(save)
         # No graphics or sound, and time moves as fast as the processor allows in exact 1/30 second steps.
         jobs.append((log, subprocess.Popen(f'"{UE}" "{ROOT}\\Scrapheart.uproject" -game -nullrhi -windowed -ResX=1280 -ResY=720 -benchmark -fps=30 -ScrapBot '
             f'-ScrapBotQueue="{queue}" -ScrapBotSlot={name}{n} -unattended -nosplash -nosound -ModelContextProtocolPort={port + n} -abslog="{log}"',
