@@ -21,6 +21,7 @@ Context: the owner is playing it now, more notes to come. To be changed in the n
 | 4 | Selling a weapon should take 0.3 seconds of holding after all. | Replaces the wish to keep 0.5 (see 3 under 0.2.1). | 0.3. | Written, not built |
 | 5 | Holding is only for the controller. With the mouse one click should be enough, without holding. | Reroll and recycle already worked with one click. Selling had to be held. | One click sells too. | Written, not built |
 | 6 | After buying with a controller, the selection should go to the closest card that can still be bought. With one on each side, the right one. With none, to Reroll. | It always went to the right, and from the last card round to the first. | Changed as asked. Cards that are too dear are skipped. | Written, not built |
+| 7 | The yellow border around the card you are on at a level up is not fully closed in the middle of its top edge. | It was drawn as one line around the card since 0.2.2, and its two ends did not quite meet. The same on every screen. | Drawn as one closed outline. | Written, not built. Look at it enlarged on a level up card, a shop card and a stat |
 
 ## Version 0.2.1 (first called 0.21, commit e8b1fa8, played 2027-01-01)
 

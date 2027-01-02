@@ -1092,18 +1092,14 @@ int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FS
 	const FVector2f Pad(5.f, 5.f);
 	const FVector2f A = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(FVector2D::ZeroVector))) - Pad, Z = FVector2f(Geo.AbsoluteToLocal(B.LocalToAbsolute(B.GetLocalSize()))) + Pad;
 	const float Pulse = 0.75f + 0.25f * FMath::Sin(FPlatformTime::Seconds() * 6.0);
-	// Round corners like the cards and buttons. It starts and ends in the middle of the top edge, so the seam is on a straight piece.
-	const float Round = FMath::Min3(12.f, (Z.X - A.X) / 3.f, (Z.Y - A.Y) / 3.f);
-	const FVector2f Top((A.X + Z.X) * 0.5f, A.Y), Corners[] = { FVector2f(Z.X - Round, A.Y + Round), Z - FVector2f(Round, Round), FVector2f(A.X + Round, Z.Y - Round), A + FVector2f(Round, Round) };
-	constexpr int32 Steps = 8;
-	TArray<FVector2f> Ring{ Top };
-	for (int32 c = 0; c < 4; ++c) for (int32 i = 0; i <= Steps; ++i)
-	{
-		const float Turn = (c - 1 + static_cast<float>(i) / Steps) * UE_HALF_PI;
-		Ring.Add(Corners[c] + FVector2f(FMath::Cos(Turn), FMath::Sin(Turn)) * Round);
-	}
-	Ring.Add(Top);
-	FSlateDrawElement::MakeLines(Out, ++Layer, Geo.ToPaintGeometry(), MoveTemp(Ring), ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(Pulse), true, 5.f);
+	// Round corners like the cards and buttons. One outline instead of a line around it, which left a gap where its ends met.
+	constexpr float Thick = 5.f;
+	const FVector2f From = A - FVector2f(Thick, Thick) * 0.5f, Size = Z - A + FVector2f(Thick, Thick);
+	static FSlateRoundedBoxBrush Ring(FLinearColor::Transparent, 14.5f, ScrapStyle::Gold, Thick);
+	const float Round = FMath::Min3(14.5f, Size.X / 3.f, Size.Y / 3.f);
+	Ring.OutlineSettings.CornerRadii = FVector4(Round, Round, Round, Round);
+	Ring.OutlineSettings.Color = ScrapStyle::Gold.CopyWithNewOpacity(Pulse);
+	FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform(From)), &Ring, ESlateDrawEffect::None, FLinearColor::Transparent);
 	return Layer;
 }
 
