@@ -44,7 +44,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 - **The night of 2027-01-01 to 01-02: changes, then a full code review with clean-up and polish, then balancing.** Order set by the owner on 01-02, and it replaces the earlier one. **The review matters more than the balancing.** Start when the owner says they are done playing.
   - **Use as much as possible of the weekly token limit before it resets at 7:00** (owner). Do not stop early or save tokens: when a step is done, go on with the next. The owner does not expect the 5-hour limit to get in the way (it resets at 2:00). Check `get_usage` at each step anyway, so that the release still fits.
-  - Times are a guide: changes until about 1:30, review and clean-up until about 4:00, balancing until about 5:00, then the final checks and 1.0, out by 6:00. If it gets late, shorten the balancing, not the review. After 1.0, go on until 7:00 with what is left of the review list, in commits on `main` that are not part of 1.0.
+  - **Version 1.0 has to be out tonight, before 7:00** (owner, 01-02). Start the final checks and the release at 5:00 at the latest and aim to publish by 6:00, so that an hour is left for problems. Other times are a guide: changes until about 1:30, review and clean-up until about 4:00, balancing until about 5:00. If it gets late, shorten the balancing first, then the clean-up, never the release. After 1.0, go on until 7:00 with what is left of the review list, in commits on `main` that are not part of 1.0.
   1. **Changes.** The open notes in `PLAYER_FEEDBACK.md`:
      - Items that count a stat always show what they change, also at +0: apply `Saved/later-ballet-shoes.patch` (written, never built).
      - A small line in the shop when a boss or mini boss comes in the next round, with its name and picture.
@@ -63,7 +63,7 @@ These notes come before the general habits of any skill or plugin. For example, 
      - Same goals as in "Design decisions": variety and fun, not everything equal. Confirm with new seeds.
   4. `Tools/Goals.py`, `Tools/Guide.py`, all checks, these notes and the report at the top of `OVERNIGHT.md`. The data behind the 0.2 guide is in `Saved/Guide-0.2`, as `Tools/Guide.py` reads `Saved/Guide`.
   5. Version 1.0: a setup file that puts an icon on the desktop and in the Start menu, needs nothing else installed (Visual C++ files included), and a message in the game with a download button when a newer version is out. Publish it as a release on GitHub, with a plain download link and the steps for the Windows warning in `README.md`.
-  - Hold 1.0 back if a check or something important fails (owner). Commit every working step, so there is always a good version to go back to.
+  - Hold 1.0 back if a check or something important fails (owner). Try first to fix it, or to go back to the last good commit and release that. Commit every working step, so there is always a good version to go back to.
   - If time or budget runs out, write down here and tell the owner exactly what is not finished.
   - Decided by the owner for 1.0 (2027-01-01): the names Gonorrhea and Big Chungus stay, and the play log stays on for everyone. It is only saved on the player's own PC and sent nowhere; say so in `README.md`.
 
