@@ -159,7 +159,7 @@ private:
 	void Reroll();
 	void RerollLevelUp();
 	/** Y, or A on the button itself, has to be held this long, so nobody rerolls by accident. Recycling a mystery box too, and selling, with the mouse as well. The button fills up meanwhile. */
-	static double HoldTime(const FString& Name) { return IsSell(Name) ? 0.5 : 0.3; } // a sold weapon is gone for good, so that takes longer
+	static double HoldTime(const FString& Name) { return Name == TEXT("Reroll") ? 0.1 : 0.3; } // selling and recycling cannot be undone, so they take longer
 	void HoldReroll(const FString& Name, const FKey& Key);
 	static bool IsSell(const FString& Name) { return Name.StartsWith(TEXT("Sell ")); }
 	void HoldSell(const FString& Name, const FKey& Key);

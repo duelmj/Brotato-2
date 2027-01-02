@@ -1010,7 +1010,7 @@ void AScrapBot::TickLevelUp()
 		int32 Had = Run->Bolts;
 		if (bTour)
 		{
-			// Y has to be held for a moment.
+			// One press of Y, and keeping it down does not reroll again.
 			if (HeldSince == 0.0) { HeldBolts = Had; HeldCost = Cost; HeldSince = FPlatformTime::Seconds(); Hold(EKeys::Gamepad_FaceButton_Top, true); return; }
 			if (FPlatformTime::Seconds() - HeldSince < 1.3) return;
 			Hold(EKeys::Gamepad_FaceButton_Top, false);
@@ -1094,7 +1094,7 @@ void AScrapBot::TickLoot()
 	if (bTour && HeldSince > 0.0)
 	{
 		// Recycling takes a moment of holding Y.
-		if (FPlatformTime::Seconds() - HeldSince < 0.8) return;
+		if (FPlatformTime::Seconds() - HeldSince < 0.8) { if (FPlatformTime::Seconds() - HeldSince > 0.1) Shot(TEXT("19_mystery_box_hold")); return; }
 		Hold(EKeys::Gamepad_FaceButton_Top, false);
 		HeldSince = 0.0;
 		Check(Run->PendingBoxes == HeldCost - 1 && Run->Bolts > HeldBolts, TEXT("a mystery box is recycled by holding Y"));
@@ -1217,7 +1217,7 @@ void AScrapBot::TickTourShop()
 		}
 		Check(Click(TEXT("Combine 1")) && Run->Weapons.Num() == 2 && Run->Weapons[0].Tier == 2, TEXT("two weapons combine"));
 		break;
-	case 5: // selling takes half a second of holding the button
+	case 5: // selling takes 0.3 seconds of holding the button
 		if (SellPart < 12)
 		{
 			// With a controller first: letting go too soon sells nothing, and the popup of the weapon stays where it is.
@@ -1226,8 +1226,9 @@ void AScrapBot::TickTourShop()
 			else if (SellPart == 8) { Check(UI->GetSelected().StartsWith(TEXT("Sell ")) && UI->GetTip().StartsWith(TEXT("Gun ")), TEXT("a controller gets to a weapon: ") + UI->GetSelected() + TEXT(", ") + UI->GetTip()); Hold(EKeys::Gamepad_FaceButton_Bottom, true); HeldSince = FPlatformTime::Seconds(); }
 			else if (SellPart == 9)
 			{
-				// Long enough to reroll, but not to sell.
-				if (FPlatformTime::Seconds() - HeldSince < 0.35) { StepTime = 1.15f; --Step; break; }
+				// Long enough to reroll, but not to sell, also on a slow frame.
+				if (FPlatformTime::Seconds() - HeldSince > 0.08) Shot(TEXT("shop01_hold"));
+				if (FPlatformTime::Seconds() - HeldSince < 0.17) { StepTime = 1.15f; --Step; break; }
 				HeldSince = 0.0;
 				Hold(EKeys::Gamepad_FaceButton_Bottom, false);
 				Check(Run->Weapons.Num() == 2, TEXT("letting go of A too soon does not sell"));
@@ -1305,7 +1306,7 @@ void AScrapBot::TickTourShop()
 		}
 		if (const double For = FPlatformTime::Seconds() - HeldSince; For < 1.3)
 		{
-			if (For < 0.25) { Check(Run->Bolts == HeldBolts, TEXT("a moment of Y does not reroll either")); Shot(TEXT("shop01_hold")); }
+			if (For < 0.07) Check(Run->Bolts == HeldBolts, TEXT("a moment of Y does not reroll either"));
 			--Step;
 			break;
 		}

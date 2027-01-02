@@ -839,7 +839,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	if (Key == EKeys::Gamepad_FaceButton_Bottom)
 	{
 		// After the last card is bought the selection jumps to Reroll, so one A too many must not reroll.
-		if (Selected == TEXT("Reroll") || Selected == TEXT("Reroll level") || Selected == TEXT("Recycle")) HoldReroll(Selected, Key);
+		if (Selected == TEXT("Reroll") || Selected == TEXT("Recycle")) HoldReroll(Selected, Key);
 		else if (IsSell(Selected)) HoldSell(Selected, Key);
 		// Reading a stat at a mystery box, A still takes the item, just as Y still recycles it.
 		else if (Game->GetPhase() == EScrapPhase::Loot && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && IsStatRow(Selected)) { AScrapAudio::Play(Controller.Get(), "Click"); TakeLoot(true); }
@@ -868,7 +868,7 @@ bool SScrapRoot::OnPadKey(const FKey& Key, bool bRepeat)
 	else if (bShop && Key == EKeys::Gamepad_FaceButton_Left) LockSelected();
 	else if (bShop && Key == EKeys::Gamepad_FaceButton_Top) HoldReroll(TEXT("Reroll"), Key);
 	else if (Game->GetPhase() == EScrapPhase::Loot && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) HoldReroll(TEXT("Recycle"), Key);
-	else if (Game->GetPhase() == EScrapPhase::LevelUp && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) HoldReroll(TEXT("Reroll level"), Key);
+	else if (Game->GetPhase() == EScrapPhase::LevelUp && Page == EScrapPage::None && !Controller->IsPauseMenuOpen() && Key == EKeys::Gamepad_FaceButton_Top) RerollLevelUp();
 	return true;
 }
 
@@ -1074,13 +1074,17 @@ void SScrapRoot::FindSpots(TMap<const SWidget*, TPair<FString, FSlateRect>>& Out
 int32 SScrapRoot::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
 	Layer = SCompoundWidget::OnPaint(Args, Geo, Cull, Out, Layer, Style, bEnabled);
-	// The reroll or sell button fills up from the left while it is held.
+	// The button fills up from the left while it is held, in its own shape with its round corners.
 	if (const TSharedPtr<SWidget> Holding = HoldName.IsEmpty() ? nullptr : FindButton(HoldName))
 	{
 		const FGeometry& H = Holding->GetCachedGeometry();
 		const FVector2f From = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(FVector2D::ZeroVector))), To = FVector2f(Geo.AbsoluteToLocal(H.LocalToAbsolute(H.GetLocalSize())));
 		const float Part = FMath::Clamp(static_cast<float>((FPlatformTime::Seconds() - HoldFrom) / HoldTime(HoldName)), 0.f, 1.f);
-		FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(FVector2f((To.X - From.X) * Part, To.Y - From.Y), FSlateLayoutTransform(From)), ScrapStyle::White(), ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(0.5f));
+		static const FSlateRoundedBoxBrush Shape(FLinearColor::White, 8.f); // as round as the buttons in ScrapStyle
+		const FVector2f Size = FVector2f(H.GetLocalSize());
+		Out.PushClip(FSlateClippingZone(Geo.ToPaintGeometry(FVector2f((To.X - From.X) * Part, To.Y - From.Y), FSlateLayoutTransform(From))));
+		FSlateDrawElement::MakeBox(Out, ++Layer, Geo.ToPaintGeometry(Size, FSlateLayoutTransform((To.X - From.X) / FMath::Max(1.f, Size.X), From)), &Shape, ESlateDrawEffect::None, ScrapStyle::Gold.CopyWithNewOpacity(0.5f));
+		Out.PopClip();
 	}
 	const TSharedPtr<SWidget> Button = Controller.IsValid() && Controller->IsUsingPad() ? SpotOf(Selected) : nullptr;
 	if (!Button || Button->GetCachedGeometry().GetLocalSize().IsNearlyZero() || (IsStatRow(Selected) && !IsRowVisible(Selected))) return Layer;
@@ -2250,7 +2254,7 @@ void SScrapRoot::LockSelected()
 void SScrapRoot::HoldReroll(const FString& Name, const FKey& Key)
 {
 	// Not enough bolts: say so right away, there is nothing to hold.
-	if (!Buttons.Contains(Name)) { if (Name == TEXT("Reroll")) Reroll(); else if (Name == TEXT("Reroll level")) RerollLevelUp(); return; }
+	if (!Buttons.Contains(Name)) { if (Name == TEXT("Reroll")) Reroll(); return; }
 	HoldName = Name;
 	HoldKey = Key;
 	HoldFrom = FPlatformTime::Seconds();
@@ -2275,7 +2279,6 @@ void SScrapRoot::TickHold()
 	const FString Done = HoldName;
 	HoldName.Reset(); // the next one needs a new press
 	if (Done == TEXT("Reroll")) Reroll();
-	else if (Done == TEXT("Reroll level")) RerollLevelUp();
 	else if (Done == TEXT("Recycle")) { AScrapAudio::Play(Controller.Get(), "Click"); TakeLoot(false); }
 	else { Selected = Done; PressSelected(); }
 }
@@ -3053,7 +3056,7 @@ TSharedRef<SWidget> SScrapRoot::BuildLevelUp()
 				SNew(SBorder).BorderImage(ScrapStyle::PanelBrush()).Padding(FMargin(16, 8))
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[ Key(Hint(TEXT("R"), TEXT("Hold Y"))) ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 14, 0)[ Key(Hint(TEXT("R"), TEXT("Y"))) ]
 					+ SHorizontalBox::Slot().AutoWidth()[ MakeButton(FString::Printf(TEXT("REROLL  \u2013  %d"), Cost), false, [this]() { RerollLevelUp(); }, Run.Bolts >= Cost, 22, 330, TEXT("Reroll level"), Picture(TEXT("Stat_Salvage"), 28)) ]
 				]
 			]
