@@ -24,7 +24,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 - **Version 0.2.2 is on `main`** and in `Dist/Windows`. Every note of the owner with its status is in `PLAYER_FEEDBACK.md`, and the report on 0.2 is at the top of `OVERNIGHT.md`.
 - **The balance of 0.2.2 is untested**, as the owner wanted no balancing yet. Players are stronger than in 0.2: 66 items lost their drawback, and Bolt Bandits stay until they are caught, which means more bolts. Seven turret and mine items give nothing else any more. The marks in the stats panel still come from bot games of 0.2.
 - While the owner plays, do not build or run checks, as that slows their game down.
-- Version 0.1 is kept in `Dist/Windows-0.1`, so the owner can go back.
+- Only the newest copy of the game is kept on the PC (owner, 2027-01-01). Older versions are in Git.
 - To be judged by the owner: whether crowds feel deadly but fair, whether the boss of round 20 is the hardest fight, how the specials feel now that they come once or twice a round, the Golden Cock, and items for Explosive Damage.
 - Speed in 0.2: 59 to 63 fps in round 13 and 56 to 63 in round 19, on every map.
 - Approved by the owner: the menus, the clanker screen and first person looking with a real Xbox controller, the shop's controller buttons, Harvest, mystery boxes from evil clankers, weapon results, the chained lock and the shop cards.
@@ -49,7 +49,6 @@ These notes come before the general habits of any skill or plugin. For example, 
   4. Balance with the same goals as in "Design decisions" and as for 0.2: variety and fun, in line with what was done then, not everything equal. Confirm with new seeds.
   5. `Tools/Goals.py`, `Tools/Guide.py`, all checks, and these notes kept up to date along the way.
   6. Version 1.0: a setup file (Inno Setup) that puts an icon on the desktop and in the Start menu, needs nothing else installed (Visual C++ files included), and a message in the game with a download button when a newer version is out. Publish it as a release on GitHub, with a plain download link and the steps for the Windows warning in `README.md`. Keep enough time and budget for this step: stop balancing by about 4:00.
-  7. Old copies 0.1, 0.2 and 0.2.1: zip them, put them on GitHub as draft releases (only the owner sees them), check that each upload is complete, and only then delete them from the PC. They are in `Dist/Windows-0.1`, `Dist/Windows-replaced` (0.2.1) and `Dist/Old/Windows-0.2` of the worktree `vigilant-ellis-114169`.
 - The names Gonorrhea and Big Chungus are for the owner to decide before a public release.
 
 Set aside by the owner for later:
