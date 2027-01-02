@@ -30,6 +30,37 @@ int32 AScrapBot::GetPlace() const
 	return X < 550.f && Y < 550.f ? 2 : FMath::Min(X, Y) < 350.f ? 1 : 0;
 }
 
+float AScrapBot::Foresee(const FVector2D& Dir, const TArray<FChaser>& Chasers) const
+{
+	constexpr float Step = 0.25f;
+	const float Speed = Run->GetMoveSpeed(), Wall = Game->GetArenaHalf() - Player->GetRadius();
+	float Least = MAX_flt;
+	for (const float Bend : { 0.f, 55.f, -55.f }) // degrees a second
+	{
+		FVector2D Me(Player->GetActorLocation()), Way = Dir;
+		TArray<FVector2D, TInlineAllocator<48>> At;
+		for (const FChaser& C : Chasers) At.Add(C.Pos);
+		float Cost = 0.f;
+		for (float T = Step; T < 2.1f && Cost < Least; T += Step)
+		{
+			Me += Way * Speed * Step;
+			Me.X = FMath::Clamp(Me.X, -Wall, Wall);
+			Me.Y = FMath::Clamp(Me.Y, -Wall, Wall);
+			Way = Way.GetRotated(Bend * Step);
+			for (int32 i = 0; i < At.Num(); ++i)
+			{
+				const FVector2D To = Me - At[i];
+				const float Far = To.Size();
+				At[i] += To / FMath::Max(Far, 1.f) * FMath::Min(Far, Chasers[i].Speed * Step);
+				const float Gap = Far - Chasers[i].Speed * Step - Chasers[i].Reach;
+				if (Gap < 140.f) Cost += (Gap < 20.f ? 2.5f : 1.f - Gap / 140.f) / (1.f + T);
+			}
+		}
+		Least = FMath::Min(Least, Cost);
+	}
+	return Least;
+}
+
 /** Looks a moment ahead in every direction and picks the safest one, with a taste for bolts. */
 FVector AScrapBot::ChooseDirection()
 {
@@ -129,6 +160,18 @@ FVector AScrapBot::ChooseDirection()
 		}
 	}
 
+	TArray<FChaser> Chasers;
+	if (Has(Foresees) && !bPlant && !bBull)
+	{
+		for (const FScrapEnemy& E : Swarm.GetEnemies())
+			if (!Swarm.IsProp(E) && FVector::Dist2D(E.Pos, Me) < 1500.f)
+				Chasers.Add({ FVector2D(E.Pos), FMath::Clamp(static_cast<float>(E.Vel.Size2D()), 120.f, 900.f), Swarm.RadiusOf(E) + Body });
+		// The nearest ones are enough.
+		Chasers.Sort([&Me](const FChaser& A, const FChaser& Z)
+		{ return FVector2D::DistSquared(A.Pos, FVector2D(Me)) < FVector2D::DistSquared(Z.Pos, FVector2D(Me)); });
+		if (Chasers.Num() > 40) Chasers.SetNum(40);
+	}
+
 	FVector Best = FVector::ZeroVector;
 	float BestCost = MAX_flt;
 	for (int32 i = 0; i <= 16; ++i)
@@ -178,6 +221,7 @@ FVector AScrapBot::ChooseDirection()
 			const float X = FMath::Max(0.f, FMath::Abs(Far.X) - Wall + 520.f), Y = FMath::Max(0.f, FMath::Abs(Far.Y) - Wall + 520.f);
 			Cost += X * Y / (520.f * 520.f) * 5.f;
 		}
+		if (!Chasers.IsEmpty()) Cost += Fear * (bBrawl ? 0.4f : 1.f) * 1.6f * Foresee(FVector2D(Dir), Chasers);
 		if (Cost < BestCost)
 		{
 			BestCost = Cost;

@@ -112,7 +112,7 @@ protected:
 
 	// ---- How well it plays
 	/** What a very experienced player does better. Each can be tried by itself. */
-	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, Circles = 64, AllHabits = 127 };
+	enum EHabit { Quick = 1, Plans = 2, Patient = 4, Boxes = 8, Saves = 16, Adapts = 32, Circles = 64, Foresees = 128, AllHabits = 255 };
 	int32 Skill = 0;
 	bool Has(EHabit Habit) const { return (Skill & Habit) != 0; }
 	/** How it fights: 1 is aggressive, -1 defensive. The bot in the game is always 0, in between. Only the tests use the others. */
@@ -131,6 +131,14 @@ protected:
 	// ---- Fighting (ScrapBotFight.cpp)
 	void Play(float Dt);
 	FVector ChooseDirection();
+	/** Something that is after the clanker, for looking ahead. */
+	struct FChaser
+	{
+		FVector2D Pos;
+		float Speed, Reach;
+	};
+	/** How badly the next two seconds go when it runs this way, straight on or in a bend, with everything on its heels. */
+	float Foresee(const FVector2D& Dir, const TArray<FChaser>& Chasers) const;
 	/** Where on the floor it is: 2 in a corner, 1 along a wall, 0 in the open. */
 	int32 GetPlace() const;
 	/** Whether now is the moment for a charged special. */
