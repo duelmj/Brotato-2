@@ -21,7 +21,7 @@ These notes come before the general habits of any skill or plugin. For example, 
 
 ## Where things stand (2027-01-01)
 
-- **Version 0.2.2 is on `main`** and in `Dist/Windows`. Every note of the owner with its status is in `PLAYER_FEEDBACK.md`, and the report on 0.2 is at the top of `OVERNIGHT.md`.
+- **Version 0.2.3 is on `main`** and in `Dist/Windows`. Every note of the owner with its status is in `PLAYER_FEEDBACK.md`, and the report on 0.2 is at the top of `OVERNIGHT.md`.
 - **The balance of 0.2.2 is untested**, as the owner wanted no balancing yet. Players are stronger than in 0.2: 66 items lost their drawback, and Bolt Bandits stay until they are caught, which means more bolts. Seven turret and mine items give nothing else any more. The marks in the stats panel still come from bot games of 0.2.
 - While the owner plays, do not build or run checks, as that slows their game down.
 - Only the newest copy of the game is kept on the PC (owner, 2027-01-01). Older versions are in Git.
@@ -49,7 +49,9 @@ These notes come before the general habits of any skill or plugin. For example, 
      - Render and import the nine new `Set_` pictures (weapon categories), and look at them at their real size in the shop, also with many categories at once.
   2. Extremely extensive bot games and gameplay checks: every clanker, level and map, overhead first.
   3. **Give the bots variety.** They must not always make the best choice: some games shop by a fixed plan, some with a random taste, some take the second or third best, and weapons and items that are hardly ever bought have to be tried on purpose. Record which kind of shopper played each game, and compare like with like, so that weak choices can be told from choices that are only never made. Level targets are still measured with the expert alone.
+     - **Make the bot move like the owner first, before any numbers are trusted.** It runs into corners and gets trapped (owner, 2027-01-01). The owner runs in big circles for much of the game and leads the crowd behind them, depending on the situation. Let the expert do that too: keep moving, dive through gaps and dodge instead of holding its ground (only Soldier has to stand still to shoot), circle in the open, stay out of corners and away from walls with a crowd near. Measure how often it dies in a corner before and after.
   4. Balance with the same goals as in "Design decisions" and as for 0.2: variety and fun, in line with what was done then, not everything equal. Confirm with new seeds.
+     - **If there is time: a full code review** (owner): find and fix real issues first, then clean up and organize. Do it while the long bot games run on a build that is already made, but build and run all checks after it, and nothing of this after about 3:30, so that 1.0 is not put at risk. Cleaning up must not change how the game plays: compare bot games with the same seeds before and after. Bugs come before tidiness, and what is left goes on a list.
   5. `Tools/Goals.py`, `Tools/Guide.py`, all checks, and these notes kept up to date along the way.
   6. Version 1.0: a setup file (Inno Setup) that puts an icon on the desktop and in the Start menu, needs nothing else installed (Visual C++ files included), and a message in the game with a download button when a newer version is out. Publish it as a release on GitHub, with a plain download link and the steps for the Windows warning in `README.md`. Keep enough time and budget for this step: stop balancing by about 4:00.
   - Early in the night, before the long bot games: build the setup file once with 0.2.2, install it, start the game from it and remove it again, so that nothing about publishing is new at the end.
